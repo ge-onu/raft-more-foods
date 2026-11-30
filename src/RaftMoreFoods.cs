@@ -970,6 +970,13 @@ namespace RaftMoreFoods
                     float f;
                     bool num = float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f);
                     if (k == "style") IconStyle = v.ToLowerInvariant() != "bowl";
+                    else if (k.StartsWith("rot."))
+                    {
+                        var parts = v.Split(',');
+                        float rx = 0, ry = 0, rz = 0;
+                        if (parts.Length == 3 && float.TryParse(parts[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rx) && float.TryParse(parts[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ry) && float.TryParse(parts[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rz))
+                            Models.ExtraRot[k.Substring(4)] = new Vector3(rx, ry, rz);
+                    }
                     else if (!num) continue;
                     else if (k == "gloss") SoupGloss = f;
                     else if (k == "height") DiscHeight = f;
@@ -978,6 +985,7 @@ namespace RaftMoreFoods
                     else if (k == "steam") SteamAmount = f;
                     else if (k == "iconscale") IconScale = f;
                     else if (k.StartsWith("bright.")) SoupBright[k.Substring(7)] = f;
+                    else if (k.StartsWith("scale.")) Models.ExtraScale[k.Substring(6)] = f;
                 }
                 log.Add("설정");
             }
@@ -1010,6 +1018,12 @@ namespace RaftMoreFoods
                 if (s != null) { p.settings_Inventory.Sprite = s; icons++; }
             }
             if (icons > 0) log.Add("아이콘 " + icons);
+            // 재료 모델 다시 적용 (GLB 파일이나 회전·크기 설정이 바뀌었을 수 있음)
+            Models.ClearGlbCache();
+            int models = 0;
+            foreach (var kv in Models.applied.ToList())
+                if (kv.Key != null) { try { Models.Apply(kv.Key.gameObject, kv.Value); models++; } catch { } }
+            if (models > 0) log.Add("재료 모델 " + models);
             var msg = "[RaftMoreFoods] 바로 반영: " + (log.Count > 0 ? string.Join(", ", log.ToArray()) : "바뀐 것 없음");
             Debug.Log(msg);
             return msg;
@@ -1398,12 +1412,74 @@ namespace RaftMoreFoods
             return m;
         }
 
+        // ---- GLB 모델 (AI로 만든 질감 있는 3D) ----
+        public class GlbModel { public Mesh mesh; public Texture2D tex; public Vector3 size; }
+        static readonly Dictionary<string, GlbModel> glbCache = new Dictionary<string, GlbModel>();
+        public static readonly List<KeyValuePair<MeshFilter, string>> applied = new List<KeyValuePair<MeshFilter, string>>();
+        static readonly Dictionary<MeshFilter, Mesh> originalMesh = new Dictionary<MeshFilter, Mesh>();
+        static readonly Dictionary<MeshFilter, Material[]> originalMats = new Dictionary<MeshFilter, Material[]>();
+        public static readonly Dictionary<string, Vector3> ExtraRot = new Dictionary<string, Vector3>();
+        public static readonly Dictionary<string, float> ExtraScale = new Dictionary<string, float>();
+
+        public static void ClearGlbCache() { glbCache.Clear(); }
+
+        static GlbModel LoadGlb(string id)
+        {
+            GlbModel g;
+            if (glbCache.TryGetValue(id, out g)) return g;
+            var bytes = Main.DevFile("model_" + id + ".glb") ?? Main.instance.GetEmbeddedFileBytes("model_" + id + ".glb");
+            g = bytes != null ? Glb.Load(bytes, "RMF_Glb_" + id) : null;
+            glbCache[id] = g;
+            return g;
+        }
+
         public static void Apply(GameObject root, string id)
         {
             var mf = root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
             if (mf == null) return;
             var rend = mf.GetComponent<Renderer>();
-            var b = mf.sharedMesh.bounds;
+            if (!originalMesh.ContainsKey(mf)) { originalMesh[mf] = mf.sharedMesh; originalMats[mf] = rend.sharedMaterials; }
+            var b = originalMesh[mf].bounds;
+            var glb = LoadGlb(id);
+            if (glb != null)
+            {
+                // 원본 메시 자리에 맞춰 GLB 메시를 옮기고(정점 자체를 변환) 같은 MeshFilter에 넣음 -> 1인칭·3인칭 모두 원본과 같은 손 위치
+                var tsize = b.size; Vector3 taxis = tsize.x >= tsize.y && tsize.x >= tsize.z ? Vector3.right : (tsize.y >= tsize.z ? Vector3.up : Vector3.forward);
+                var gsize = glb.size; Vector3 gaxis = gsize.x >= gsize.y && gsize.x >= gsize.z ? Vector3.right : (gsize.y >= gsize.z ? Vector3.up : Vector3.forward);
+                float tl = Mathf.Max(tsize.x, Mathf.Max(tsize.y, tsize.z)), gl = Mathf.Max(gsize.x, Mathf.Max(gsize.y, gsize.z));
+                Vector3 er; ExtraRot.TryGetValue(id, out er);
+                float es; if (!ExtraScale.TryGetValue(id, out es)) es = 1f;
+                var rot = Quaternion.FromToRotation(gaxis, taxis) * Quaternion.Euler(er);
+                float s = gl > 0 ? tl / gl * es : 1f;
+                var src = glb.mesh;
+                var vs = src.vertices; var ns = src.normals;
+                for (int i = 0; i < vs.Length; i++) { vs[i] = b.center + rot * (vs[i] * s); if (ns.Length == vs.Length) ns[i] = rot * ns[i]; }
+                var m = new Mesh { name = src.name + "_fit" };
+                if (vs.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                m.vertices = vs; m.uv = src.uv; if (ns.Length == vs.Length) m.normals = ns;
+                m.triangles = src.triangles; m.RecalculateBounds(); if (ns.Length != vs.Length) m.RecalculateNormals();
+                Main.created.Add(m);
+                foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is ParticleSystemRenderer) && r != rend) r.enabled = false;
+                foreach (Transform ch in mf.transform) if (ch.name.StartsWith("RMF_Model_")) Object.Destroy(ch.gameObject);
+                mf.sharedMesh = m;
+                rend.enabled = true;
+                var key = "glb_" + id;
+                Material gm;
+                if (!matCache.TryGetValue(key, out gm) || gm == null)
+                {
+                    gm = new Material(originalMats[mf][0]) { name = "RMF_GlbMat_" + id, color = Color.white, mainTexture = glb.tex };
+                    foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" })
+                        if (gm.HasProperty(p)) gm.SetTexture(p, null);
+                    gm.DisableKeyword("_METALLICGLOSSMAP"); gm.DisableKeyword("_EMISSION"); gm.DisableKeyword("_NORMALMAP");
+                    if (gm.HasProperty("_Glossiness")) gm.SetFloat("_Glossiness", id == "shrimp" || id == "squid" || id == "octopus" || id == "tuna" ? 0.45f : 0.12f);
+                    if (gm.HasProperty("_Metallic")) gm.SetFloat("_Metallic", 0f);
+                    Main.created.Add(gm); matCache[key] = gm;
+                }
+                rend.sharedMaterials = new[] { gm };
+                applied.RemoveAll(x => x.Key == mf);
+                applied.Add(new KeyValuePair<MeshFilter, string>(mf, id));
+                return;
+            }
             if (id == "tuna")
             {
                 // 참치: 원본 연어 모양을 짙은 남색으로 칠하고 조금 크게
@@ -1437,6 +1513,157 @@ namespace RaftMoreFoods
             var list = new Material[mesh.subMeshCount];
             for (int i = 0; i < list.Length; i++) list[i] = Mat(rend.sharedMaterial, colors[Mathf.Min(i, colors.Length - 1)], gloss, id + i);
             nr.sharedMaterials = list;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 아주 작은 GLB(glTF 바이너리) 읽기: 첫 메시의 위치·법선·UV·인덱스와 기본 색 텍스처만
+    // ------------------------------------------------------------------
+    // 아주 작은 JSON 파서 (Dictionary<string,object> / List<object> / double / string / bool / null)
+    public static class MiniJson
+    {
+        public static object Parse(string s) { int i = 0; return Val(s, ref i); }
+        static void Ws(string s, ref int i) { while (i < s.Length && char.IsWhiteSpace(s[i])) i++; }
+        static object Val(string s, ref int i)
+        {
+            Ws(s, ref i);
+            char c = s[i];
+            if (c == '{')
+            {
+                var d = new Dictionary<string, object>(); i++; Ws(s, ref i);
+                if (s[i] == '}') { i++; return d; }
+                while (true) { Ws(s, ref i); var k = Str(s, ref i); Ws(s, ref i); i++; d[k] = Val(s, ref i); Ws(s, ref i); if (s[i] == ',') { i++; continue; } i++; return d; }
+            }
+            if (c == '[')
+            {
+                var l = new List<object>(); i++; Ws(s, ref i);
+                if (s[i] == ']') { i++; return l; }
+                while (true) { l.Add(Val(s, ref i)); Ws(s, ref i); if (s[i] == ',') { i++; continue; } i++; return l; }
+            }
+            if (c == '"') return Str(s, ref i);
+            if (s.Substring(i).StartsWith("true")) { i += 4; return true; }
+            if (s.Substring(i).StartsWith("false")) { i += 5; return false; }
+            if (s.Substring(i).StartsWith("null")) { i += 4; return null; }
+            int st = i; while (i < s.Length && "+-0123456789.eE".IndexOf(s[i]) >= 0) i++;
+            return double.Parse(s.Substring(st, i - st), System.Globalization.CultureInfo.InvariantCulture);
+        }
+        static string Str(string s, ref int i)
+        {
+            var sb = new System.Text.StringBuilder(); i++;
+            while (s[i] != '"') { if (s[i] == '\\') { i++; char e = s[i]; sb.Append(e == 'n' ? '\n' : e == 't' ? '\t' : e == 'u' ? (char)Convert.ToInt32(s.Substring(i + 1, 4), 16) : e); if (e == 'u') i += 4; } else sb.Append(s[i]); i++; }
+            i++; return sb.ToString();
+        }
+    }
+
+    public static class Glb
+    {
+        static object G(object o, string k) { var d = o as Dictionary<string, object>; object v; return d != null && d.TryGetValue(k, out v) ? v : null; }
+        static object G(object o, int idx) { var l = o as List<object>; return l != null && idx < l.Count ? l[idx] : null; }
+        static int I(object o) { return o == null ? 0 : Convert.ToInt32(o); }
+        static int? IN(object o) { return o == null ? (int?)null : Convert.ToInt32(o); }
+        static float F(object o) { return Convert.ToSingle(o); }
+
+        public static Models.GlbModel Load(byte[] b, string name)
+        {
+            try
+            {
+                if (b.Length < 20 || BitConverter.ToUInt32(b, 0) != 0x46546C67) return null;
+                int jsonLen = (int)BitConverter.ToUInt32(b, 12);
+                var json = MiniJson.Parse(System.Text.Encoding.UTF8.GetString(b, 20, jsonLen));
+                int binStart = 20 + jsonLen + 8;
+                var accessors = G(json, "accessors");
+                var views = G(json, "bufferViews");
+                Func<int, int, byte[]> viewBytes = (vi, dummy) =>
+                {
+                    var v = G(views, vi); int off = IN(G(v, "byteOffset")) ?? 0; int len = I(G(v, "byteLength"));
+                    var r = new byte[len]; Buffer.BlockCopy(b, binStart + off, r, 0, len); return r;
+                };
+                Func<int, float[]> floats = (ai) =>
+                {
+                    var a = G(accessors, ai); var v = G(views, I(G(a, "bufferView")));
+                    var ty = (string)G(a, "type");
+                    int comps = ty == "VEC3" ? 3 : ty == "VEC2" ? 2 : ty == "VEC4" ? 4 : 1;
+                    int count = I(G(a, "count")); int stride = IN(G(v, "byteStride")) ?? comps * 4;
+                    int start = binStart + (IN(G(v, "byteOffset")) ?? 0) + (IN(G(a, "byteOffset")) ?? 0);
+                    var r = new float[count * comps];
+                    for (int i = 0; i < count; i++) for (int k = 0; k < comps; k++) r[i * comps + k] = BitConverter.ToSingle(b, start + i * stride + k * 4);
+                    return r;
+                };
+                Func<int, int[]> ints = (ai) =>
+                {
+                    var a = G(accessors, ai); var v = G(views, I(G(a, "bufferView")));
+                    int ct = I(G(a, "componentType")); int count = I(G(a, "count"));
+                    int start = binStart + (IN(G(v, "byteOffset")) ?? 0) + (IN(G(a, "byteOffset")) ?? 0);
+                    var r = new int[count];
+                    for (int i = 0; i < count; i++) r[i] = ct == 5125 ? (int)BitConverter.ToUInt32(b, start + i * 4) : ct == 5123 ? BitConverter.ToUInt16(b, start + i * 2) : b[start + i];
+                    return r;
+                };
+                // 노드 변환(회전·크기)을 찾아 적용
+                Matrix4x4 nodeM = Matrix4x4.identity;
+                var nodes = G(json, "nodes") as List<object>;
+                if (nodes != null)
+                    foreach (var nd in nodes)
+                        if (G(nd, "mesh") != null)
+                        {
+                            var t = G(nd, "translation"); var r = G(nd, "rotation"); var sc = G(nd, "scale");
+                            var T = t != null ? new Vector3(F(G(t, 0)), F(G(t, 1)), F(G(t, 2))) : Vector3.zero;
+                            var R = r != null ? new Quaternion(F(G(r, 0)), F(G(r, 1)), F(G(r, 2)), F(G(r, 3))) : Quaternion.identity;
+                            var S = sc != null ? new Vector3(F(G(sc, 0)), F(G(sc, 1)), F(G(sc, 2))) : Vector3.one;
+                            nodeM = Matrix4x4.TRS(T, R, S);
+                            break;
+                        }
+                var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
+                int texImage = -1;
+                foreach (var prim in (List<object>)G(G(G(json, "meshes"), 0), "primitives"))
+                {
+                    int baseIdx = verts.Count;
+                    var attr = G(prim, "attributes");
+                    var P = floats(I(G(attr, "POSITION")));
+                    var N = G(attr, "NORMAL") != null ? floats(I(G(attr, "NORMAL"))) : null;
+                    var U = G(attr, "TEXCOORD_0") != null ? floats(I(G(attr, "TEXCOORD_0"))) : null;
+                    int n = P.Length / 3;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var p = nodeM.MultiplyPoint3x4(new Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]));
+                        verts.Add(new Vector3(-p.x, p.y, p.z)); // glTF(오른손) -> Unity(왼손)
+                        if (N != null) { var q = nodeM.MultiplyVector(new Vector3(N[i * 3], N[i * 3 + 1], N[i * 3 + 2])).normalized; norms.Add(new Vector3(-q.x, q.y, q.z)); }
+                        uvs.Add(U != null ? new Vector2(U[i * 2], 1f - U[i * 2 + 1]) : Vector2.zero);
+                    }
+                    if (G(prim, "indices") != null)
+                    {
+                        var ix = ints(I(G(prim, "indices")));
+                        for (int i = 0; i + 2 < ix.Length; i += 3) { tris.Add(baseIdx + ix[i]); tris.Add(baseIdx + ix[i + 2]); tris.Add(baseIdx + ix[i + 1]); }
+                    }
+                    if (texImage < 0 && G(prim, "material") != null && G(json, "materials") != null)
+                    {
+                        var mat = G(G(json, "materials"), I(G(prim, "material")));
+                        var bct = G(G(mat, "pbrMetallicRoughness"), "baseColorTexture");
+                        if (bct != null) texImage = I(G(G(G(json, "textures"), I(G(bct, "index"))), "source"));
+                    }
+                }
+                if (verts.Count == 0) return null;
+                // 가운데로 옮김
+                var bounds = new Bounds(verts[0], Vector3.zero); foreach (var v in verts) bounds.Encapsulate(v);
+                for (int i = 0; i < verts.Count; i++) verts[i] -= bounds.center;
+                var mesh = new Mesh { name = name };
+                if (verts.Count > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                mesh.SetVertices(verts); mesh.SetUVs(0, uvs);
+                if (norms.Count == verts.Count) mesh.SetNormals(norms);
+                mesh.SetTriangles(tris, 0);
+                if (norms.Count != verts.Count) mesh.RecalculateNormals();
+                mesh.RecalculateBounds();
+                Main.created.Add(mesh);
+                Texture2D tex = null;
+                if (texImage >= 0)
+                {
+                    var img = G(G(json, "images"), texImage);
+                    var data = viewBytes(I(G(img, "bufferView")), 0);
+                    tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+                    if (tex.LoadImage(data)) { tex.name = name + "_tex"; Main.created.Add(tex); } else tex = null;
+                }
+                return new Models.GlbModel { mesh = mesh, tex = tex, size = bounds.size };
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] GLB 읽기 실패 " + name + ": " + e.Message); return null; }
         }
     }
 
