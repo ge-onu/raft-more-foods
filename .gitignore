@@ -1,0 +1,5 @@
+*.rmod
+*.zip
+bin/
+obj/
+.vs/
