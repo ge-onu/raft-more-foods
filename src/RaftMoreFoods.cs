@@ -654,8 +654,9 @@ namespace RaftMoreFoods
         }
 
         // 국물 면 위에 얹는 평평한 원판 (울퉁불퉁한 원본 면에 그림을 입히면 휘어 보여서)
-        public static float DiscHeight = 0.78f;   // 그릇 높이 대비 원판 높이
-        public static float DiscRadius = 0.39f;   // 그릇 폭 대비 원판 반지름
+        public static float DiscHeight = 0.90f;   // 그릇 높이 대비 원판 높이
+        public static float DiscRadius = 0.44f;
+        public static float DiscRotation = 0f;    // 그림 회전 각도(도)   // 그릇 폭 대비 원판 반지름
         static Mesh discMesh;
         static readonly Dictionary<string, Texture2D> soupImages = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Material> discMaterials = new Dictionary<string, Material>();
@@ -727,6 +728,7 @@ namespace RaftMoreFoods
             disc.localPosition = new Vector3(b.center.x, b.min.y + b.size.y * DiscHeight, b.center.z);
             float r = b.size.x * DiscRadius;
             disc.localScale = new Vector3(r, r, r);
+            disc.localRotation = Quaternion.Euler(0f, DiscRotation, 0f);
         }
 
         public static void ApplyBowlLook(GameObject obj, string id, UseItemController controller)
@@ -768,14 +770,16 @@ namespace RaftMoreFoods
             discs.Add(new KeyValuePair<Transform, Bounds>(go.transform, b));
         }
 
-        [ConsoleCommand("rmf_tune", "Raft More Foods: rmf_tune <높이 0~1> <반지름 0~0.5> - 국물 원판 위치 조정 (개발용)")]
+        [ConsoleCommand("rmf_tune", "Raft More Foods: rmf_tune <높이 0~1> <반지름 0~0.5> [회전 각도] - 국물 원판 위치 조정 (개발용)")]
         public static string CmdTune(string[] args)
         {
             float h, r;
             if (args.Length >= 1 && float.TryParse(args[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h)) DiscHeight = h;
             if (args.Length >= 2 && float.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out r)) DiscRadius = r;
+            float rot;
+            if (args.Length >= 3 && float.TryParse(args[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rot)) DiscRotation = rot;
             foreach (var kv in discs) if (kv.Key != null) PlaceDisc(kv.Key, kv.Value);
-            return "국물 원판: 높이 " + DiscHeight + ", 반지름 " + DiscRadius;
+            return "국물 원판: 높이 " + DiscHeight + ", 반지름 " + DiscRadius + ", 회전 " + DiscRotation;
         }
 
         // ---------------- 시험용 콘솔 명령 (F10) ----------------
