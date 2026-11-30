@@ -426,7 +426,7 @@ namespace RaftMoreFoods
             uint n = 0;
             foreach (var d in Data.Dishes)
             {
-                var tplList = d.container == "bowl" && Data.BowlLooks.ContainsKey(d.id) && Data.BowlLooks[d.id].fish ? "Claybowl_SimpleFishStew|" + Data.ContainerTemplate(d.container) : Data.ContainerTemplate(d.container);
+                var tplList = Data.ContainerTemplate(d.container);
                 var tpl = tplList.Split('|').Select(tn => ItemManager.GetItemByName(tn) ?? ItemManager.GetAllItems().FirstOrDefault(x => x != null && string.Equals(x.UniqueName, tn, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(x => x != null);
                 if (tpl == null) tpl = V(Data.ContainerTemplate(d.container).Split('|')[0]);
                 if (tpl == null) { Debug.LogWarning("[RaftMoreFoods] 그릇 원본이 없어 건너뜀: " + d.id); continue; }
@@ -609,9 +609,9 @@ namespace RaftMoreFoods
             Material m;
             if (soupMaterials.TryGetValue(id, out m) && m != null) return m;
             if (bowlMat == null || bowlMat.mainTexture == null) return null;
-            Data.BowlLook look;
-            Color broth;
-            if (!Data.BowlLooks.TryGetValue(id, out look) || !ColorUtility.TryParseHtmlString("#" + look.broth, out broth)) return null;
+            var painted = SoupImage(id);
+            if (painted == null) return null;
+            Color broth = AverageColor(painted);
             var food = new Texture2D(64, 64, TextureFormat.RGBA32, false);
             for (int fy = 0; fy < 64; fy++)
                 for (int fx = 0; fx < 64; fx++)
@@ -653,94 +653,129 @@ namespace RaftMoreFoods
             return m;
         }
 
-        static readonly Dictionary<string, Material> brothTints = new Dictionary<string, Material>();
+        // 국물 면 위에 얹는 평평한 원판 (울퉁불퉁한 원본 면에 그림을 입히면 휘어 보여서)
+        public static float DiscHeight = 0.78f;   // 그릇 높이 대비 원판 높이
+        public static float DiscRadius = 0.39f;   // 그릇 폭 대비 원판 반지름
+        static Mesh discMesh;
+        static readonly Dictionary<string, Texture2D> soupImages = new Dictionary<string, Texture2D>();
+        static readonly Dictionary<string, Material> discMaterials = new Dictionary<string, Material>();
+        static readonly List<KeyValuePair<Transform, Bounds>> discs = new List<KeyValuePair<Transform, Bounds>>();
+
+        static Texture2D SoupImage(string id)
+        {
+            Texture2D t;
+            if (soupImages.TryGetValue(id, out t) && t != null) return t;
+            var bytes = instance.GetEmbeddedFileBytes("soup_" + id + ".png");
+            if (bytes == null) return null;
+            t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!t.LoadImage(bytes)) { Destroy(t); return null; }
+            // 가장자리를 살짝 어둡게 해서 그릇 안쪽 그늘처럼
+            var px = t.GetPixels();
+            int W = t.width, H = t.height;
+            for (int y = 0; y < H; y++)
+                for (int x = 0; x < W; x++)
+                {
+                    float dx = (x + 0.5f) / W * 2f - 1f, dy = (y + 0.5f) / H * 2f - 1f;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float k = Mathf.Lerp(1f, 0.72f, Mathf.Clamp01((d - 0.72f) / 0.28f));
+                    var p = px[y * W + x];
+                    px[y * W + x] = new Color(p.r * k, p.g * k, p.b * k, 1f);
+                }
+            t.SetPixels(px);
+            t.Apply(true);
+            t.wrapMode = TextureWrapMode.Clamp;
+            t.name = "RMF_SoupTop_" + id;
+            created.Add(t);
+            soupImages[id] = t;
+            return t;
+        }
+
+        static Color AverageColor(Texture2D t)
+        {
+            var px = t.GetPixels(t.mipmapCount > 3 ? 3 : 0);
+            float r = 0, g = 0, b = 0;
+            foreach (var p in px) { r += p.r; g += p.g; b += p.b; }
+            float n = Mathf.Max(1, px.Length);
+            return new Color(r / n, g / n, b / n, 1f);
+        }
+
+        static Mesh DiscMesh()
+        {
+            if (discMesh != null) return discMesh;
+            const int seg = 64;
+            var v = new Vector3[seg + 1]; var uv = new Vector2[seg + 1]; var tri = new int[seg * 6];
+            v[0] = new Vector3(0f, 0.04f, 0f); uv[0] = new Vector2(0.5f, 0.5f); // 가운데가 아주 살짝 볼록
+            for (int i = 0; i < seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg;
+                v[i + 1] = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+                uv[i + 1] = new Vector2(0.5f + Mathf.Cos(a) * 0.5f, 0.5f + Mathf.Sin(a) * 0.5f);
+                // 양면 (어느 쪽이 앞면이든 보이게)
+                tri[i * 6] = 0; tri[i * 6 + 1] = (i + 1) % seg + 1; tri[i * 6 + 2] = i + 1;
+                tri[i * 6 + 3] = 0; tri[i * 6 + 4] = i + 1; tri[i * 6 + 5] = (i + 1) % seg + 1;
+            }
+            var nrm = new Vector3[seg + 1];
+            for (int i = 0; i <= seg; i++) nrm[i] = Vector3.up;
+            discMesh = new Mesh() { name = "RMF_SoupDisc", vertices = v, uv = uv, triangles = tri, normals = nrm };
+            discMesh.RecalculateBounds();
+            created.Add(discMesh);
+            return discMesh;
+        }
+
+        static void PlaceDisc(Transform disc, Bounds b)
+        {
+            disc.localPosition = new Vector3(b.center.x, b.min.y + b.size.y * DiscHeight, b.center.z);
+            float r = b.size.x * DiscRadius;
+            disc.localScale = new Vector3(r, r, r);
+        }
 
         public static void ApplyBowlLook(GameObject obj, string id, UseItemController controller)
         {
-            Data.BowlLook look;
-            if (!Data.BowlLooks.TryGetValue(id, out look)) return;
-            Color broth;
-            ColorUtility.TryParseHtmlString("#" + look.broth, out broth);
             var mf = obj.GetComponentInChildren<MeshFilter>(true);
             var rend = mf != null ? mf.GetComponent<Renderer>() : null;
             if (mf == null || rend == null || mf.sharedMesh == null) return;
-            var mesh = mf.sharedMesh;
             var mats = rend.sharedMaterials;
-            Bounds surf;
-            if (look.fish)
-            {
-                // 생선 스튜 그릇: 국물(Meals 재질)만 색을 곱해서 바꿈
-                int brothIdx = -1;
-                for (int i = 0; i < mats.Length; i++)
-                    if (mats[i] != null && mats[i].name.StartsWith("Meals")) { brothIdx = i; break; }
-                if (brothIdx >= 0)
+            Material bowlMat = null;
+            for (int i = 0; i < mats.Length; i++)
+                if (mats[i] != null && mats[i].name.StartsWith("ClayBowl"))
                 {
-                    Material tm;
-                    if (!brothTints.TryGetValue(id, out tm) || tm == null)
-                    {
-                        tm = new Material(mats[brothIdx]) { name = "RMF_Broth_" + id };
-                        // 원본 국물은 밝은 갈색이라, 목표 색에 가깝게 되도록 곱하는 색을 조금 밝힘
-                        tm.color = new Color(Mathf.Clamp01(broth.r * 1.35f), Mathf.Clamp01(broth.g * 1.35f), Mathf.Clamp01(broth.b * 1.35f), 1f);
-                        created.Add(tm);
-                        brothTints[id] = tm;
-                    }
-                    mats[brothIdx] = tm;
-                    rend.sharedMaterials = mats;
+                    bowlMat = mats[i];
+                    var sm = SoupMaterial(mats[i], id);
+                    if (sm != null) mats[i] = sm;
                 }
-                surf = (brothIdx >= 0 && brothIdx < mesh.subMeshCount) ? mesh.GetSubMesh(brothIdx).bounds : mesh.bounds;
-            }
-            else
+            rend.sharedMaterials = mats;
+            var top = SoupImage(id);
+            if (top == null || bowlMat == null) return;
+            Material dm;
+            if (!discMaterials.TryGetValue(id, out dm) || dm == null)
             {
-                for (int i = 0; i < mats.Length; i++)
-                    if (mats[i] != null && mats[i].name.StartsWith("ClayBowl"))
-                    {
-                        var sm = SoupMaterial(mats[i], id);
-                        if (sm != null) mats[i] = sm;
-                    }
-                rend.sharedMaterials = mats;
-                var b = mesh.bounds;
-                surf = new Bounds(new Vector3(b.center.x, b.min.y + b.size.y * 0.70f, b.center.z), new Vector3(b.size.x * 0.62f, 0f, b.size.z * 0.62f));
+                dm = new Material(bowlMat) { name = "RMF_SoupDisc_" + id, mainTexture = top, color = Color.white };
+                if (dm.HasProperty("_BumpMap")) dm.SetTexture("_BumpMap", null);
+                if (dm.HasProperty("_OcclusionMap")) dm.SetTexture("_OcclusionMap", null);
+                if (dm.HasProperty("_Glossiness")) dm.SetFloat("_Glossiness", 0.35f);
+                created.Add(dm);
+                discMaterials[id] = dm;
             }
-
-            // 3D 조각 띄우기 (조각은 그릇 메시 좌표계에 배치)
-            float surfaceY = look.fish ? surf.max.y : surf.center.y;
-            float ringR = Mathf.Min(surf.extents.x, surf.extents.z) * 0.5f;
-            float bowlW = mesh.bounds.size.x;
-            int n = look.pieces.Length;
-            for (int p = 0; p < n; p++)
-            {
-                var src = FindPieceModel(look.pieces[p], controller);
-                if (src == null) continue;
-                var go = new GameObject("RMF_Piece_" + look.pieces[p]);
-                go.layer = mf.gameObject.layer;
-                go.transform.SetParent(mf.transform, false);
-                go.AddComponent<MeshFilter>().sharedMesh = src.sharedMesh;
-                var pr = go.AddComponent<MeshRenderer>();
-                pr.sharedMaterials = src.GetComponent<Renderer>().sharedMaterials;
-                pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                var pb = src.sharedMesh.bounds;
-                float maxDim = Mathf.Max(pb.size.x, Mathf.Max(pb.size.y, pb.size.z));
-                bool big = look.pieces[p].Contains("Drumstick") || look.pieces[p].Contains("Meat") || look.pieces[p].Contains("Shark");
-                float s = maxDim > 0 ? (bowlW * (big ? 0.34f : 0.22f)) / maxDim : 1f;
-                float ang = (360f / Mathf.Max(1, n)) * p + 35f + (look.fish ? 90f : 0f);
-                var dir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
-                float r = n == 1 ? 0f : ringR;
-                var rot = Quaternion.Euler(0f, ang * 1.7f + 20f, 0f) * Quaternion.Euler(90f, 0f, 0f);
-                go.transform.localRotation = rot;
-                go.transform.localScale = Vector3.one * s;
-                // 조각 중심이 국물 면보다 살짝 위에 오도록 (아래쪽 일부는 국물에 잠김)
-                go.transform.localPosition = new Vector3(surf.center.x, surfaceY, surf.center.z) + dir * r - rot * (pb.center * s) + Vector3.up * (maxDim * s * 0.12f);
-            }
+            var go = new GameObject("RMF_SoupDisc");
+            go.layer = mf.gameObject.layer;
+            go.transform.SetParent(mf.transform, false);
+            go.AddComponent<MeshFilter>().sharedMesh = DiscMesh();
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = dm;
+            r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            var b = mf.sharedMesh.bounds;
+            PlaceDisc(go.transform, b);
+            discs.Add(new KeyValuePair<Transform, Bounds>(go.transform, b));
         }
 
-        static MeshFilter FindPieceModel(string itemName, UseItemController controller)
+        [ConsoleCommand("rmf_tune", "Raft More Foods: rmf_tune <높이 0~1> <반지름 0~0.5> - 국물 원판 위치 조정 (개발용)")]
+        public static string CmdTune(string[] args)
         {
-            var it = V(itemName);
-            if (it == null) return null;
-            var conn = controller.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == it.UniqueIndex);
-            if (conn == null || conn.obj == null) return null;
-            return conn.obj.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh != null && m.GetComponent<Renderer>() != null)
-                .OrderByDescending(m => m.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            float h, r;
+            if (args.Length >= 1 && float.TryParse(args[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out h)) DiscHeight = h;
+            if (args.Length >= 2 && float.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out r)) DiscRadius = r;
+            foreach (var kv in discs) if (kv.Key != null) PlaceDisc(kv.Key, kv.Value);
+            return "국물 원판: 높이 " + DiscHeight + ", 반지름 " + DiscRadius;
         }
 
         // ---------------- 시험용 콘솔 명령 (F10) ----------------
