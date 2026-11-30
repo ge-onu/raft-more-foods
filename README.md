@@ -23,15 +23,15 @@ Raft(Steam)에 요리와 재료를 더하는 모드입니다. Raft Mod Loader(RM
 
 ## 요리 목록
 
-냄비나 주서기에 재료를 넣으면 만들어져요. "아무 생선"은 청어, 병어, 고등어, 틸라피아, 메기, 연어 중 아무거나예요. "A 또는 B"는 둘 중 아무거나 섞어서 넣어도 돼요.
+냄비나 주서기에 재료를 넣으면 만들어져요. "A 또는 B"는 둘 중 아무거나 섞어서 넣어도 돼요.
 
 ### 냄비 요리 (33종)
 
 | 그림 | 요리 | 재료 1 | 재료 2 | 재료 3 | 재료 4 | 효과 |
 |:-:|---|---|---|---|---|---|
-| <img src="assets/icons/maeuntang.png" width="48"> | **매운탕** | 아무 생선 ×2 | 고추 ×1 | 감자 또는 비트 ×1 |  | 달리기 빨라짐 |
+| <img src="assets/icons/maeuntang.png" width="48"> | **매운탕** | 고등어 또는 틸라피아 ×2 | 고추 ×1 | 감자 또는 비트 ×1 |  | 달리기 빨라짐 |
 | <img src="assets/icons/curry.png" width="48"> | **카레라이스** | 고기 또는 닭다리 ×1 | 강황 ×1 | 감자 ×1 | <img src="assets/icons/rice.png" width="20"> 쌀 ×1 |  |
-| <img src="assets/icons/fishcurry.png" width="48"> | **코코넛 생선 카레** | 아무 생선 ×2 | 코코넛 ×1 | 강황 ×1 |  |  |
+| <img src="assets/icons/fishcurry.png" width="48"> | **코코넛 생선 카레** | 청어 또는 병어 ×2 | 코코넛 ×1 | 강황 ×1 |  |  |
 | <img src="assets/icons/miyeokguk.png" width="48"> | **미역국** | 은빛 해조류 ×2 | 고기 ×1 | 감자 ×1 |  | 하트 추가 |
 | <img src="assets/icons/baeksuk.png" width="48"> | **닭백숙** | 닭다리 ×2 | 주니퍼 ×1 | 감자 ×1 |  |  |
 | <img src="assets/icons/dakbokkeum.png" width="48"> | **닭볶음탕** | 닭다리 ×2 | 고추 ×1 | 감자 ×1 |  |  |
@@ -49,14 +49,14 @@ Raft(Steam)에 요리와 재료를 더하는 모드입니다. Raft Mod Loader(RM
 | <img src="assets/icons/mushroomsoup.png" width="48"> | **버섯 크림수프** | 동굴 버섯 ×2 | 우유 ×1 | 감자 ×1 |  |  |
 | <img src="assets/icons/gratin.png" width="48"> | **감자 그라탕** | 감자 ×2 | 우유 ×1 | 달걀 ×1 |  |  |
 | <img src="assets/icons/gyeranjjim.png" width="48"> | **계란찜** | 달걀 ×2 | 우유 ×1 |  |  |  |
-| <img src="assets/icons/fishomelette.png" width="48"> | **생선 오믈렛** | 아무 생선 ×1 | 달걀 ×2 | 고추 ×1 |  |  |
+| <img src="assets/icons/fishomelette.png" width="48"> | **생선 오믈렛** | 청어 또는 병어 ×1 | 달걀 ×2 | 고추 ×1 |  |  |
 | <img src="assets/icons/pancake.png" width="48"> | **바나나 팬케이크** | 바나나 ×1 | 달걀 ×2 | 우유 ×1 |  |  |
 | <img src="assets/icons/compote.png" width="48"> | **꿀 과일 조림** | 딸기 ×2 | 망고 ×1 | 꿀 ×1 |  |  |
 | <img src="assets/icons/ojingeobokkeum.png" width="48"> | **오징어볶음** | <img src="assets/icons/squid.png" width="20"> 오징어 ×1 | 고추 ×1 | <img src="assets/icons/onion.png" width="20"> 양파 ×1 |  |  |
 | <img src="assets/icons/pajeon.png" width="48"> | **해물파전** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1 | <img src="assets/icons/squid.png" width="20"> 오징어 ×1 | <img src="assets/icons/shrimp.png" width="20"> 새우 ×1 | 달걀 ×1 |  |
 | <img src="assets/icons/sukhoe.png" width="48"> | **문어숙회** | <img src="assets/icons/octopus.png" width="20"> 문어 ×1 | 고추 ×1 |  |  | 수영 빨라짐 |
 | <img src="assets/icons/kimbap.png" width="48"> | **참치김밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1 | <img src="assets/icons/laver.png" width="20"> 김 ×1 | <img src="assets/icons/tuna.png" width="20"> 참치 ×1 | 달걀 ×1 |  |
-| <img src="assets/icons/jumeokbap.png" width="48"> | **주먹밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1 | <img src="assets/icons/laver.png" width="20"> 김 ×1 | 아무 생선 ×1 |  |  |
+| <img src="assets/icons/jumeokbap.png" width="48"> | **주먹밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1 | <img src="assets/icons/laver.png" width="20"> 김 ×1 | 연어 또는 고등어 ×1 |  |  |
 | <img src="assets/icons/kimchijjigae.png" width="48"> | **김치찌개** | <img src="assets/icons/cabbage.png" width="20"> 배추 ×1 | 고추 ×1 | 고기 ×1 | <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 달리기 빨라짐 |
 | <img src="assets/icons/sujebi.png" width="48"> | **수제비** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1 | 감자 ×1 | <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 |  |  |
 | <img src="assets/icons/friedrice.png" width="48"> | **새우 볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1 | <img src="assets/icons/shrimp.png" width="20"> 새우 ×1 | 달걀 ×1 | <img src="assets/icons/onion.png" width="20"> 양파 ×1 |  |

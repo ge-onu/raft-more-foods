@@ -43,15 +43,15 @@ These are for testing.
 
 ## Dishes
 
-"Any fish" means herring, pomfret, mackerel, tilapia, catfish or salmon. "A or B" means you can use either one, or mix them.
+"A or B" means you can use either one, or mix them.
 
 ### Cooking pot (33)
 
 | Icon | Dish | Ingredient 1 | Ingredient 2 | Ingredient 3 | Ingredient 4 | Effect |
 |:-:|---|---|---|---|---|---|
-| <img src="assets/icons/maeuntang.png" width="48"> | **Spicy Fish Stew** (매운탕) | Any fish ×2 | Chili ×1 | Potato or Beet ×1 |  | Run faster |
+| <img src="assets/icons/maeuntang.png" width="48"> | **Spicy Fish Stew** (매운탕) | Raw Mackerel or Raw Tilapia ×2 | Chili ×1 | Potato or Beet ×1 |  | Run faster |
 | <img src="assets/icons/curry.png" width="48"> | **Curry Rice** (카레라이스) | Raw Meat or Raw Drumstick ×1 | Turmeric ×1 | Potato ×1 | <img src="assets/icons/rice.png" width="20"> Rice ×1 |  |
-| <img src="assets/icons/fishcurry.png" width="48"> | **Coconut Fish Curry** (코코넛 생선 카레) | Any fish ×2 | Coconut ×1 | Turmeric ×1 |  |  |
+| <img src="assets/icons/fishcurry.png" width="48"> | **Coconut Fish Curry** (코코넛 생선 카레) | Raw Herring or Raw Pomfret ×2 | Coconut ×1 | Turmeric ×1 |  |  |
 | <img src="assets/icons/miyeokguk.png" width="48"> | **Seaweed Soup** (미역국) | Silver Algae ×2 | Raw Meat ×1 | Potato ×1 |  | Extra hearts |
 | <img src="assets/icons/baeksuk.png" width="48"> | **Chicken Herb Soup** (닭백숙) | Raw Drumstick ×2 | Juniper ×1 | Potato ×1 |  |  |
 | <img src="assets/icons/dakbokkeum.png" width="48"> | **Spicy Braised Chicken** (닭볶음탕) | Raw Drumstick ×2 | Chili ×1 | Potato ×1 |  |  |
@@ -69,14 +69,14 @@ These are for testing.
 | <img src="assets/icons/mushroomsoup.png" width="48"> | **Mushroom Cream Soup** (버섯 크림수프) | Cave Mushroom ×2 | Bucket of Milk ×1 | Potato ×1 |  |  |
 | <img src="assets/icons/gratin.png" width="48"> | **Potato Gratin** (감자 그라탕) | Potato ×2 | Bucket of Milk ×1 | Egg ×1 |  |  |
 | <img src="assets/icons/gyeranjjim.png" width="48"> | **Steamed Eggs** (계란찜) | Egg ×2 | Bucket of Milk ×1 |  |  |  |
-| <img src="assets/icons/fishomelette.png" width="48"> | **Fish Omelette** (생선 오믈렛) | Any fish ×1 | Egg ×2 | Chili ×1 |  |  |
+| <img src="assets/icons/fishomelette.png" width="48"> | **Fish Omelette** (생선 오믈렛) | Raw Herring or Raw Pomfret ×1 | Egg ×2 | Chili ×1 |  |  |
 | <img src="assets/icons/pancake.png" width="48"> | **Banana Pancakes** (바나나 팬케이크) | Banana ×1 | Egg ×2 | Bucket of Milk ×1 |  |  |
 | <img src="assets/icons/compote.png" width="48"> | **Honey Fruit Compote** (꿀 과일 조림) | Strawberry ×2 | Mango ×1 | Honey ×1 |  |  |
 | <img src="assets/icons/ojingeobokkeum.png" width="48"> | **Spicy Stir-fried Squid** (오징어볶음) | <img src="assets/icons/squid.png" width="20"> Squid ×1 | Chili ×1 | <img src="assets/icons/onion.png" width="20"> Onion ×1 |  |  |
 | <img src="assets/icons/pajeon.png" width="48"> | **Seafood Pancake** (해물파전) | <img src="assets/icons/flour.png" width="20"> Flour ×1 | <img src="assets/icons/squid.png" width="20"> Squid ×1 | <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1 | Egg ×1 |  |
 | <img src="assets/icons/sukhoe.png" width="48"> | **Boiled Octopus** (문어숙회) | <img src="assets/icons/octopus.png" width="20"> Octopus ×1 | Chili ×1 |  |  | Swim faster |
 | <img src="assets/icons/kimbap.png" width="48"> | **Tuna Gimbap** (참치김밥) | <img src="assets/icons/rice.png" width="20"> Rice ×1 | <img src="assets/icons/laver.png" width="20"> Dried Laver (Gim) ×1 | <img src="assets/icons/tuna.png" width="20"> Tuna ×1 | Egg ×1 |  |
-| <img src="assets/icons/jumeokbap.png" width="48"> | **Rice Ball** (주먹밥) | <img src="assets/icons/rice.png" width="20"> Rice ×1 | <img src="assets/icons/laver.png" width="20"> Dried Laver (Gim) ×1 | Any fish ×1 |  |  |
+| <img src="assets/icons/jumeokbap.png" width="48"> | **Rice Ball** (주먹밥) | <img src="assets/icons/rice.png" width="20"> Rice ×1 | <img src="assets/icons/laver.png" width="20"> Dried Laver (Gim) ×1 | Raw Salmon or Raw Mackerel ×1 |  |  |
 | <img src="assets/icons/kimchijjigae.png" width="48"> | **Kimchi Stew** (김치찌개) | <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1 | Chili ×1 | Raw Meat ×1 | <img src="assets/icons/garlic.png" width="20"> Garlic ×1 | Run faster |
 | <img src="assets/icons/sujebi.png" width="48"> | **Hand-torn Noodle Soup** (수제비) | <img src="assets/icons/flour.png" width="20"> Flour ×1 | Potato ×1 | <img src="assets/icons/garlic.png" width="20"> Garlic ×1 |  |  |
 | <img src="assets/icons/friedrice.png" width="48"> | **Shrimp Fried Rice** (새우 볶음밥) | <img src="assets/icons/rice.png" width="20"> Rice ×1 | <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1 | Egg ×1 | <img src="assets/icons/onion.png" width="20"> Onion ×1 |  |

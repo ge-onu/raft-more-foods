@@ -1,70 +1,1251 @@
 {
-  "_note": "Korean Kitchen (한식 주방) Raft RML 모드 사양. 바닐라 재료 이름(V:)은 추정값이므로 게임 데이터에서 실제 UniqueName을 확인해 바꿔야 한다. ANY_FISH = Raw_Herring, Raw_Pomfret, Raw_Mackerel, Raw_Tilapia, Raw_Catfish, Raw_Salmon 중 아무거나.",
+  "_note": "Korean Kitchen (한식 주방) Raft RML 모드 사양. 바닐라 재료 이름(V:)은 추정값이므로 게임 데이터에서 실제 UniqueName을 확인해 바꿔야 한다. 생선 재료는 원래 게임 레시피처럼 한 줄에 2종까지만(종이에 다 보이도록).",
   "modName": "KoreanKitchen",
   "drops": {
-    "recipePaper": { "mysteryPackageChance": 0.35, "barrelChance": 0.08, "onlyUnlearned": true },
-    "rice": { "barrelChance": 0.10, "mysteryPackageChance": 0.20, "amount": [1, 3] },
-    "flour": { "barrelChance": 0.10, "mysteryPackageChance": 0.20, "amount": [1, 3] },
-    "seed_garlic": { "barrelChance": 0.05, "amount": [1, 2] },
-    "seed_onion": { "barrelChance": 0.05, "amount": [1, 2] },
-    "seed_cabbage": { "barrelChance": 0.05, "amount": [1, 2] },
-    "fishing": { "squid": 0.08, "shrimp": 0.08, "octopus": 0.03, "tuna_metalRodOnly": 0.03 }
+    "recipePaper": {
+      "mysteryPackageChance": 0.35,
+      "barrelChance": 0.08,
+      "onlyUnlearned": true
+    },
+    "rice": {
+      "barrelChance": 0.1,
+      "mysteryPackageChance": 0.2,
+      "amount": [
+        1,
+        3
+      ]
+    },
+    "flour": {
+      "barrelChance": 0.1,
+      "mysteryPackageChance": 0.2,
+      "amount": [
+        1,
+        3
+      ]
+    },
+    "seed_garlic": {
+      "barrelChance": 0.05,
+      "amount": [
+        1,
+        2
+      ]
+    },
+    "seed_onion": {
+      "barrelChance": 0.05,
+      "amount": [
+        1,
+        2
+      ]
+    },
+    "seed_cabbage": {
+      "barrelChance": 0.05,
+      "amount": [
+        1,
+        2
+      ]
+    },
+    "fishing": {
+      "squid": 0.08,
+      "shrimp": 0.08,
+      "octopus": 0.03,
+      "tuna_metalRodOnly": 0.03
+    }
   },
   "ingredients": [
-    { "id": "squid", "ko": "오징어", "en": "Raw Squid", "source": "낚시", "heldLike": "V:Raw_Mackerel", "icon": "squid.png", "iconPrompt": "a whole raw squid, pale pinkish-white body with purple speckles, tentacles curled" },
-    { "id": "shrimp", "ko": "새우", "en": "Raw Shrimp", "source": "낚시", "heldLike": "V:Raw_Herring", "icon": "shrimp.png", "iconPrompt": "two raw grey-blue shrimp with long antennae, slightly curled" },
-    { "id": "octopus", "ko": "문어", "en": "Raw Octopus", "source": "낚시(희귀)", "heldLike": "V:Raw_Catfish", "icon": "octopus.png", "iconPrompt": "a whole raw reddish-purple octopus with curled tentacles and suckers" },
-    { "id": "tuna", "ko": "참치", "en": "Raw Tuna", "source": "금속 낚싯대 낚시(희귀)", "heldLike": "V:Raw_Salmon", "icon": "tuna.png", "iconPrompt": "a big raw tuna fish, dark navy-blue back, silver belly, yellow finlets" },
-    { "id": "rice", "ko": "쌀", "en": "Rice Sack", "source": "나무통, 낚시 소포", "heldLike": "V:Raw_Potato", "icon": "rice.png", "iconPrompt": "a small burlap sack tied with rope, open at the top, full of white rice grains, a few grains spilling" },
-    { "id": "flour", "ko": "밀가루", "en": "Flour Sack", "source": "나무통, 낚시 소포", "heldLike": "V:Raw_Potato", "icon": "flour.png", "iconPrompt": "a small cloth flour sack with a wheat stalk symbol, white flour dust on top" },
-    { "id": "laver", "ko": "김", "en": "Dried Laver", "source": "제작: 해초 3 -> 김 1", "craft": [["V:Seaweed", 3]], "heldLike": "V:SilverAlgae", "icon": "laver.png", "iconPrompt": "a small stack of square dark green-black dried seaweed (gim/nori) sheets tied with twine" },
-    { "id": "garlic", "ko": "마늘", "en": "Garlic", "source": "밭(마늘 씨앗)", "heldLike": "V:Raw_Potato", "icon": "garlic.png", "iconPrompt": "a white garlic bulb with purple streaks and a dry stem, one clove beside it" },
-    { "id": "onion", "ko": "양파", "en": "Onion", "source": "밭(양파 씨앗)", "heldLike": "V:Raw_Beet", "icon": "onion.png", "iconPrompt": "a round golden-brown onion with papery skin and a short green sprout" },
-    { "id": "cabbage", "ko": "배추", "en": "Napa Cabbage", "source": "밭(배추 씨앗)", "heldLike": "V:Raw_Beet", "icon": "cabbage.png", "iconPrompt": "a whole Korean napa cabbage, pale yellow-white base and crinkly light green leaves" },
-    { "id": "seed_garlic", "ko": "마늘 씨앗", "en": "Garlic Seed", "source": "나무통", "plantLike": "V:Plant_Beet", "icon": "seed_garlic.png", "iconPrompt": "a small cloth seed pouch with a garlic clove picture, a few garlic cloves beside it" },
-    { "id": "seed_onion", "ko": "양파 씨앗", "en": "Onion Seed", "source": "나무통", "plantLike": "V:Plant_Beet", "icon": "seed_onion.png", "iconPrompt": "a small cloth seed pouch with tiny black onion seeds spilling and a small onion drawing" },
-    { "id": "seed_cabbage", "ko": "배추 씨앗", "en": "Cabbage Seed", "source": "나무통", "plantLike": "V:Plant_Potato", "icon": "seed_cabbage.png", "iconPrompt": "a small cloth seed pouch with round brown seeds spilling and a small napa cabbage drawing" }
+    {
+      "id": "squid",
+      "ko": "오징어",
+      "en": "Raw Squid",
+      "source": "낚시",
+      "heldLike": "V:Raw_Mackerel",
+      "icon": "squid.png",
+      "iconPrompt": "a whole raw squid, pale pinkish-white body with purple speckles, tentacles curled"
+    },
+    {
+      "id": "shrimp",
+      "ko": "새우",
+      "en": "Raw Shrimp",
+      "source": "낚시",
+      "heldLike": "V:Raw_Herring",
+      "icon": "shrimp.png",
+      "iconPrompt": "two raw grey-blue shrimp with long antennae, slightly curled"
+    },
+    {
+      "id": "octopus",
+      "ko": "문어",
+      "en": "Raw Octopus",
+      "source": "낚시(희귀)",
+      "heldLike": "V:Raw_Catfish",
+      "icon": "octopus.png",
+      "iconPrompt": "a whole raw reddish-purple octopus with curled tentacles and suckers"
+    },
+    {
+      "id": "tuna",
+      "ko": "참치",
+      "en": "Raw Tuna",
+      "source": "금속 낚싯대 낚시(희귀)",
+      "heldLike": "V:Raw_Salmon",
+      "icon": "tuna.png",
+      "iconPrompt": "a big raw tuna fish, dark navy-blue back, silver belly, yellow finlets"
+    },
+    {
+      "id": "rice",
+      "ko": "쌀",
+      "en": "Rice Sack",
+      "source": "나무통, 낚시 소포",
+      "heldLike": "V:Raw_Potato",
+      "icon": "rice.png",
+      "iconPrompt": "a small burlap sack tied with rope, open at the top, full of white rice grains, a few grains spilling"
+    },
+    {
+      "id": "flour",
+      "ko": "밀가루",
+      "en": "Flour Sack",
+      "source": "나무통, 낚시 소포",
+      "heldLike": "V:Raw_Potato",
+      "icon": "flour.png",
+      "iconPrompt": "a small cloth flour sack with a wheat stalk symbol, white flour dust on top"
+    },
+    {
+      "id": "laver",
+      "ko": "김",
+      "en": "Dried Laver",
+      "source": "제작: 해초 3 -> 김 1",
+      "craft": [
+        [
+          "V:Seaweed",
+          3
+        ]
+      ],
+      "heldLike": "V:SilverAlgae",
+      "icon": "laver.png",
+      "iconPrompt": "a small stack of square dark green-black dried seaweed (gim/nori) sheets tied with twine"
+    },
+    {
+      "id": "garlic",
+      "ko": "마늘",
+      "en": "Garlic",
+      "source": "밭(마늘 씨앗)",
+      "heldLike": "V:Raw_Potato",
+      "icon": "garlic.png",
+      "iconPrompt": "a white garlic bulb with purple streaks and a dry stem, one clove beside it"
+    },
+    {
+      "id": "onion",
+      "ko": "양파",
+      "en": "Onion",
+      "source": "밭(양파 씨앗)",
+      "heldLike": "V:Raw_Beet",
+      "icon": "onion.png",
+      "iconPrompt": "a round golden-brown onion with papery skin and a short green sprout"
+    },
+    {
+      "id": "cabbage",
+      "ko": "배추",
+      "en": "Napa Cabbage",
+      "source": "밭(배추 씨앗)",
+      "heldLike": "V:Raw_Beet",
+      "icon": "cabbage.png",
+      "iconPrompt": "a whole Korean napa cabbage, pale yellow-white base and crinkly light green leaves"
+    },
+    {
+      "id": "seed_garlic",
+      "ko": "마늘 씨앗",
+      "en": "Garlic Seed",
+      "source": "나무통",
+      "plantLike": "V:Plant_Beet",
+      "icon": "seed_garlic.png",
+      "iconPrompt": "a small cloth seed pouch with a garlic clove picture, a few garlic cloves beside it"
+    },
+    {
+      "id": "seed_onion",
+      "ko": "양파 씨앗",
+      "en": "Onion Seed",
+      "source": "나무통",
+      "plantLike": "V:Plant_Beet",
+      "icon": "seed_onion.png",
+      "iconPrompt": "a small cloth seed pouch with tiny black onion seeds spilling and a small onion drawing"
+    },
+    {
+      "id": "seed_cabbage",
+      "ko": "배추 씨앗",
+      "en": "Cabbage Seed",
+      "source": "나무통",
+      "plantLike": "V:Plant_Potato",
+      "icon": "seed_cabbage.png",
+      "iconPrompt": "a small cloth seed pouch with round brown seeds spilling and a small napa cabbage drawing"
+    }
   ],
   "dishes": [
-    { "id": "maeuntang", "ko": "매운탕", "en": "Spicy Fish Stew", "station": "pot", "container": "bowl", "cost": [["ANY_FISH", 2], ["V:Chili", 1], ["V:Raw_Potato|V:Raw_Beet", 1]], "hunger": 45, "thirst": 10, "bonus": 55, "buff": "run_speed", "icon": "maeuntang.png", "done": true },
-    { "id": "curry", "ko": "카레라이스", "en": "Curry Rice", "station": "pot", "container": "bowl", "cost": [["V:Raw_Meat|V:Raw_Drumstick", 1], ["V:Turmeric", 1], ["V:Raw_Potato", 1], ["KK:rice", 1]], "hunger": 60, "thirst": 0, "bonus": 70, "icon": "curry.png", "done": true },
-    { "id": "fishcurry", "ko": "코코넛 생선 카레", "en": "Coconut Fish Curry", "station": "pot", "container": "bowl", "cost": [["ANY_FISH", 2], ["V:Coconut", 1], ["V:Turmeric", 1]], "hunger": 45, "thirst": 10, "bonus": 55, "icon": "fishcurry.png", "iconPrompt": "golden yellow coconut fish curry with white fish chunks and a coconut half" },
-    { "id": "miyeokguk", "ko": "미역국", "en": "Seaweed Soup", "station": "pot", "container": "bowl", "cost": [["V:SilverAlgae", 2], ["V:Raw_Meat", 1], ["V:Raw_Potato", 1]], "hunger": 40, "thirst": 20, "bonus": 50, "buff": "extra_heart", "icon": "miyeokguk.png", "done": true },
-    { "id": "baeksuk", "ko": "닭백숙", "en": "Chicken Herb Soup", "station": "pot", "container": "bowl", "cost": [["V:Raw_Drumstick", 2], ["V:Juniper", 1], ["V:Raw_Potato", 1]], "hunger": 45, "thirst": 15, "bonus": 70, "icon": "baeksuk.png", "iconPrompt": "Korean whole-chicken soup (baeksuk): pale milky broth, a boiled chicken drumstick, herbs and juniper berries" },
-    { "id": "dakbokkeum", "ko": "닭볶음탕", "en": "Spicy Braised Chicken", "station": "pot", "container": "bowl", "cost": [["V:Raw_Drumstick", 2], ["V:Chili", 1], ["V:Raw_Potato", 1]], "hunger": 55, "thirst": 0, "bonus": 60, "icon": "dakbokkeum.png", "iconPrompt": "Korean spicy braised chicken (dakbokkeumtang): chicken pieces and potato chunks in thick red chili sauce" },
-    { "id": "honeychicken", "ko": "허니 치킨", "en": "Honey Chicken", "station": "pot", "container": "plate", "cost": [["V:Raw_Drumstick", 2], ["V:Jar_Honey", 1], ["V:Chili", 1]], "hunger": 55, "thirst": 0, "bonus": 60, "icon": "honeychicken.png", "iconPrompt": "glossy honey-glazed roasted chicken drumsticks with sesame-like specks, on a clay plate" },
-    { "id": "salmonsteak", "ko": "연어 스테이크", "en": "Salmon Steak", "station": "pot", "container": "plate", "cost": [["V:Raw_Salmon", 1], ["V:Turmeric", 1], ["V:Raw_Potato", 1], ["V:Berries_Red", 1]], "hunger": 45, "thirst": 5, "bonus": 55, "buff": "lung_capacity", "icon": "salmonsteak.png", "iconPrompt": "a seared salmon steak with golden crust, roasted potato and a few red berries on a clay plate" },
-    { "id": "salmonbutter", "ko": "연어 버터구이", "en": "Butter Salmon", "station": "pot", "container": "plate", "cost": [["V:Raw_Salmon", 1], ["V:Bucket_Milk", 1], ["V:Raw_Potato", 1]], "hunger": 45, "thirst": 5, "bonus": 50, "buff": "lung_capacity", "icon": "salmonbutter.png", "iconPrompt": "butter-pan-fried salmon fillet glistening with melted butter sauce, potato slices, on a clay plate" },
-    { "id": "catfishjorim", "ko": "메기 조림", "en": "Braised Catfish", "station": "pot", "container": "plate", "cost": [["V:Raw_Catfish", 1], ["V:Chili", 1], ["V:Raw_Beet", 1]], "hunger": 50, "thirst": 0, "bonus": 55, "icon": "catfishjorim.png", "iconPrompt": "Korean braised catfish (jorim) chunks in dark red-brown spicy glaze with beet slices on a clay plate" },
-    { "id": "mackerelset", "ko": "고등어 구이 정식", "en": "Grilled Mackerel Set", "station": "pot", "container": "plate", "cost": [["V:Raw_Mackerel", 2], ["V:Raw_Potato", 1], ["V:SilverAlgae", 1]], "hunger": 50, "thirst": 5, "bonus": 55, "icon": "mackerelset.png", "iconPrompt": "a whole grilled mackerel with crispy skin, a small potato side and seaweed side, on a clay plate" },
-    { "id": "tilapiajjim", "ko": "틸라피아 버섯찜", "en": "Steamed Tilapia", "station": "pot", "container": "bowl", "cost": [["V:Raw_Tilapia", 2], ["V:CaveMushroom", 1], ["V:Juniper", 1]], "hunger": 45, "thirst": 10, "bonus": 50, "icon": "tilapiajjim.png", "iconPrompt": "steamed whole tilapia fish with brown mushrooms and herbs in light broth" },
-    { "id": "sharkjeongol", "ko": "상어 전골", "en": "Shark Hot Pot", "station": "pot", "container": "bowl", "cost": [["V:Raw_Shark", 1], ["V:CaveMushroom", 1], ["V:Bucket_Milk", 1], ["V:Raw_Potato", 1]], "hunger": 60, "thirst": 10, "bonus": 80, "icon": "sharkjeongol.png", "iconPrompt": "Korean hot pot (jeongol) with grey-white shark meat slices, mushrooms and potato in creamy broth" },
-    { "id": "sharkfin", "ko": "상어 지느러미 수프", "en": "Shark Fin Soup", "station": "pot", "container": "bowl", "cost": [["V:Raw_Shark", 1], ["V:SilverAlgae", 1], ["V:CaveMushroom", 1], ["V:Egg", 1]], "hunger": 45, "thirst": 15, "bonus": 60, "buff": "extra_heart", "icon": "sharkfin.png", "iconPrompt": "thick golden shark fin soup with egg ribbons, mushroom slices and a small shark fin on top" },
-    { "id": "bokjiri", "ko": "복어 지리", "en": "Puffer Fish Clear Soup", "station": "pot", "container": "bowl", "cost": [["V:Head_PoisonPuffer", 1], ["V:SilverAlgae", 1], ["V:Juniper", 1], ["V:Raw_Potato", 1]], "hunger": 35, "thirst": 30, "bonus": 60, "icon": "bokjiri.png", "iconPrompt": "clear Korean puffer fish soup (bok-jiri) with white fish pieces, green herbs and potato, very clear broth" },
-    { "id": "jangjorim", "ko": "장조림", "en": "Soy Braised Meat", "station": "pot", "container": "bowl", "cost": [["V:Raw_Meat", 1], ["V:Raw_Beet", 2], ["V:Jar_Honey", 1]], "hunger": 45, "thirst": 0, "bonus": 70, "icon": "jangjorim.png", "iconPrompt": "Korean soy-braised beef strips (jangjorim) in dark brown glossy sauce with beet pieces" },
-    { "id": "skewer", "ko": "파인애플 고기꼬치", "en": "Pineapple Meat Skewer", "station": "pot", "container": "plate", "cost": [["V:Raw_Meat", 1], ["V:Pineapple", 1], ["V:Chili", 1]], "hunger": 40, "thirst": 15, "bonus": 45, "icon": "skewer.png", "iconPrompt": "two wooden skewers of grilled meat cubes alternating with pineapple chunks and red chili, on a clay plate" },
-    { "id": "mushroomsoup", "ko": "버섯 크림수프", "en": "Mushroom Cream Soup", "station": "pot", "container": "bowl", "cost": [["V:CaveMushroom", 2], ["V:Bucket_Milk", 1], ["V:Raw_Potato", 1]], "hunger": 35, "thirst": 15, "bonus": 40, "icon": "mushroomsoup.png", "iconPrompt": "creamy beige mushroom soup with mushroom slices on top" },
-    { "id": "gratin", "ko": "감자 그라탕", "en": "Potato Gratin", "station": "pot", "container": "plate", "cost": [["V:Raw_Potato", 2], ["V:Bucket_Milk", 1], ["V:Egg", 1]], "hunger": 40, "thirst": 5, "bonus": 45, "icon": "gratin.png", "iconPrompt": "potato gratin with bubbly golden-brown baked top in a shallow clay dish" },
-    { "id": "gyeranjjim", "ko": "계란찜", "en": "Steamed Eggs", "station": "pot", "container": "bowl", "cost": [["V:Egg", 2], ["V:Bucket_Milk", 1]], "hunger": 30, "thirst": 10, "bonus": 35, "icon": "gyeranjjim.png", "iconPrompt": "fluffy Korean steamed eggs (gyeran-jjim) puffed up above the rim, pale yellow, a little green garnish" },
-    { "id": "fishomelette", "ko": "생선 오믈렛", "en": "Fish Omelette", "station": "pot", "container": "plate", "cost": [["ANY_FISH", 1], ["V:Egg", 2], ["V:Chili", 1]], "hunger": 40, "thirst": 0, "bonus": 45, "icon": "fishomelette.png", "iconPrompt": "a folded yellow omelette with flaked fish and red chili bits peeking out, on a clay plate" },
-    { "id": "pancake", "ko": "바나나 팬케이크", "en": "Banana Pancakes", "station": "pot", "container": "plate", "cost": [["V:Banana", 1], ["V:Egg", 2], ["V:Bucket_Milk", 1]], "hunger": 35, "thirst": 0, "bonus": 45, "icon": "pancake.png", "iconPrompt": "a short stack of fluffy pancakes topped with banana slices, on a clay plate" },
-    { "id": "compote", "ko": "꿀 과일 조림", "en": "Honey Fruit Compote", "station": "pot", "container": "bowl", "cost": [["V:Strawberry", 2], ["V:Mango", 1], ["V:Jar_Honey", 1]], "hunger": 25, "thirst": 20, "bonus": 40, "icon": "compote.png", "iconPrompt": "glossy honey fruit compote with strawberries and mango cubes" },
-    { "id": "bananamilk", "ko": "바나나 우유", "en": "Banana Milk", "station": "juicer", "container": "glass", "cost": [["V:Banana", 2], ["V:Bucket_Milk", 1]], "hunger": 10, "thirst": 45, "bonus": 55, "icon": "bananamilk.png", "iconPrompt": "pale yellow banana milk in the chunky glass with a banana slice on the rim and a yellow straw" },
-    { "id": "strawmilk", "ko": "딸기 우유", "en": "Strawberry Milk", "station": "juicer", "container": "glass", "cost": [["V:Strawberry", 2], ["V:Bucket_Milk", 1]], "hunger": 10, "thirst": 45, "bonus": 55, "icon": "strawmilk.png", "done": true },
-    { "id": "hwachae", "ko": "수박 화채", "en": "Watermelon Punch", "station": "juicer", "container": "glass", "cost": [["V:Watermelon", 1], ["V:Strawberry", 1], ["V:Berries_Red", 1], ["V:Bucket_Milk", 1]], "hunger": 10, "thirst": 70, "bonus": 60, "icon": "hwachae.png", "iconPrompt": "Korean watermelon punch (hwachae): pinkish milky drink with watermelon balls, strawberries and red berries floating" },
-    { "id": "lassi", "ko": "망고 라씨", "en": "Mango Lassi", "station": "juicer", "container": "glass", "cost": [["V:Mango", 2], ["V:Bucket_Milk", 1]], "hunger": 10, "thirst": 45, "bonus": 55, "icon": "lassi.png", "iconPrompt": "thick orange mango lassi with a mango slice on the rim" },
-    { "id": "punch", "ko": "파인애플 펀치", "en": "Pineapple Punch", "station": "juicer", "container": "glass", "cost": [["V:Pineapple", 1], ["V:Coconut", 1], ["V:Berries_Red", 2]], "hunger": 5, "thirst": 50, "bonus": 45, "buff": "swim_speed", "icon": "punch.png", "iconPrompt": "tropical pineapple punch, layered yellow and red, pineapple wedge and red berries on the rim" },
-    { "id": "goldenmilk", "ko": "골든 밀크", "en": "Golden Milk", "station": "juicer", "container": "glass", "cost": [["V:Turmeric", 1], ["V:Jar_Honey", 1], ["V:Bucket_Milk", 1]], "hunger": 10, "thirst": 35, "bonus": 45, "buff": "extra_heart", "icon": "goldenmilk.png", "iconPrompt": "warm golden-yellow turmeric honey latte with foam on top and a turmeric root beside" },
-    { "id": "berryade", "ko": "베리 에이드", "en": "Berry Ade", "station": "juicer", "container": "glass", "cost": [["V:Berries_Red", 2], ["V:Strawberry", 1], ["V:Coconut", 1]], "hunger": 5, "thirst": 55, "bonus": 45, "icon": "berryade.png", "iconPrompt": "sparkling red berry ade with ice-like bubbles, red berries and a strawberry on the rim" },
-    { "id": "ojingeobokkeum", "ko": "오징어볶음", "en": "Spicy Stir-fried Squid", "station": "pot", "container": "plate", "cost": [["KK:squid", 1], ["V:Chili", 1], ["KK:onion", 1]], "hunger": 45, "thirst": 0, "bonus": 55, "icon": "ojingeobokkeum.png", "iconPrompt": "Korean spicy stir-fried squid (ojingeo-bokkeum) rings and tentacles with onion in glossy red sauce on a clay plate" },
-    { "id": "pajeon", "ko": "해물파전", "en": "Seafood Pancake", "station": "pot", "container": "plate", "cost": [["KK:flour", 1], ["KK:squid", 1], ["KK:shrimp", 1], ["V:Egg", 1]], "hunger": 55, "thirst": 0, "bonus": 65, "icon": "pajeon.png", "iconPrompt": "a round golden Korean seafood pancake (haemul-pajeon) with green onions, squid and shrimp, cut into wedges, on a clay plate" },
-    { "id": "sukhoe", "ko": "문어숙회", "en": "Boiled Octopus", "station": "pot", "container": "plate", "cost": [["KK:octopus", 1], ["V:Chili", 1]], "hunger": 45, "thirst": 10, "bonus": 60, "buff": "swim_speed", "icon": "sukhoe.png", "iconPrompt": "sliced boiled octopus tentacles (muneo-sukhoe), purple-red skin and white flesh, with a small red chili dip, on a clay plate" },
-    { "id": "kimbap", "ko": "참치김밥", "en": "Tuna Gimbap", "station": "pot", "container": "plate", "cost": [["KK:rice", 1], ["KK:laver", 1], ["KK:tuna", 1], ["V:Egg", 1]], "hunger": 60, "thirst": 0, "bonus": 75, "icon": "kimbap.png", "iconPrompt": "sliced Korean tuna gimbap rolls showing rice, black seaweed outside and colorful fillings (tuna, yellow egg), on a clay plate" },
-    { "id": "jumeokbap", "ko": "주먹밥", "en": "Rice Ball", "station": "pot", "container": "plate", "cost": [["KK:rice", 1], ["KK:laver", 1], ["ANY_FISH", 1]], "hunger": 40, "thirst": 0, "bonus": 50, "icon": "jumeokbap.png", "iconPrompt": "two triangular Korean rice balls (jumeokbap) wrapped partly in black seaweed, on a clay plate" },
-    { "id": "kimchijjigae", "ko": "김치찌개", "en": "Kimchi Stew", "station": "pot", "container": "bowl", "cost": [["KK:cabbage", 1], ["V:Chili", 1], ["V:Raw_Meat", 1], ["KK:garlic", 1]], "hunger": 55, "thirst": 15, "bonus": 70, "buff": "run_speed", "icon": "kimchijjigae.png", "iconPrompt": "bubbling Korean kimchi stew (kimchi-jjigae): red broth with kimchi cabbage, pork slices and tofu-like cubes" },
-    { "id": "sujebi", "ko": "수제비", "en": "Hand-torn Noodle Soup", "station": "pot", "container": "bowl", "cost": [["KK:flour", 1], ["V:Raw_Potato", 1], ["KK:garlic", 1]], "hunger": 45, "thirst": 20, "bonus": 50, "icon": "sujebi.png", "iconPrompt": "Korean hand-torn dough soup (sujebi): flat torn dough pieces and potato slices in clear broth" },
-    { "id": "friedrice", "ko": "새우 볶음밥", "en": "Shrimp Fried Rice", "station": "pot", "container": "plate", "cost": [["KK:rice", 1], ["KK:shrimp", 1], ["V:Egg", 1], ["KK:onion", 1]], "hunger": 55, "thirst": 0, "bonus": 60, "icon": "friedrice.png", "iconPrompt": "shrimp fried rice with pink shrimp, scrambled egg bits and onion, on a clay plate" },
-    { "id": "garlicshrimp", "ko": "마늘 버터 새우구이", "en": "Garlic Butter Shrimp", "station": "pot", "container": "plate", "cost": [["KK:shrimp", 2], ["KK:garlic", 1], ["V:Bucket_Milk", 1]], "hunger": 45, "thirst": 5, "bonus": 55, "icon": "garlicshrimp.png", "iconPrompt": "pan-fried pink shrimp glistening in garlic butter with garlic slices, on a clay plate" },
-    { "id": "tunasteak", "ko": "참치 스테이크", "en": "Tuna Steak", "station": "pot", "container": "plate", "cost": [["KK:tuna", 1], ["KK:garlic", 1], ["V:Raw_Potato", 1]], "hunger": 55, "thirst": 5, "bonus": 70, "buff": "lung_capacity", "icon": "tunasteak.png", "iconPrompt": "a seared tuna steak, rare red center and browned edges, with roasted garlic and potato on a clay plate" }
+    {
+      "id": "maeuntang",
+      "ko": "매운탕",
+      "en": "Spicy Fish Stew",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Mackerel|V:Raw_Tilapia",
+          2
+        ],
+        [
+          "V:Chili",
+          1
+        ],
+        [
+          "V:Raw_Potato|V:Raw_Beet",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 10,
+      "bonus": 55,
+      "buff": "run_speed",
+      "icon": "maeuntang.png",
+      "done": true
+    },
+    {
+      "id": "curry",
+      "ko": "카레라이스",
+      "en": "Curry Rice",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Meat|V:Raw_Drumstick",
+          1
+        ],
+        [
+          "V:Turmeric",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ],
+        [
+          "KK:rice",
+          1
+        ]
+      ],
+      "hunger": 60,
+      "thirst": 0,
+      "bonus": 70,
+      "icon": "curry.png",
+      "done": true
+    },
+    {
+      "id": "fishcurry",
+      "ko": "코코넛 생선 카레",
+      "en": "Coconut Fish Curry",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Herring|V:Raw_Pomfret",
+          2
+        ],
+        [
+          "V:Coconut",
+          1
+        ],
+        [
+          "V:Turmeric",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 10,
+      "bonus": 55,
+      "icon": "fishcurry.png",
+      "iconPrompt": "golden yellow coconut fish curry with white fish chunks and a coconut half"
+    },
+    {
+      "id": "miyeokguk",
+      "ko": "미역국",
+      "en": "Seaweed Soup",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:SilverAlgae",
+          2
+        ],
+        [
+          "V:Raw_Meat",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ]
+      ],
+      "hunger": 40,
+      "thirst": 20,
+      "bonus": 50,
+      "buff": "extra_heart",
+      "icon": "miyeokguk.png",
+      "done": true
+    },
+    {
+      "id": "baeksuk",
+      "ko": "닭백숙",
+      "en": "Chicken Herb Soup",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Drumstick",
+          2
+        ],
+        [
+          "V:Juniper",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 15,
+      "bonus": 70,
+      "icon": "baeksuk.png",
+      "iconPrompt": "Korean whole-chicken soup (baeksuk): pale milky broth, a boiled chicken drumstick, herbs and juniper berries"
+    },
+    {
+      "id": "dakbokkeum",
+      "ko": "닭볶음탕",
+      "en": "Spicy Braised Chicken",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Drumstick",
+          2
+        ],
+        [
+          "V:Chili",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ]
+      ],
+      "hunger": 55,
+      "thirst": 0,
+      "bonus": 60,
+      "icon": "dakbokkeum.png",
+      "iconPrompt": "Korean spicy braised chicken (dakbokkeumtang): chicken pieces and potato chunks in thick red chili sauce"
+    },
+    {
+      "id": "honeychicken",
+      "ko": "허니 치킨",
+      "en": "Honey Chicken",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Raw_Drumstick",
+          2
+        ],
+        [
+          "V:Jar_Honey",
+          1
+        ],
+        [
+          "V:Chili",
+          1
+        ]
+      ],
+      "hunger": 55,
+      "thirst": 0,
+      "bonus": 60,
+      "icon": "honeychicken.png",
+      "iconPrompt": "glossy honey-glazed roasted chicken drumsticks with sesame-like specks, on a clay plate"
+    },
+    {
+      "id": "salmonsteak",
+      "ko": "연어 스테이크",
+      "en": "Salmon Steak",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Raw_Salmon",
+          1
+        ],
+        [
+          "V:Turmeric",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ],
+        [
+          "V:Berries_Red",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 5,
+      "bonus": 55,
+      "buff": "lung_capacity",
+      "icon": "salmonsteak.png",
+      "iconPrompt": "a seared salmon steak with golden crust, roasted potato and a few red berries on a clay plate"
+    },
+    {
+      "id": "salmonbutter",
+      "ko": "연어 버터구이",
+      "en": "Butter Salmon",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Raw_Salmon",
+          1
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 5,
+      "bonus": 50,
+      "buff": "lung_capacity",
+      "icon": "salmonbutter.png",
+      "iconPrompt": "butter-pan-fried salmon fillet glistening with melted butter sauce, potato slices, on a clay plate"
+    },
+    {
+      "id": "catfishjorim",
+      "ko": "메기 조림",
+      "en": "Braised Catfish",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Raw_Catfish",
+          1
+        ],
+        [
+          "V:Chili",
+          1
+        ],
+        [
+          "V:Raw_Beet",
+          1
+        ]
+      ],
+      "hunger": 50,
+      "thirst": 0,
+      "bonus": 55,
+      "icon": "catfishjorim.png",
+      "iconPrompt": "Korean braised catfish (jorim) chunks in dark red-brown spicy glaze with beet slices on a clay plate"
+    },
+    {
+      "id": "mackerelset",
+      "ko": "고등어 구이 정식",
+      "en": "Grilled Mackerel Set",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Raw_Mackerel",
+          2
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ],
+        [
+          "V:SilverAlgae",
+          1
+        ]
+      ],
+      "hunger": 50,
+      "thirst": 5,
+      "bonus": 55,
+      "icon": "mackerelset.png",
+      "iconPrompt": "a whole grilled mackerel with crispy skin, a small potato side and seaweed side, on a clay plate"
+    },
+    {
+      "id": "tilapiajjim",
+      "ko": "틸라피아 버섯찜",
+      "en": "Steamed Tilapia",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Tilapia",
+          2
+        ],
+        [
+          "V:CaveMushroom",
+          1
+        ],
+        [
+          "V:Juniper",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 10,
+      "bonus": 50,
+      "icon": "tilapiajjim.png",
+      "iconPrompt": "steamed whole tilapia fish with brown mushrooms and herbs in light broth"
+    },
+    {
+      "id": "sharkjeongol",
+      "ko": "상어 전골",
+      "en": "Shark Hot Pot",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Shark",
+          1
+        ],
+        [
+          "V:CaveMushroom",
+          1
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ]
+      ],
+      "hunger": 60,
+      "thirst": 10,
+      "bonus": 80,
+      "icon": "sharkjeongol.png",
+      "iconPrompt": "Korean hot pot (jeongol) with grey-white shark meat slices, mushrooms and potato in creamy broth"
+    },
+    {
+      "id": "sharkfin",
+      "ko": "상어 지느러미 수프",
+      "en": "Shark Fin Soup",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Shark",
+          1
+        ],
+        [
+          "V:SilverAlgae",
+          1
+        ],
+        [
+          "V:CaveMushroom",
+          1
+        ],
+        [
+          "V:Egg",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 15,
+      "bonus": 60,
+      "buff": "extra_heart",
+      "icon": "sharkfin.png",
+      "iconPrompt": "thick golden shark fin soup with egg ribbons, mushroom slices and a small shark fin on top"
+    },
+    {
+      "id": "bokjiri",
+      "ko": "복어 지리",
+      "en": "Puffer Fish Clear Soup",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Head_PoisonPuffer",
+          1
+        ],
+        [
+          "V:SilverAlgae",
+          1
+        ],
+        [
+          "V:Juniper",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ]
+      ],
+      "hunger": 35,
+      "thirst": 30,
+      "bonus": 60,
+      "icon": "bokjiri.png",
+      "iconPrompt": "clear Korean puffer fish soup (bok-jiri) with white fish pieces, green herbs and potato, very clear broth"
+    },
+    {
+      "id": "jangjorim",
+      "ko": "장조림",
+      "en": "Soy Braised Meat",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Raw_Meat",
+          1
+        ],
+        [
+          "V:Raw_Beet",
+          2
+        ],
+        [
+          "V:Jar_Honey",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 0,
+      "bonus": 70,
+      "icon": "jangjorim.png",
+      "iconPrompt": "Korean soy-braised beef strips (jangjorim) in dark brown glossy sauce with beet pieces"
+    },
+    {
+      "id": "skewer",
+      "ko": "파인애플 고기꼬치",
+      "en": "Pineapple Meat Skewer",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Raw_Meat",
+          1
+        ],
+        [
+          "V:Pineapple",
+          1
+        ],
+        [
+          "V:Chili",
+          1
+        ]
+      ],
+      "hunger": 40,
+      "thirst": 15,
+      "bonus": 45,
+      "icon": "skewer.png",
+      "iconPrompt": "two wooden skewers of grilled meat cubes alternating with pineapple chunks and red chili, on a clay plate"
+    },
+    {
+      "id": "mushroomsoup",
+      "ko": "버섯 크림수프",
+      "en": "Mushroom Cream Soup",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:CaveMushroom",
+          2
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ]
+      ],
+      "hunger": 35,
+      "thirst": 15,
+      "bonus": 40,
+      "icon": "mushroomsoup.png",
+      "iconPrompt": "creamy beige mushroom soup with mushroom slices on top"
+    },
+    {
+      "id": "gratin",
+      "ko": "감자 그라탕",
+      "en": "Potato Gratin",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Raw_Potato",
+          2
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ],
+        [
+          "V:Egg",
+          1
+        ]
+      ],
+      "hunger": 40,
+      "thirst": 5,
+      "bonus": 45,
+      "icon": "gratin.png",
+      "iconPrompt": "potato gratin with bubbly golden-brown baked top in a shallow clay dish"
+    },
+    {
+      "id": "gyeranjjim",
+      "ko": "계란찜",
+      "en": "Steamed Eggs",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Egg",
+          2
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ]
+      ],
+      "hunger": 30,
+      "thirst": 10,
+      "bonus": 35,
+      "icon": "gyeranjjim.png",
+      "iconPrompt": "fluffy Korean steamed eggs (gyeran-jjim) puffed up above the rim, pale yellow, a little green garnish"
+    },
+    {
+      "id": "fishomelette",
+      "ko": "생선 오믈렛",
+      "en": "Fish Omelette",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Raw_Herring|V:Raw_Pomfret",
+          1
+        ],
+        [
+          "V:Egg",
+          2
+        ],
+        [
+          "V:Chili",
+          1
+        ]
+      ],
+      "hunger": 40,
+      "thirst": 0,
+      "bonus": 45,
+      "icon": "fishomelette.png",
+      "iconPrompt": "a folded yellow omelette with flaked fish and red chili bits peeking out, on a clay plate"
+    },
+    {
+      "id": "pancake",
+      "ko": "바나나 팬케이크",
+      "en": "Banana Pancakes",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "V:Banana",
+          1
+        ],
+        [
+          "V:Egg",
+          2
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ]
+      ],
+      "hunger": 35,
+      "thirst": 0,
+      "bonus": 45,
+      "icon": "pancake.png",
+      "iconPrompt": "a short stack of fluffy pancakes topped with banana slices, on a clay plate"
+    },
+    {
+      "id": "compote",
+      "ko": "꿀 과일 조림",
+      "en": "Honey Fruit Compote",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "V:Strawberry",
+          2
+        ],
+        [
+          "V:Mango",
+          1
+        ],
+        [
+          "V:Jar_Honey",
+          1
+        ]
+      ],
+      "hunger": 25,
+      "thirst": 20,
+      "bonus": 40,
+      "icon": "compote.png",
+      "iconPrompt": "glossy honey fruit compote with strawberries and mango cubes"
+    },
+    {
+      "id": "bananamilk",
+      "ko": "바나나 우유",
+      "en": "Banana Milk",
+      "station": "juicer",
+      "container": "glass",
+      "cost": [
+        [
+          "V:Banana",
+          2
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ]
+      ],
+      "hunger": 10,
+      "thirst": 45,
+      "bonus": 55,
+      "icon": "bananamilk.png",
+      "iconPrompt": "pale yellow banana milk in the chunky glass with a banana slice on the rim and a yellow straw"
+    },
+    {
+      "id": "strawmilk",
+      "ko": "딸기 우유",
+      "en": "Strawberry Milk",
+      "station": "juicer",
+      "container": "glass",
+      "cost": [
+        [
+          "V:Strawberry",
+          2
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ]
+      ],
+      "hunger": 10,
+      "thirst": 45,
+      "bonus": 55,
+      "icon": "strawmilk.png",
+      "done": true
+    },
+    {
+      "id": "hwachae",
+      "ko": "수박 화채",
+      "en": "Watermelon Punch",
+      "station": "juicer",
+      "container": "glass",
+      "cost": [
+        [
+          "V:Watermelon",
+          1
+        ],
+        [
+          "V:Strawberry",
+          1
+        ],
+        [
+          "V:Berries_Red",
+          1
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ]
+      ],
+      "hunger": 10,
+      "thirst": 70,
+      "bonus": 60,
+      "icon": "hwachae.png",
+      "iconPrompt": "Korean watermelon punch (hwachae): pinkish milky drink with watermelon balls, strawberries and red berries floating"
+    },
+    {
+      "id": "lassi",
+      "ko": "망고 라씨",
+      "en": "Mango Lassi",
+      "station": "juicer",
+      "container": "glass",
+      "cost": [
+        [
+          "V:Mango",
+          2
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ]
+      ],
+      "hunger": 10,
+      "thirst": 45,
+      "bonus": 55,
+      "icon": "lassi.png",
+      "iconPrompt": "thick orange mango lassi with a mango slice on the rim"
+    },
+    {
+      "id": "punch",
+      "ko": "파인애플 펀치",
+      "en": "Pineapple Punch",
+      "station": "juicer",
+      "container": "glass",
+      "cost": [
+        [
+          "V:Pineapple",
+          1
+        ],
+        [
+          "V:Coconut",
+          1
+        ],
+        [
+          "V:Berries_Red",
+          2
+        ]
+      ],
+      "hunger": 5,
+      "thirst": 50,
+      "bonus": 45,
+      "buff": "swim_speed",
+      "icon": "punch.png",
+      "iconPrompt": "tropical pineapple punch, layered yellow and red, pineapple wedge and red berries on the rim"
+    },
+    {
+      "id": "goldenmilk",
+      "ko": "골든 밀크",
+      "en": "Golden Milk",
+      "station": "juicer",
+      "container": "glass",
+      "cost": [
+        [
+          "V:Turmeric",
+          1
+        ],
+        [
+          "V:Jar_Honey",
+          1
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ]
+      ],
+      "hunger": 10,
+      "thirst": 35,
+      "bonus": 45,
+      "buff": "extra_heart",
+      "icon": "goldenmilk.png",
+      "iconPrompt": "warm golden-yellow turmeric honey latte with foam on top and a turmeric root beside"
+    },
+    {
+      "id": "berryade",
+      "ko": "베리 에이드",
+      "en": "Berry Ade",
+      "station": "juicer",
+      "container": "glass",
+      "cost": [
+        [
+          "V:Berries_Red",
+          2
+        ],
+        [
+          "V:Strawberry",
+          1
+        ],
+        [
+          "V:Coconut",
+          1
+        ]
+      ],
+      "hunger": 5,
+      "thirst": 55,
+      "bonus": 45,
+      "icon": "berryade.png",
+      "iconPrompt": "sparkling red berry ade with ice-like bubbles, red berries and a strawberry on the rim"
+    },
+    {
+      "id": "ojingeobokkeum",
+      "ko": "오징어볶음",
+      "en": "Spicy Stir-fried Squid",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "KK:squid",
+          1
+        ],
+        [
+          "V:Chili",
+          1
+        ],
+        [
+          "KK:onion",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 0,
+      "bonus": 55,
+      "icon": "ojingeobokkeum.png",
+      "iconPrompt": "Korean spicy stir-fried squid (ojingeo-bokkeum) rings and tentacles with onion in glossy red sauce on a clay plate"
+    },
+    {
+      "id": "pajeon",
+      "ko": "해물파전",
+      "en": "Seafood Pancake",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "KK:flour",
+          1
+        ],
+        [
+          "KK:squid",
+          1
+        ],
+        [
+          "KK:shrimp",
+          1
+        ],
+        [
+          "V:Egg",
+          1
+        ]
+      ],
+      "hunger": 55,
+      "thirst": 0,
+      "bonus": 65,
+      "icon": "pajeon.png",
+      "iconPrompt": "a round golden Korean seafood pancake (haemul-pajeon) with green onions, squid and shrimp, cut into wedges, on a clay plate"
+    },
+    {
+      "id": "sukhoe",
+      "ko": "문어숙회",
+      "en": "Boiled Octopus",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "KK:octopus",
+          1
+        ],
+        [
+          "V:Chili",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 10,
+      "bonus": 60,
+      "buff": "swim_speed",
+      "icon": "sukhoe.png",
+      "iconPrompt": "sliced boiled octopus tentacles (muneo-sukhoe), purple-red skin and white flesh, with a small red chili dip, on a clay plate"
+    },
+    {
+      "id": "kimbap",
+      "ko": "참치김밥",
+      "en": "Tuna Gimbap",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "KK:rice",
+          1
+        ],
+        [
+          "KK:laver",
+          1
+        ],
+        [
+          "KK:tuna",
+          1
+        ],
+        [
+          "V:Egg",
+          1
+        ]
+      ],
+      "hunger": 60,
+      "thirst": 0,
+      "bonus": 75,
+      "icon": "kimbap.png",
+      "iconPrompt": "sliced Korean tuna gimbap rolls showing rice, black seaweed outside and colorful fillings (tuna, yellow egg), on a clay plate"
+    },
+    {
+      "id": "jumeokbap",
+      "ko": "주먹밥",
+      "en": "Rice Ball",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "KK:rice",
+          1
+        ],
+        [
+          "KK:laver",
+          1
+        ],
+        [
+          "V:Raw_Salmon|V:Raw_Mackerel",
+          1
+        ]
+      ],
+      "hunger": 40,
+      "thirst": 0,
+      "bonus": 50,
+      "icon": "jumeokbap.png",
+      "iconPrompt": "two triangular Korean rice balls (jumeokbap) wrapped partly in black seaweed, on a clay plate"
+    },
+    {
+      "id": "kimchijjigae",
+      "ko": "김치찌개",
+      "en": "Kimchi Stew",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "KK:cabbage",
+          1
+        ],
+        [
+          "V:Chili",
+          1
+        ],
+        [
+          "V:Raw_Meat",
+          1
+        ],
+        [
+          "KK:garlic",
+          1
+        ]
+      ],
+      "hunger": 55,
+      "thirst": 15,
+      "bonus": 70,
+      "buff": "run_speed",
+      "icon": "kimchijjigae.png",
+      "iconPrompt": "bubbling Korean kimchi stew (kimchi-jjigae): red broth with kimchi cabbage, pork slices and tofu-like cubes"
+    },
+    {
+      "id": "sujebi",
+      "ko": "수제비",
+      "en": "Hand-torn Noodle Soup",
+      "station": "pot",
+      "container": "bowl",
+      "cost": [
+        [
+          "KK:flour",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ],
+        [
+          "KK:garlic",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 20,
+      "bonus": 50,
+      "icon": "sujebi.png",
+      "iconPrompt": "Korean hand-torn dough soup (sujebi): flat torn dough pieces and potato slices in clear broth"
+    },
+    {
+      "id": "friedrice",
+      "ko": "새우 볶음밥",
+      "en": "Shrimp Fried Rice",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "KK:rice",
+          1
+        ],
+        [
+          "KK:shrimp",
+          1
+        ],
+        [
+          "V:Egg",
+          1
+        ],
+        [
+          "KK:onion",
+          1
+        ]
+      ],
+      "hunger": 55,
+      "thirst": 0,
+      "bonus": 60,
+      "icon": "friedrice.png",
+      "iconPrompt": "shrimp fried rice with pink shrimp, scrambled egg bits and onion, on a clay plate"
+    },
+    {
+      "id": "garlicshrimp",
+      "ko": "마늘 버터 새우구이",
+      "en": "Garlic Butter Shrimp",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "KK:shrimp",
+          2
+        ],
+        [
+          "KK:garlic",
+          1
+        ],
+        [
+          "V:Bucket_Milk",
+          1
+        ]
+      ],
+      "hunger": 45,
+      "thirst": 5,
+      "bonus": 55,
+      "icon": "garlicshrimp.png",
+      "iconPrompt": "pan-fried pink shrimp glistening in garlic butter with garlic slices, on a clay plate"
+    },
+    {
+      "id": "tunasteak",
+      "ko": "참치 스테이크",
+      "en": "Tuna Steak",
+      "station": "pot",
+      "container": "plate",
+      "cost": [
+        [
+          "KK:tuna",
+          1
+        ],
+        [
+          "KK:garlic",
+          1
+        ],
+        [
+          "V:Raw_Potato",
+          1
+        ]
+      ],
+      "hunger": 55,
+      "thirst": 5,
+      "bonus": 70,
+      "buff": "lung_capacity",
+      "icon": "tunasteak.png",
+      "iconPrompt": "a seared tuna steak, rare red center and browned edges, with roasted garlic and potato on a clay plate"
+    }
   ]
 }

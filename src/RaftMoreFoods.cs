@@ -74,9 +74,9 @@ namespace RaftMoreFoods
 
         public static readonly DishDef[] Dishes = new DishDef[]
         {
-            new DishDef(23120, "maeuntang", "매운탕", "Spicy Fish Stew", "pot", "bowl", 45, 10, 55, "run", C(AnyFish,2), C("Chili",1), C("Raw_Potato|Raw_Beet",1)),
+            new DishDef(23120, "maeuntang", "매운탕", "Spicy Fish Stew", "pot", "bowl", 45, 10, 55, "run", C("Raw_Mackerel|Raw_Tilapia",2), C("Chili",1), C("Raw_Potato|Raw_Beet",1)),
             new DishDef(23121, "curry", "카레라이스", "Curry Rice", "pot", "bowl", 60, 0, 70, null, C("Raw_GenericMeat|Raw_Drumstick",1), C("Turmeric",1), C("Raw_Potato",1), C("KK:rice",1)),
-            new DishDef(23122, "fishcurry", "코코넛 생선 카레", "Coconut Fish Curry", "pot", "bowl", 45, 10, 55, null, C(AnyFish,2), C("Coconut",1), C("Turmeric",1)),
+            new DishDef(23122, "fishcurry", "코코넛 생선 카레", "Coconut Fish Curry", "pot", "bowl", 45, 10, 55, null, C("Raw_Herring|Raw_Pomfret",2), C("Coconut",1), C("Turmeric",1)),
             new DishDef(23123, "miyeokguk", "미역국", "Seaweed Soup", "pot", "bowl", 40, 20, 50, "heart", C("SilverAlgae",2), C("Raw_GenericMeat",1), C("Raw_Potato",1)),
             new DishDef(23124, "baeksuk", "닭백숙", "Chicken Herb Soup", "pot", "bowl", 45, 15, 70, null, C("Raw_Drumstick",2), C("Juniper",1), C("Raw_Potato",1)),
             new DishDef(23125, "dakbokkeum", "닭볶음탕", "Spicy Braised Chicken", "pot", "bowl", 55, 0, 60, null, C("Raw_Drumstick",2), C("Chili",1), C("Raw_Potato",1)),
@@ -94,7 +94,7 @@ namespace RaftMoreFoods
             new DishDef(23137, "mushroomsoup", "버섯 크림수프", "Mushroom Cream Soup", "pot", "bowl", 35, 15, 40, null, C("CaveMushroom",2), C("Bucket_Milk",1), C("Raw_Potato",1)),
             new DishDef(23138, "gratin", "감자 그라탕", "Potato Gratin", "pot", "plate", 40, 5, 45, null, C("Raw_Potato",2), C("Bucket_Milk",1), C("Egg",1)),
             new DishDef(23139, "gyeranjjim", "계란찜", "Steamed Eggs", "pot", "bowl", 30, 10, 35, null, C("Egg",2), C("Bucket_Milk",1)),
-            new DishDef(23140, "fishomelette", "생선 오믈렛", "Fish Omelette", "pot", "plate", 40, 0, 45, null, C(AnyFish,1), C("Egg",2), C("Chili",1)),
+            new DishDef(23140, "fishomelette", "생선 오믈렛", "Fish Omelette", "pot", "plate", 40, 0, 45, null, C("Raw_Herring|Raw_Pomfret",1), C("Egg",2), C("Chili",1)),
             new DishDef(23141, "pancake", "바나나 팬케이크", "Banana Pancakes", "pot", "plate", 35, 0, 45, null, C("Banana",1), C("Egg",2), C("Bucket_Milk",1)),
             new DishDef(23142, "compote", "꿀 과일 조림", "Honey Fruit Compote", "pot", "bowl", 25, 20, 40, null, C("Strawberry",2), C("Mango",1), C("Jar_Honey",1)),
             new DishDef(23143, "bananamilk", "바나나 우유", "Banana Milk", "juicer", "glass", 10, 45, 55, null, C("Banana",2), C("Bucket_Milk",1)),
@@ -108,7 +108,7 @@ namespace RaftMoreFoods
             new DishDef(23151, "pajeon", "해물파전", "Seafood Pancake", "pot", "plate", 55, 0, 65, null, C("KK:flour",1), C("KK:squid",1), C("KK:shrimp",1), C("Egg",1)),
             new DishDef(23152, "sukhoe", "문어숙회", "Boiled Octopus", "pot", "plate", 45, 10, 60, "swim", C("KK:octopus",1), C("Chili",1)),
             new DishDef(23153, "kimbap", "참치김밥", "Tuna Gimbap", "pot", "plate", 60, 0, 75, null, C("KK:rice",1), C("KK:laver",1), C("KK:tuna",1), C("Egg",1)),
-            new DishDef(23154, "jumeokbap", "주먹밥", "Rice Ball", "pot", "plate", 40, 0, 50, null, C("KK:rice",1), C("KK:laver",1), C(AnyFish,1)),
+            new DishDef(23154, "jumeokbap", "주먹밥", "Rice Ball", "pot", "plate", 40, 0, 50, null, C("KK:rice",1), C("KK:laver",1), C("Raw_Salmon|Raw_Mackerel",1)),
             new DishDef(23155, "kimchijjigae", "김치찌개", "Kimchi Stew", "pot", "bowl", 55, 15, 70, "run", C("KK:cabbage",1), C("Chili",1), C("Raw_GenericMeat",1), C("KK:garlic",1)),
             new DishDef(23156, "sujebi", "수제비", "Hand-torn Noodle Soup", "pot", "bowl", 45, 20, 50, null, C("KK:flour",1), C("Raw_Potato",1), C("KK:garlic",1)),
             new DishDef(23157, "friedrice", "새우 볶음밥", "Shrimp Fried Rice", "pot", "plate", 55, 0, 60, null, C("KK:rice",1), C("KK:shrimp",1), C("Egg",1), C("KK:onion",1)),
@@ -242,6 +242,12 @@ namespace RaftMoreFoods
                 CreateCrops();
                 CollectNeededIngredients();
                 (harmony = new Harmony("com.geonu.raftmorefoods")).PatchAll();
+                var watcher = new GameObject("RMF_DevWatcher");
+                DontDestroyOnLoad(watcher);
+                watcher.AddComponent<RmfDevWatcher>();
+                created.Add(watcher);
+                // 개발 폴더에 설정이 있으면 시작할 때도 반영
+                try { if (System.IO.Directory.Exists(DevDir)) DevReload(); } catch { }
                 Patch_CookingRecipes.Inject();
                 var ev = Traverse.Create(typeof(LocalizationManager)).Field("OnLocalizeEvent").GetValue<LocalizationManager.OnLocalizeCallback>();
                 if (ev != null) ev.Invoke();
@@ -497,6 +503,13 @@ namespace RaftMoreFoods
                         var b = Instantiate(oldBlocks[i], prefabHolder, false);
                         b.name = item.UniqueName + "_" + i;
                         b.buildableItem = item;
+                        // 떼었을 때 원본(채소 수프 레시피)이 아니라 이 레시피 종이를 돌려주게
+                        foreach (var bb in b.GetComponentsInChildren<Block>(true))
+                        {
+                            if (bb.buildableItem == tpl) bb.buildableItem = item;
+                            if (bb.itemToReturnOnDestroy == null || bb.itemToReturnOnDestroy == tpl || bb.itemToReturnOnDestroy.UniqueIndex == tpl.UniqueIndex)
+                                bb.itemToReturnOnDestroy = item;
+                        }
                         foreach (var ui in b.GetComponentsInChildren<CookingTable_Recipe_UI>(true))
                             Traverse.Create(ui).Field("recipe").SetValue(recipe);
                         created.Add(b.gameObject);
@@ -663,15 +676,19 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, Material> discMaterials = new Dictionary<string, Material>();
         static readonly List<KeyValuePair<Transform, Bounds>> discs = new List<KeyValuePair<Transform, Bounds>>();
 
+        public static readonly Dictionary<string, float> SoupBright = new Dictionary<string, float>() { { "gyeranjjim", 0.75f } };
+
         static Texture2D SoupImage(string id)
         {
             Texture2D t;
             if (soupImages.TryGetValue(id, out t) && t != null) return t;
-            var bytes = instance.GetEmbeddedFileBytes("soup_" + id + ".png");
+            var bytes = DevFile("soup_" + id + ".png") ?? instance.GetEmbeddedFileBytes("soup_" + id + ".png");
             if (bytes == null) return null;
             t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
             if (!t.LoadImage(bytes)) { Destroy(t); return null; }
             // 가장자리를 살짝 어둡게 해서 그릇 안쪽 그늘처럼
+            float bright;
+            if (!SoupBright.TryGetValue(id, out bright)) bright = 1f;
             var px = t.GetPixels();
             int W = t.width, H = t.height;
             for (int y = 0; y < H; y++)
@@ -679,7 +696,7 @@ namespace RaftMoreFoods
                 {
                     float dx = (x + 0.5f) / W * 2f - 1f, dy = (y + 0.5f) / H * 2f - 1f;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
-                    float k = Mathf.Lerp(1f, 0.72f, Mathf.Clamp01((d - 0.72f) / 0.28f));
+                    float k = Mathf.Lerp(1f, 0.72f, Mathf.Clamp01((d - 0.72f) / 0.28f)) * bright;
                     var p = px[y * W + x];
                     px[y * W + x] = new Color(p.r * k, p.g * k, p.b * k, 1f);
                 }
@@ -764,7 +781,7 @@ namespace RaftMoreFoods
             Material dm;
             if (!discMaterials.TryGetValue(id, out dm) || dm == null)
             {
-                dm = new Material(bowlMat) { name = "RMF_SoupDisc_" + id, mainTexture = top, color = Color.white };
+                dm = new Material(bowlMat) { name = "RMF_SoupDisc_" + id, mainTexture = top, color = new Color(0.93f, 0.93f, 0.93f, 1f) };
                 if (dm.HasProperty("_BumpMap")) dm.SetTexture("_BumpMap", null);
                 if (dm.HasProperty("_OcclusionMap")) dm.SetTexture("_OcclusionMap", null);
                 ApplyWetLook(dm);
@@ -794,7 +811,7 @@ namespace RaftMoreFoods
         }
 
         // 국물이 젖어 보이게: 거친 점토 광택 맵을 빼고 매끈하게
-        public static float SoupGloss = 0.78f;
+        public static float SoupGloss = 0.6f;
         static void ApplyWetLook(Material m)
         {
             if (m.HasProperty("_MetallicGlossMap")) m.SetTexture("_MetallicGlossMap", null);
@@ -816,6 +833,57 @@ namespace RaftMoreFoods
             if (args.Length >= 1 && float.TryParse(args[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out g)) SoupGloss = Mathf.Clamp01(g);
             foreach (var m in discMaterials.Values) if (m != null) ApplyWetLook(m);
             return "국물 윤기: " + SoupGloss;
+        }
+
+        static Material laverMat;
+        public static void MakeLaverSheets(GameObject obj)
+        {
+            var mf = obj.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh != null && m.GetComponent<Renderer>() != null).OrderByDescending(m => m.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            if (mf == null) return;
+            var srcR = mf.GetComponent<Renderer>();
+            var b = mf.sharedMesh.bounds;
+            float size = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)) * 0.8f;
+            if (laverMat == null)
+            {
+                var tex = new Texture2D(64, 64, TextureFormat.RGBA32, true);
+                for (int y = 0; y < 64; y++)
+                    for (int x = 0; x < 64; x++)
+                    {
+                        float n = Mathf.PerlinNoise(x * 0.18f, y * 0.18f) * 0.7f + Mathf.PerlinNoise(x * 0.6f + 3f, y * 0.6f) * 0.3f;
+                        var col = Color.Lerp(new Color(0.05f, 0.08f, 0.06f), new Color(0.13f, 0.19f, 0.12f), n);
+                        tex.SetPixel(x, y, col);
+                    }
+                tex.Apply(true);
+                created.Add(tex);
+                laverMat = new Material(srcR.sharedMaterial) { name = "RMF_Laver", mainTexture = tex, color = Color.white };
+                foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" })
+                    if (laverMat.HasProperty(p)) laverMat.SetTexture(p, null);
+                laverMat.DisableKeyword("_METALLICGLOSSMAP");
+                laverMat.DisableKeyword("_EMISSION");
+                if (laverMat.HasProperty("_Glossiness")) laverMat.SetFloat("_Glossiness", 0.45f);
+                if (laverMat.HasProperty("_Metallic")) laverMat.SetFloat("_Metallic", 0f);
+                created.Add(laverMat);
+            }
+            foreach (var r in obj.GetComponentsInChildren<Renderer>(true))
+                if (!(r is ParticleSystemRenderer)) r.enabled = false;
+            var prim = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            var cubeMesh = prim.GetComponent<MeshFilter>().sharedMesh;
+            Object.DestroyImmediate(prim);
+            for (int i = 0; i < 4; i++)
+            {
+                var s = new GameObject("RMF_LaverSheet" + i);
+                s.layer = mf.gameObject.layer;
+                s.transform.SetParent(mf.transform, false);
+                s.AddComponent<MeshFilter>().sharedMesh = cubeMesh;
+                var r = s.AddComponent<MeshRenderer>();
+                r.sharedMaterial = laverMat;
+                // 가장 얇은 축을 찾아 그 방향으로 쌓기
+                var up = b.size.x <= b.size.y && b.size.x <= b.size.z ? Vector3.right : (b.size.y <= b.size.z ? Vector3.up : Vector3.forward);
+                var rot = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, i * 9f - 12f, 0f);
+                s.transform.localRotation = rot;
+                s.transform.localScale = new Vector3(size, size * 0.012f, size);
+                s.transform.localPosition = b.center + up * (i * size * 0.016f) + rot * new Vector3(i * size * 0.02f, 0f, -i * size * 0.015f);
+            }
         }
 
         public static float SteamAmount = 0.3f;  // 김 양 (0=없음, 1=원래 게임만큼)
@@ -871,6 +939,95 @@ namespace RaftMoreFoods
             foreach (var kv in discs) if (kv.Key != null) PlaceDisc(kv.Key, kv.Value);
             return "국물 원판: 높이 " + DiscHeight + ", 반지름 " + DiscRadius + ", 회전 " + DiscRotation;
         }
+
+        // ---------------- 개발용: 게임을 끄지 않고 그림·설정 바로 반영 ----------------
+        // 폴더: (Raft 저장 폴더)/RMF_dev  - soup_<id>.png, icon_<id>.png, recipe_<id>.png, settings.txt
+        public static string DevDir { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dev"); } }
+
+        public static byte[] DevFile(string name)
+        {
+            try
+            {
+                var p = System.IO.Path.Combine(DevDir, name);
+                return System.IO.File.Exists(p) ? System.IO.File.ReadAllBytes(p) : null;
+            }
+            catch { return null; }
+        }
+
+        public static string DevReload()
+        {
+            var log = new List<string>();
+            // 설정
+            var st = DevFile("settings.txt");
+            if (st != null)
+            {
+                foreach (var raw in System.Text.Encoding.UTF8.GetString(st).Split('\n'))
+                {
+                    var line = raw.Trim();
+                    if (line.Length == 0 || line.StartsWith("#") || !line.Contains("=")) continue;
+                    var k = line.Substring(0, line.IndexOf('=')).Trim().ToLowerInvariant();
+                    var v = line.Substring(line.IndexOf('=') + 1).Trim();
+                    float f;
+                    bool num = float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f);
+                    if (k == "style") IconStyle = v.ToLowerInvariant() != "bowl";
+                    else if (!num) continue;
+                    else if (k == "gloss") SoupGloss = f;
+                    else if (k == "height") DiscHeight = f;
+                    else if (k == "radius") DiscRadius = f;
+                    else if (k == "rotation") DiscRotation = f;
+                    else if (k == "steam") SteamAmount = f;
+                    else if (k == "iconscale") IconScale = f;
+                    else if (k.StartsWith("bright.")) SoupBright[k.Substring(7)] = f;
+                }
+                log.Add("설정");
+            }
+            foreach (var kv in discs) if (kv.Key != null) PlaceDisc(kv.Key, kv.Value);
+            // 국물 그림 (밝기 설정이 바뀌었을 수 있으니 모두 다시)
+            int soups = 0;
+            foreach (var id in discMaterials.Keys.ToList())
+            {
+                soupImages.Remove(id);
+                var t = SoupImage(id);
+                var m = discMaterials[id];
+                if (t != null && m != null) { m.mainTexture = t; ApplyWetLook(m); soups++; }
+            }
+            if (soups > 0) log.Add("국물 " + soups);
+            // 아이콘
+            int icons = 0;
+            foreach (var kv in newItems)
+            {
+                var b = DevFile("icon_" + kv.Key + ".png");
+                if (b == null) continue;
+                var s = SpriteFromBytes(b, "RMF_dev_" + kv.Key);
+                if (s != null) { kv.Value.settings_Inventory.Sprite = s; icons++; }
+            }
+            foreach (var p in recipePapers)
+            {
+                var id = p.UniqueName.Substring("RMF_Recipe_".Length);
+                var b = DevFile("recipe_" + id + ".png");
+                if (b == null) continue;
+                var s = SpriteFromBytes(b, "RMF_dev_recipe_" + id);
+                if (s != null) { p.settings_Inventory.Sprite = s; icons++; }
+            }
+            if (icons > 0) log.Add("아이콘 " + icons);
+            var msg = "[RaftMoreFoods] 바로 반영: " + (log.Count > 0 ? string.Join(", ", log.ToArray()) : "바뀐 것 없음");
+            Debug.Log(msg);
+            return msg;
+        }
+
+        static Sprite SpriteFromBytes(byte[] bytes, string name)
+        {
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!tex.LoadImage(bytes)) { Destroy(tex); return null; }
+            tex.name = name; tex.wrapMode = TextureWrapMode.Clamp;
+            created.Add(tex);
+            var s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+            s.name = name; created.Add(s);
+            return s;
+        }
+
+        [ConsoleCommand("rmf_reload", "Raft More Foods: 개발 폴더(RMF_dev)의 그림·설정을 바로 반영")]
+        public static string CmdReload(string[] args) { return DevReload(); }
 
         // ---------------- 시험용 콘솔 명령 (F10) ----------------
         static PlayerInventory LocalInventory()
@@ -1038,6 +1195,26 @@ namespace RaftMoreFoods
                 given.Add(it.settings_Inventory.DisplayName + " x" + n);
             }
             return d.ko + " 재료 지급: " + string.Join(", ", given.ToArray());
+        }
+    }
+
+    // 개발 폴더를 2초마다 보고, 파일이 바뀌면 자동으로 다시 읽음
+    public class RmfDevWatcher : MonoBehaviour
+    {
+        float next;
+        DateTime last = DateTime.MinValue;
+        void Update()
+        {
+            if (Time.unscaledTime < next) return;
+            next = Time.unscaledTime + 2f;
+            try
+            {
+                if (!System.IO.Directory.Exists(Main.DevDir)) return;
+                var newest = System.IO.Directory.GetFiles(Main.DevDir).Select(f => System.IO.File.GetLastWriteTimeUtc(f)).DefaultIfEmpty(DateTime.MinValue).Max();
+                if (last == DateTime.MinValue) { last = newest; return; }
+                if (newest > last) { last = newest; Main.DevReload(); }
+            }
+            catch { }
         }
     }
 
@@ -1305,6 +1482,13 @@ namespace RaftMoreFoods
                 {
                     try { Main.ApplyBowlLook(obj, spec.soupId, controller); }
                     catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 국물 모양 적용 실패 " + spec.soupId + ": " + e); }
+                }
+
+                // 김: 원본(은빛 해조류) 모양 대신 검푸른 김 몇 장을 겹친 모양
+                if (spec.item.UniqueName == "RMF_laver")
+                {
+                    try { Main.MakeLaverSheets(obj); }
+                    catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 김 모양 실패: " + e.Message); }
                 }
 
                 // 요리: 아이콘 그림을 손에 든 모습으로도 보여 줌 (rmf_style로 그릇 모습과 전환)
