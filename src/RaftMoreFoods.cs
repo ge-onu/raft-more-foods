@@ -839,6 +839,7 @@ namespace RaftMoreFoods
         }
 
         static Material laverMat;
+        static Material twineMat;
         public static void MakeLaverSheets(GameObject obj)
         {
             var mf = obj.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh != null && m.GetComponent<Renderer>() != null).OrderByDescending(m => m.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
@@ -872,21 +873,41 @@ namespace RaftMoreFoods
             var prim = GameObject.CreatePrimitive(PrimitiveType.Cube);
             var cubeMesh = prim.GetComponent<MeshFilter>().sharedMesh;
             Object.DestroyImmediate(prim);
-            for (int i = 0; i < 4; i++)
+            // 김 묶음: 반듯하게 겹친 정사각형 김 여러 장 + 노끈 십자 묶음 (아이콘처럼)
+            if (twineMat == null)
             {
-                var s = new GameObject("RMF_LaverSheet" + i);
-                s.layer = mf.gameObject.layer;
-                s.transform.SetParent(mf.transform, false);
-                s.AddComponent<MeshFilter>().sharedMesh = cubeMesh;
-                var r = s.AddComponent<MeshRenderer>();
-                r.sharedMaterial = laverMat;
-                // 가장 얇은 축을 찾아 그 방향으로 쌓기
-                var up = b.size.x <= b.size.y && b.size.x <= b.size.z ? Vector3.right : (b.size.y <= b.size.z ? Vector3.up : Vector3.forward);
-                var rot = Quaternion.FromToRotation(Vector3.up, up) * Quaternion.Euler(0f, i * 9f - 12f, 0f);
-                s.transform.localRotation = rot;
-                s.transform.localScale = new Vector3(size, size * 0.012f, size);
-                s.transform.localPosition = b.center + up * (i * size * 0.016f) + rot * new Vector3(i * size * 0.02f, 0f, -i * size * 0.015f);
+                twineMat = new Material(laverMat) { name = "RMF_Twine", mainTexture = null, color = new Color(0.66f, 0.52f, 0.32f) };
+                if (twineMat.HasProperty("_Glossiness")) twineMat.SetFloat("_Glossiness", 0.1f);
+                created.Add(twineMat);
             }
+            var upAx = b.size.x <= b.size.y && b.size.x <= b.size.z ? Vector3.right : (b.size.y <= b.size.z ? Vector3.up : Vector3.forward);
+            var baseRot = Quaternion.FromToRotation(Vector3.up, upAx);
+            float sheetT = size * 0.008f;
+            int sheets = 7;
+            float stackH = sheets * sheetT * 1.15f;
+            Action<string, Vector3, Vector3, float, Material> part = (name, pos, scale, yaw, mat) =>
+            {
+                var g = new GameObject(name);
+                g.layer = mf.gameObject.layer;
+                g.transform.SetParent(mf.transform, false);
+                g.AddComponent<MeshFilter>().sharedMesh = cubeMesh;
+                g.AddComponent<MeshRenderer>().sharedMaterial = mat;
+                var r = baseRot * Quaternion.Euler(0f, yaw, 0f);
+                g.transform.localRotation = r;
+                g.transform.localScale = scale;
+                g.transform.localPosition = b.center + baseRot * pos;
+            };
+            var rnd = new System.Random(7);
+            for (int i = 0; i < sheets; i++)
+            {
+                float jx = ((float)rnd.NextDouble() - 0.5f) * size * 0.025f, jz = ((float)rnd.NextDouble() - 0.5f) * size * 0.025f;
+                float yaw = ((float)rnd.NextDouble() - 0.5f) * 3f;
+                part("RMF_LaverSheet" + i, new Vector3(jx, i * sheetT * 1.15f - stackH * 0.5f, jz), new Vector3(size, sheetT, size * 0.92f), yaw, laverMat);
+            }
+            float tw = size * 0.05f, th = stackH + size * 0.012f;
+            part("RMF_Twine0", Vector3.zero, new Vector3(size * 1.015f, th, tw), 0f, twineMat);
+            part("RMF_Twine1", Vector3.zero, new Vector3(tw, th, size * 0.935f), 0f, twineMat);
+            part("RMF_TwineKnot", new Vector3(0f, stackH * 0.5f + size * 0.01f, 0f), new Vector3(size * 0.09f, size * 0.03f, size * 0.09f), 45f, twineMat);
         }
 
         public static float SteamAmount = 0.3f;  // 김 양 (0=없음, 1=원래 게임만큼)
