@@ -124,6 +124,32 @@ namespace RaftMoreFoods
             return "Claybowl_RootVegetableSoup|Claybowl_VegetableSoup|Claybowl_SimpleFishStew|Claybowl_HeadBroth|Claybowl_CoconutChicken";
         }
 
+        // 국물 요리 손 모양: fish=생선 스튜 그릇 바탕(생선 조각 유지), broth=국물 색(16진수), pieces=띄울 원본 재료 3D 모델
+        public class BowlLook
+        {
+            public bool fish; public string broth; public string[] pieces;
+            public BowlLook(bool fish, string broth, params string[] pieces) { this.fish = fish; this.broth = broth; this.pieces = pieces; }
+        }
+        public static readonly Dictionary<string, BowlLook> BowlLooks = new Dictionary<string, BowlLook>()
+        {
+            { "maeuntang",    new BowlLook(true,  "D9472B", "Chili", "Cooked_Potato") },
+            { "fishcurry",    new BowlLook(true,  "E3A12A", "Turmeric", "Chili") },
+            { "tilapiajjim",  new BowlLook(true,  "C9A97A", "CaveMushroom", "CaveMushroom") },
+            { "bokjiri",      new BowlLook(true,  "E8E2C8", "Juniper", "Cooked_Potato") },
+            { "curry",        new BowlLook(false, "D9961E", "Cooked_Potato", "Cooked_GenericMeat", "Cooked_Potato") },
+            { "miyeokguk",    new BowlLook(false, "7A6A3A", "SilverAlgae", "Cooked_GenericMeat", "SilverAlgae") },
+            { "baeksuk",      new BowlLook(false, "EADFC4", "Cooked_Drumstick", "Juniper", "Cooked_Potato") },
+            { "dakbokkeum",   new BowlLook(false, "C8401E", "Cooked_Drumstick", "Chili", "Cooked_Potato") },
+            { "sharkjeongol", new BowlLook(false, "DCCBA8", "Cooked_Shark", "CaveMushroom", "Cooked_Potato") },
+            { "sharkfin",     new BowlLook(false, "D4A040", "Cooked_Shark", "CaveMushroom", "CaveMushroom") },
+            { "jangjorim",    new BowlLook(false, "5E3018", "Cooked_GenericMeat", "Cooked_Beet", "Cooked_GenericMeat") },
+            { "mushroomsoup", new BowlLook(false, "DCC6A0", "CaveMushroom", "CaveMushroom", "CaveMushroom") },
+            { "gyeranjjim",   new BowlLook(false, "F0CF5E", "Juniper") },
+            { "compote",      new BowlLook(false, "C84A36", "Strawberry", "Mango", "Strawberry") },
+            { "kimchijjigae", new BowlLook(false, "C8381E", "Cooked_GenericMeat", "Chili", "Cooked_Beet") },
+            { "sujebi",       new BowlLook(false, "D8CCA8", "Cooked_Potato", "Cooked_Potato") },
+        };
+
         // 버프 종류별 원본 요리 (버프 설정을 복사)
         public static string BuffSource(string buff)
         {
@@ -400,7 +426,8 @@ namespace RaftMoreFoods
             uint n = 0;
             foreach (var d in Data.Dishes)
             {
-                var tpl = Data.ContainerTemplate(d.container).Split('|').Select(tn => ItemManager.GetItemByName(tn) ?? ItemManager.GetAllItems().FirstOrDefault(x => x != null && string.Equals(x.UniqueName, tn, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(x => x != null);
+                var tplList = d.container == "bowl" && Data.BowlLooks.ContainsKey(d.id) && Data.BowlLooks[d.id].fish ? "Claybowl_SimpleFishStew|" + Data.ContainerTemplate(d.container) : Data.ContainerTemplate(d.container);
+                var tpl = tplList.Split('|').Select(tn => ItemManager.GetItemByName(tn) ?? ItemManager.GetAllItems().FirstOrDefault(x => x != null && string.Equals(x.UniqueName, tn, StringComparison.OrdinalIgnoreCase))).FirstOrDefault(x => x != null);
                 if (tpl == null) tpl = V(Data.ContainerTemplate(d.container).Split('|')[0]);
                 if (tpl == null) { Debug.LogWarning("[RaftMoreFoods] 그릇 원본이 없어 건너뜀: " + d.id); continue; }
                 var item = CloneItem(tpl, d.index, "RMF_" + d.id);
@@ -582,10 +609,18 @@ namespace RaftMoreFoods
             Material m;
             if (soupMaterials.TryGetValue(id, out m) && m != null) return m;
             if (bowlMat == null || bowlMat.mainTexture == null) return null;
-            var bytes = instance.GetEmbeddedFileBytes("soup_" + id + ".png");
-            if (bytes == null) return null;
-            var food = new Texture2D(2, 2, TextureFormat.RGBA32, false);
-            if (!food.LoadImage(bytes)) { Destroy(food); return null; }
+            Data.BowlLook look;
+            Color broth;
+            if (!Data.BowlLooks.TryGetValue(id, out look) || !ColorUtility.TryParseHtmlString("#" + look.broth, out broth)) return null;
+            var food = new Texture2D(64, 64, TextureFormat.RGBA32, false);
+            for (int fy = 0; fy < 64; fy++)
+                for (int fx = 0; fx < 64; fx++)
+                {
+                    float nz = Mathf.PerlinNoise(fx * 0.09f + id.Length, fy * 0.09f) * 0.6f + Mathf.PerlinNoise(fx * 0.25f, fy * 0.25f + id.Length) * 0.4f;
+                    float k = Mathf.Lerp(0.9f, 1.08f, nz);
+                    food.SetPixel(fx, fy, new Color(broth.r * k, broth.g * k, broth.b * k, 1f));
+                }
+            food.Apply();
             if (baseBowlCopy == null) baseBowlCopy = ReadableCopy(bowlMat.mainTexture);
             int W = baseBowlCopy.width, H = baseBowlCopy.height;
             var px = baseBowlCopy.GetPixels();
@@ -616,6 +651,96 @@ namespace RaftMoreFoods
             created.Add(m);
             soupMaterials[id] = m;
             return m;
+        }
+
+        static readonly Dictionary<string, Material> brothTints = new Dictionary<string, Material>();
+
+        public static void ApplyBowlLook(GameObject obj, string id, UseItemController controller)
+        {
+            Data.BowlLook look;
+            if (!Data.BowlLooks.TryGetValue(id, out look)) return;
+            Color broth;
+            ColorUtility.TryParseHtmlString("#" + look.broth, out broth);
+            var mf = obj.GetComponentInChildren<MeshFilter>(true);
+            var rend = mf != null ? mf.GetComponent<Renderer>() : null;
+            if (mf == null || rend == null || mf.sharedMesh == null) return;
+            var mesh = mf.sharedMesh;
+            var mats = rend.sharedMaterials;
+            Bounds surf;
+            if (look.fish)
+            {
+                // 생선 스튜 그릇: 국물(Meals 재질)만 색을 곱해서 바꿈
+                int brothIdx = -1;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null && mats[i].name.StartsWith("Meals")) { brothIdx = i; break; }
+                if (brothIdx >= 0)
+                {
+                    Material tm;
+                    if (!brothTints.TryGetValue(id, out tm) || tm == null)
+                    {
+                        tm = new Material(mats[brothIdx]) { name = "RMF_Broth_" + id };
+                        // 원본 국물은 밝은 갈색이라, 목표 색에 가깝게 되도록 곱하는 색을 조금 밝힘
+                        tm.color = new Color(Mathf.Clamp01(broth.r * 1.35f), Mathf.Clamp01(broth.g * 1.35f), Mathf.Clamp01(broth.b * 1.35f), 1f);
+                        created.Add(tm);
+                        brothTints[id] = tm;
+                    }
+                    mats[brothIdx] = tm;
+                    rend.sharedMaterials = mats;
+                }
+                surf = (brothIdx >= 0 && brothIdx < mesh.subMeshCount) ? mesh.GetSubMesh(brothIdx).bounds : mesh.bounds;
+            }
+            else
+            {
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null && mats[i].name.StartsWith("ClayBowl"))
+                    {
+                        var sm = SoupMaterial(mats[i], id);
+                        if (sm != null) mats[i] = sm;
+                    }
+                rend.sharedMaterials = mats;
+                var b = mesh.bounds;
+                surf = new Bounds(new Vector3(b.center.x, b.min.y + b.size.y * 0.70f, b.center.z), new Vector3(b.size.x * 0.62f, 0f, b.size.z * 0.62f));
+            }
+
+            // 3D 조각 띄우기 (조각은 그릇 메시 좌표계에 배치)
+            float surfaceY = look.fish ? surf.max.y : surf.center.y;
+            float ringR = Mathf.Min(surf.extents.x, surf.extents.z) * 0.5f;
+            float bowlW = mesh.bounds.size.x;
+            int n = look.pieces.Length;
+            for (int p = 0; p < n; p++)
+            {
+                var src = FindPieceModel(look.pieces[p], controller);
+                if (src == null) continue;
+                var go = new GameObject("RMF_Piece_" + look.pieces[p]);
+                go.layer = mf.gameObject.layer;
+                go.transform.SetParent(mf.transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = src.sharedMesh;
+                var pr = go.AddComponent<MeshRenderer>();
+                pr.sharedMaterials = src.GetComponent<Renderer>().sharedMaterials;
+                pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                var pb = src.sharedMesh.bounds;
+                float maxDim = Mathf.Max(pb.size.x, Mathf.Max(pb.size.y, pb.size.z));
+                bool big = look.pieces[p].Contains("Drumstick") || look.pieces[p].Contains("Meat") || look.pieces[p].Contains("Shark");
+                float s = maxDim > 0 ? (bowlW * (big ? 0.34f : 0.22f)) / maxDim : 1f;
+                float ang = (360f / Mathf.Max(1, n)) * p + 35f + (look.fish ? 90f : 0f);
+                var dir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
+                float r = n == 1 ? 0f : ringR;
+                var rot = Quaternion.Euler(0f, ang * 1.7f + 20f, 0f) * Quaternion.Euler(90f, 0f, 0f);
+                go.transform.localRotation = rot;
+                go.transform.localScale = Vector3.one * s;
+                // 조각 중심이 국물 면보다 살짝 위에 오도록 (아래쪽 일부는 국물에 잠김)
+                go.transform.localPosition = new Vector3(surf.center.x, surfaceY, surf.center.z) + dir * r - rot * (pb.center * s) + Vector3.up * (maxDim * s * 0.12f);
+            }
+        }
+
+        static MeshFilter FindPieceModel(string itemName, UseItemController controller)
+        {
+            var it = V(itemName);
+            if (it == null) return null;
+            var conn = controller.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == it.UniqueIndex);
+            if (conn == null || conn.obj == null) return null;
+            return conn.obj.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh != null && m.GetComponent<Renderer>() != null)
+                .OrderByDescending(m => m.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
         }
 
         // ---------------- 시험용 콘솔 명령 (F10) ----------------
@@ -934,25 +1059,11 @@ namespace RaftMoreFoods
                         Object.DestroyImmediate(ab);
                 }
 
-                // 국물 요리: 그릇 텍스처의 국물 면을 새 그림으로 교체
+                // 국물 요리: 국물 색을 바꾸고 원본 재료 3D 조각을 띄움
                 if (spec.soupId != null)
                 {
-                    try
-                    {
-                        foreach (var rend in obj.GetComponentsInChildren<Renderer>(true))
-                        {
-                            var mats = rend.sharedMaterials;
-                            bool changed = false;
-                            for (int mi = 0; mi < mats.Length; mi++)
-                                if (mats[mi] != null && mats[mi].name.StartsWith("ClayBowl"))
-                                {
-                                    var sm = Main.SoupMaterial(mats[mi], spec.soupId);
-                                    if (sm != null) { mats[mi] = sm; changed = true; }
-                                }
-                            if (changed) rend.sharedMaterials = mats;
-                        }
-                    }
-                    catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 국물 그림 적용 실패 " + spec.soupId + ": " + e.Message); }
+                    try { Main.ApplyBowlLook(obj, spec.soupId, controller); }
+                    catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 국물 모양 적용 실패 " + spec.soupId + ": " + e); }
                 }
 
                 var conn = new ItemConnection() { inventoryItem = spec.item, name = spec.item.UniqueName, obj = obj, objs = extra };
