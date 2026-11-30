@@ -245,6 +245,7 @@ namespace RaftMoreFoods
                 var watcher = new GameObject("RMF_DevWatcher");
                 DontDestroyOnLoad(watcher);
                 watcher.AddComponent<RmfDevWatcher>();
+            watcher.AddComponent<RmfDevCmd>();
                 created.Add(watcher);
                 // 개발 폴더에 설정이 있으면 시작할 때도 반영
                 try { if (System.IO.Directory.Exists(DevDir)) DevReload(); } catch { }
@@ -959,10 +960,12 @@ namespace RaftMoreFoods
             var log = new List<string>();
             // 설정
             var st = DevFile("settings.txt");
+            Models.LoadDefaultPoses();
             if (st != null)
             {
                 foreach (var raw in System.Text.Encoding.UTF8.GetString(st).Split('\n'))
                 {
+                    if (Models.ParsePoseLine(raw)) continue;
                     var line = raw.Trim();
                     if (line.Length == 0 || line.StartsWith("#") || !line.Contains("=")) continue;
                     var k = line.Substring(0, line.IndexOf('=')).Trim().ToLowerInvariant();
@@ -1423,6 +1426,53 @@ namespace RaftMoreFoods
 
         public static void ClearGlbCache() { glbCache.Clear(); }
 
+        // 손에 든 자세: 1인칭(fp)·3인칭(tp)별 위치(원본 기준 m)·회전(도)·크기(배)
+        public struct Pose
+        {
+            public Vector3 pos, rot; public float scale;
+            public static readonly Pose Identity = new Pose { pos = Vector3.zero, rot = Vector3.zero, scale = 1f };
+        }
+        public static readonly Dictionary<string, Pose> Poses = new Dictionary<string, Pose>();
+        public static readonly Dictionary<string, bool> Snap = new Dictionary<string, bool>();
+        public static readonly HashSet<string> DefaultSnap = new HashSet<string> { "rice", "flour", "garlic", "onion", "cabbage", "laver", "seed_garlic", "seed_onion", "seed_cabbage" };
+        static bool posesLoaded;
+
+        public static Pose GetPose(string id, bool tp)
+        {
+            if (!posesLoaded) LoadDefaultPoses();
+            Pose p;
+            return Poses.TryGetValue((tp ? "tp." : "fp.") + id, out p) ? p : Pose.Identity;
+        }
+        public static bool GetSnap(string id, bool def) { bool b; return Snap.TryGetValue(id, out b) ? b : def; }
+
+        public static void LoadDefaultPoses()
+        {
+            posesLoaded = true;
+            Poses.Clear(); Snap.Clear();
+            try
+            {
+                var b = Main.instance.GetEmbeddedFileBytes("poses.txt");
+                if (b != null) foreach (var line in System.Text.Encoding.UTF8.GetString(b).Split('\n')) ParsePoseLine(line);
+            }
+            catch { }
+        }
+
+        public static bool ParsePoseLine(string raw)
+        {
+            var line = raw.Trim();
+            if (line.Length == 0 || line.StartsWith("#") || !line.Contains("=")) return false;
+            var k = line.Substring(0, line.IndexOf('=')).Trim().ToLowerInvariant();
+            var v = line.Substring(line.IndexOf('=') + 1).Trim();
+            var ci = System.Globalization.CultureInfo.InvariantCulture;
+            if (k.StartsWith("snap.")) { Snap[k.Substring(5)] = v == "1" || v == "true"; return true; }
+            if (!(k.StartsWith("fp.") || k.StartsWith("tp."))) return false;
+            var parts = v.Split(',');
+            var f = new float[] { 0, 0, 0, 0, 0, 0, 1 };
+            for (int i = 0; i < parts.Length && i < 7; i++) float.TryParse(parts[i].Trim(), System.Globalization.NumberStyles.Float, ci, out f[i]);
+            Poses[k] = new Pose { pos = new Vector3(f[0], f[1], f[2]), rot = new Vector3(f[3], f[4], f[5]), scale = f[6] <= 0 ? 1f : f[6] };
+            return true;
+        }
+
         static GlbModel LoadGlb(string id)
         {
             GlbModel g;
@@ -1667,16 +1717,135 @@ namespace RaftMoreFoods
         }
     }
 
-    // 손에 든 복제본이 원본 물체의 위치·회전·크기를 따라가게 함 (3인칭 애니메이션은 원본 이름에만 걸려 있음)
+    // 손에 든 복제본이 원본 물체의 위치·회전·크기를 따라가고, 재료별 1인칭(fp)·3인칭(tp) 자세를 더함
+    // snap=true인 재료는 3인칭에서 실제 오른손 뼈 위치로 옮김 (감자·비트·해조류 원본은 3인칭에서 손에서 떨어져 보임)
     public class RmfFollow : MonoBehaviour
     {
         public Transform src;
+        public string id;
+        public bool snap;
+        Network_Player player;
+        Transform hand, handMid;
+        bool searched;
+
+        void FindHand()
+        {
+            searched = true;
+            try
+            {
+                var anim = player.Animator != null ? player.Animator.anim : null;
+                if (anim != null && anim.isHuman)
+                {
+                    hand = anim.GetBoneTransform(HumanBodyBones.RightHand);
+                    handMid = anim.GetBoneTransform(HumanBodyBones.RightMiddleProximal);
+                }
+                if (hand == null)
+                    foreach (var t in player.GetComponentsInChildren<Transform>(true))
+                    {
+                        var n = t.name.ToLowerInvariant();
+                        if (hand == null && (n.EndsWith("hand_r") || n.EndsWith("righthand") || n.EndsWith("hand.r") || n == "r_hand")) hand = t;
+                    }
+            }
+            catch { }
+        }
+
         void LateUpdate()
         {
             if (src == null) return;
-            transform.localPosition = src.localPosition;
-            transform.localRotation = src.localRotation;
-            transform.localScale = src.localScale;
+            if (player == null) player = GetComponentInParent<Network_Player>();
+            bool tp = player != null && (!player.IsLocalPlayer || (player.currentModel != null && player.currentModel.thirdPersonSettings != null && player.currentModel.thirdPersonSettings.ThirdPersonModel));
+            var pose = id != null ? Models.GetPose(id, tp) : Models.Pose.Identity;
+            bool doSnap = tp && (id != null ? Models.GetSnap(id, snap) : snap) && player != null;
+            transform.localRotation = src.localRotation * Quaternion.Euler(pose.rot);
+            transform.localScale = src.localScale * pose.scale;
+            transform.localPosition = src.localPosition + (doSnap ? Vector3.zero : src.localRotation * pose.pos);
+            if (!doSnap) return;
+            if (!searched) FindHand();
+            if (hand == null) return;
+            var palm = handMid != null ? Vector3.Lerp(hand.position, handMid.position, 0.6f) : hand.position;
+            Bounds wb = new Bounds(); bool any = false;
+            foreach (var r in GetComponentsInChildren<Renderer>())
+                if (r.enabled && !(r is ParticleSystemRenderer)) { if (!any) { wb = r.bounds; any = true; } else wb.Encapsulate(r.bounds); }
+            var center = any ? wb.center : transform.position;
+            transform.position += palm - center + hand.rotation * pose.pos;
+        }
+    }
+
+    // 개발용 명령 파일: RMF_dev/cmd.txt 에 한 줄씩 적으면 차례로 실행 (hold, view, cam, shot, wait, reload, restore)
+    public class RmfDevCmd : MonoBehaviour
+    {
+        float next;
+        bool running;
+        public static string ShotDir { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_shots"); } }
+
+        void Update()
+        {
+            if (running || Time.unscaledTime < next) return;
+            next = Time.unscaledTime + 1f;
+            try
+            {
+                var p = System.IO.Path.Combine(Main.DevDir, "cmd.txt");
+                if (!System.IO.File.Exists(p)) return;
+                var lines = System.IO.File.ReadAllLines(p);
+                System.IO.File.Delete(p);
+                StartCoroutine(Run(lines));
+            }
+            catch (Exception e) { Debug.LogWarning("[RMF_CMD] " + e.Message); }
+        }
+
+        System.Collections.IEnumerator Run(string[] lines)
+        {
+            running = true;
+            var log = new System.Text.StringBuilder();
+            foreach (var raw in lines)
+            {
+                var line = raw.Trim();
+                if (line.Length == 0 || line.StartsWith("#")) continue;
+                var a = line.Split(' ');
+                float wait = 0.4f;
+                try
+                {
+                    var player = RAPI.GetLocalPlayer();
+                    var tps = player != null && player.currentModel != null ? player.currentModel.thirdPersonSettings : null;
+                    switch (a[0])
+                    {
+                        case "hold":
+                            {
+                                var item = Main.V(a[1]);
+                                Traverse.Create(player.PlayerItemManager).Method("SelectUsable", new[] { typeof(Item_Base) }, new object[] { item }).GetValue();
+                                wait = 0.8f; break;
+                            }
+                        case "view":
+                            if (tps != null) tps.ForceThirdPersonState(a[1] == "tp");
+                            wait = 1.2f; break;
+                        case "cam":
+                            if (tps != null)
+                            {
+                                float px = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture), py = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture);
+                                Traverse.Create(tps).Field("localCameraRotation").SetValue(new Vector3(px, py, 0f));
+                                if (a.Length > 3) { float z = float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture); Traverse.Create(tps).Field("targetZoom").SetValue(z); Traverse.Create(tps).Field("zoom").SetValue(z); }
+                            }
+                            wait = 1.5f; break;
+                        case "shot":
+                            System.IO.Directory.CreateDirectory(ShotDir);
+                            ScreenCapture.CaptureScreenshot(System.IO.Path.Combine(ShotDir, a[1] + ".png"));
+                            wait = 0.6f; break;
+                        case "wait":
+                            wait = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); break;
+                        case "reload":
+                            log.AppendLine(Main.DevReload()); wait = 0.5f; break;
+                        case "restore":
+                            if (tps != null) tps.ForceThirdPersonState(false);
+                            player.Inventory.hotbar.ReselectCurrentSlot();
+                            break;
+                    }
+                    log.AppendLine("ok " + line);
+                }
+                catch (Exception e) { log.AppendLine("ERR " + line + " : " + e.Message); }
+                yield return new WaitForSecondsRealtime(wait);
+            }
+            try { System.IO.Directory.CreateDirectory(ShotDir); System.IO.File.WriteAllText(System.IO.Path.Combine(ShotDir, "done.txt"), DateTime.Now.ToString("HH:mm:ss") + "\n" + log); } catch { }
+            running = false;
         }
     }
 
@@ -1920,7 +2089,10 @@ namespace RaftMoreFoods
                 obj.name = spec.item.UniqueName;
                 obj.SetActive(false);
                 // 3인칭 동작은 원본 이름(예: Raw_Herring)으로 위치를 움직이므로, 복제본은 원본의 위치·회전을 매 프레임 따라감
-                obj.AddComponent<RmfFollow>().src = src.obj.transform;
+                var fol = obj.AddComponent<RmfFollow>();
+                fol.src = src.obj.transform;
+                fol.id = spec.item.UniqueName.StartsWith("RMF_") ? spec.item.UniqueName.Substring(4) : spec.item.UniqueName;
+                fol.snap = Models.DefaultSnap.Contains(fol.id);
                 var extra = new List<GameObject>();
                 if (src.objs != null)
                     foreach (var o in src.objs)
