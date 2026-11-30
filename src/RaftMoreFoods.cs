@@ -63,6 +63,15 @@ namespace RaftMoreFoods
             new IngDef(23112, "seed_cabbage", "배추 씨앗", "밭에 심으면 배추가 자라요.", "Raw_Beet", "Raw_Beet", false),
         };
 
+        // 석쇠 구이: 날 해산물 -> 구운 해산물 (원본 날생선의 구이 결과를 바탕으로)
+        public static readonly string[][] Grilled = new string[][]
+        {
+            new[] { "23113", "grilled_squid",   "squid",   "구운 오징어", "석쇠에 노릇하게 구운 오징어." },
+            new[] { "23114", "grilled_shrimp",  "shrimp",  "새우구이",   "석쇠에 구운 통새우." },
+            new[] { "23115", "grilled_octopus", "octopus", "문어구이",   "석쇠에 구운 문어 다리." },
+            new[] { "23116", "grilled_tuna",    "tuna",    "참치구이",   "두툼하게 구운 참치." },
+        };
+
         public static readonly CropDef[] Crops = new CropDef[]
         {
             new CropDef("seed_garlic", "garlic", "Plant_Beet"),
@@ -250,6 +259,7 @@ namespace RaftMoreFoods
                 // 개발 폴더에 설정이 있으면 시작할 때도 반영
                 try { if (System.IO.Directory.Exists(DevDir)) DevReload(); } catch { }
                 Patch_CookingRecipes.Inject();
+                try { RecipeLoot.InjectAllLoaded(); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 레시피 드롭 표 실패: " + e.Message); }
                 var ev = Traverse.Create(typeof(LocalizationManager)).Field("OnLocalizeEvent").GetValue<LocalizationManager.OnLocalizeCallback>();
                 if (ev != null) ev.Invoke();
                 var msg = "[RaftMoreFoods] 불러오기 완료: 아이템 " + newItems.Count + "개, 조리 레시피 " + newRecipes.Count + "개, 레시피 종이 " + recipePapers.Count + "장, 작물 " + crops.Count + "종";
@@ -265,6 +275,8 @@ namespace RaftMoreFoods
         {
             harmony?.UnpatchAll(harmony.Id);
             Patch_CookingRecipes.Remove();
+            RecipeLoot.Restore();
+            Grill.Pairs.Clear();
             if (language != null)
                 LocalizationManager.Sources.Remove(language);
             var remove = new HashSet<int>(newItems.Values.Select(x => x.UniqueIndex).Concat(recipePapers.Select(x => x.UniqueIndex)));
@@ -415,6 +427,32 @@ namespace RaftMoreFoods
                 RAPI.RegisterItem(item);
                 string animFrom;
                 if (Models.AnimFrom.TryGetValue(d.id, out animFrom)) Models.ApplyAnim(d.id, animFrom);
+            }
+            // 석쇠 구이 결과물
+            foreach (var g in Data.Grilled)
+            {
+                Item_Base raw;
+                if (!newItems.TryGetValue(g[2], out raw) || raw == null) continue;
+                var rawDef = Data.Ingredients.First(x => x.id == g[2]);
+                var rawTpl = V(rawDef.template);
+                var cookedTpl = rawTpl != null && rawTpl.settings_cookable.CookingResult != null ? rawTpl.settings_cookable.CookingResult.item : null;
+                if (cookedTpl == null) { Debug.LogWarning("[RaftMoreFoods] 구이 원본 없음: " + g[1]); continue; }
+                var item = CloneItem(cookedTpl, int.Parse(g[0]), "RMF_" + g[1]);
+                SetName(item, g[3], g[4]);
+                item.settings_Inventory.Sprite = Icon(g[1]) ?? cookedTpl.settings_Inventory.Sprite;
+                ClearCraftRecipe(item);
+                newItems[g[1]] = item;
+                heldSpecs.Add(new HeldSpec() { item = item, template = cookedTpl });
+                RAPI.RegisterItem(item);
+                // 날 해산물을 석쇠에 올리면 이 구이가 나오게
+                Traverse.Create(raw.settings_cookable).Field("cookingResult").SetValue(new Cost(item, 1));
+                Grill.Pairs.Add(new KeyValuePair<Item_Base, Item_Base>(rawTpl, raw));
+            }
+            // 채소·곡물은 원본(감자·사탕무)의 구이 결과를 지움 (석쇠에 못 올림)
+            foreach (var id in new[] { "rice", "flour", "garlic", "onion", "cabbage", "seed_garlic", "seed_onion", "seed_cabbage", "laver" })
+            {
+                Item_Base it;
+                if (newItems.TryGetValue(id, out it) && it != null) Traverse.Create(it.settings_cookable).Field("cookingResult").SetValue(new Cost(null, 0));
             }
             // 김: 바다덩굴 3개로 만들기
             Item_Base laver;
@@ -1249,7 +1287,7 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, Mesh> meshCache = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
         static readonly string[] ids = { "shrimp", "squid", "octopus", "tuna", "rice", "flour", "garlic", "onion", "cabbage", "seed_garlic", "seed_onion", "seed_cabbage" };
-        public static bool Has(string id) { return ids.Contains(id); }
+        public static bool Has(string id) { return ids.Contains(id) || GlbAlias.ContainsKey(id); }
 
         // ---- 메시 조립 ----
         class Builder
@@ -1511,14 +1549,64 @@ namespace RaftMoreFoods
             return true;
         }
 
+        // 구운 해산물은 날 모델을 쓰고 색만 굽힌 색으로
+        public static readonly Dictionary<string, string> GlbAlias = new Dictionary<string, string> { { "grilled_squid", "squid" }, { "grilled_shrimp", "shrimp" }, { "grilled_octopus", "octopus" }, { "grilled_tuna", "tuna" } };
+        public static readonly Dictionary<string, Color> Tint = new Dictionary<string, Color> {
+            { "grilled_squid", new Color(1.0f, 0.78f, 0.55f) }, { "grilled_shrimp", new Color(1.0f, 0.62f, 0.45f) },
+            { "grilled_octopus", new Color(0.85f, 0.55f, 0.42f) }, { "grilled_tuna", new Color(0.78f, 0.6f, 0.45f) } };
+
         static GlbModel LoadGlb(string id)
         {
             GlbModel g;
             if (glbCache.TryGetValue(id, out g)) return g;
+            string file; if (!GlbAlias.TryGetValue(id, out file)) file = id;
+            if (file != id) { g = LoadGlb(file); glbCache[id] = g; return g; }
             var bytes = Main.DevFile("model_" + id + ".glb") ?? Main.instance.GetEmbeddedFileBytes("model_" + id + ".glb");
             g = bytes != null ? Glb.Load(bytes, "RMF_Glb_" + id) : null;
             glbCache[id] = g;
             return g;
+        }
+
+        // 작물: 원본 작물 모양 자리에 GLB를 세워서 넣음 (아래 끝을 원본 아래 끝에 맞춤)
+        public static bool ApplyPlant(GameObject root, string id)
+        {
+            var glb = LoadGlb(id);
+            if (glb == null) return false;
+            var mf = root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null && !(x.GetComponent<Renderer>() is ParticleSystemRenderer)).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            if (mf == null) return false;
+            var rend = mf.GetComponent<Renderer>();
+            var b = mf.sharedMesh.bounds;
+            var upL = mf.transform.InverseTransformDirection(root.transform.up).normalized;
+            var ax = new Vector3(Mathf.Abs(upL.x), Mathf.Abs(upL.y), Mathf.Abs(upL.z));
+            float h = Vector3.Dot(b.size, ax);
+            float es; if (!ExtraScale.TryGetValue(id, out es)) es = 1f;
+            float s = glb.size.y > 0 ? h / glb.size.y * es : 1f;
+            var rot = Quaternion.FromToRotation(Vector3.up, upL);
+            var bottom = b.center - upL * (h * 0.5f);
+            var src = glb.mesh; var vs = src.vertices; var ns = src.normals;
+            for (int i = 0; i < vs.Length; i++)
+            {
+                var v = vs[i] * s; v.y += glb.size.y * s * 0.5f;
+                vs[i] = bottom + rot * v; if (ns.Length == vs.Length) ns[i] = rot * ns[i];
+            }
+            var m = new Mesh { name = src.name + "_plant" };
+            if (vs.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.vertices = vs; m.uv = src.uv; if (ns.Length == vs.Length) m.normals = ns;
+            m.triangles = src.triangles; m.RecalculateBounds(); if (ns.Length != vs.Length) m.RecalculateNormals();
+            Main.created.Add(m);
+            foreach (var lod in root.GetComponentsInChildren<LODGroup>(true)) Object.DestroyImmediate(lod);
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is ParticleSystemRenderer) && r != rend) r.enabled = false;
+            mf.sharedMesh = m;
+            var gm = new Material(rend.sharedMaterial) { name = "RMF_PlantMat_" + id, color = Color.white, mainTexture = glb.tex };
+            foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" })
+                if (gm.HasProperty(p)) gm.SetTexture(p, null);
+            gm.DisableKeyword("_METALLICGLOSSMAP"); gm.DisableKeyword("_EMISSION"); gm.DisableKeyword("_NORMALMAP");
+            if (gm.HasProperty("_Glossiness")) gm.SetFloat("_Glossiness", 0.15f);
+            if (gm.HasProperty("_Metallic")) gm.SetFloat("_Metallic", 0f);
+            Main.created.Add(gm);
+            rend.sharedMaterials = new[] { gm };
+            rend.enabled = true;
+            return true;
         }
 
         public static void Apply(GameObject root, string id)
@@ -1555,7 +1643,8 @@ namespace RaftMoreFoods
                 Material gm;
                 if (!matCache.TryGetValue(key, out gm) || gm == null)
                 {
-                    gm = new Material(originalMats[mf][0]) { name = "RMF_GlbMat_" + id, color = Color.white, mainTexture = glb.tex };
+                    Color tint; if (!Tint.TryGetValue(id, out tint)) tint = Color.white;
+                    gm = new Material(originalMats[mf][0]) { name = "RMF_GlbMat_" + id, color = tint, mainTexture = glb.tex };
                     foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" })
                         if (gm.HasProperty(p)) gm.SetTexture(p, null);
                     gm.DisableKeyword("_METALLICGLOSSMAP"); gm.DisableKeyword("_EMISSION"); gm.DisableKeyword("_NORMALMAP");
@@ -1939,6 +2028,77 @@ namespace RaftMoreFoods
                                 }
                                 break;
                             }
+                        case "fishing":
+                            {
+                                var fh = player.GetComponentInChildren<FishingBaitHandler>(true);
+                                if (fh == null) { log.AppendLine("낚시 처리기 없음"); break; }
+                                Action<string, RandomDropper> dump = (label, d) =>
+                                {
+                                    if (d == null) { log.AppendLine(label + ": 없음"); return; }
+                                    var so = Traverse.Create(d).Field("randomDropperAsset").GetValue<SO_RandomDropper>();
+                                    if (so == null || so.randomizer == null) { log.AppendLine(label + ": 표 없음"); return; }
+                                    float tw = so.randomizer.TotalWeight;
+                                    log.AppendLine(label + " (" + so.name + ", 가중치 합 " + tw + ")");
+                                    foreach (var ri in so.randomizer.items)
+                                    {
+                                        var nm = ri.obj == null ? "(빈칸)" : ri.obj is Item_Base ? ((Item_Base)ri.obj).UniqueName : ri.obj.name + "[묶음]";
+                                        log.AppendLine("   " + nm + "  " + (ri.weight / tw * 100f).ToString("0.0") + "%");
+                                        var cat = ri.obj as SO_RandomizerCategory;
+                                        if (cat != null && cat.randomizer != null) { float cw = cat.randomizer.TotalWeight; foreach (var ci in cat.randomizer.items) log.AppendLine("      " + (ci.obj is Item_Base ? ((Item_Base)ci.obj).UniqueName : ci.obj == null ? "(빈칸)" : ci.obj.name) + "  " + (ci.weight / cw * 100f).ToString("0.0") + "% (묶음 안)"); }
+                                    }
+                                };
+                                dump("기본 낚싯대", Traverse.Create(fh).Field("defaultDropper").GetValue<RandomDropper>());
+                                dump("금속 낚싯대", Traverse.Create(fh).Field("metalRodDropper").GetValue<RandomDropper>());
+                                if (fh.baitConnections != null) foreach (var bc in fh.baitConnections) dump("미끼 " + (bc.bait != null ? bc.bait.UniqueName : "?"), bc.dropper);
+                                log.AppendLine("모드 추가(미끼 없을 때 먼저 굴림): 오징어 " + Data.Squid * 100 + "%, 새우 " + Data.Shrimp * 100 + "%, 문어 " + Data.Octopus * 100 + "%, 참치(금속 낚싯대) " + Data.TunaMetalRod * 100 + "%");
+                                break;
+                            }
+                        case "showslots":
+                        case "clearslots":
+                            {
+                                // 가장 가까운 냄비·착즙기 칸에 재료 모양만 띄워 봄 (화면 확인용)
+                                CookingTable best = null; float bd = 1e9f;
+                                foreach (var ct in Object.FindObjectsOfType<CookingTable>()) { var dd = (ct.transform.position - player.transform.position).sqrMagnitude; if (dd < bd) { bd = dd; best = ct; } }
+                                if (best == null) { log.AppendLine("조리대 없음"); break; }
+                                var slots = Traverse.Create(best).Field("slots").GetValue<CookingTable_Slot[]>();
+                                var names = a.Length > 1 ? a[1].Split(',') : new string[0];
+                                for (int si = 0; slots != null && si < slots.Length; si++)
+                                {
+                                    var en = Traverse.Create(slots[si]).Field("objectEnabler").GetValue<ItemObjectEnabler>();
+                                    if (en == null) continue;
+                                    en.DeActivateAllModels();
+                                    if (a[0] == "showslots" && si < names.Length) { var it = Main.V(names[si]); if (it != null) { en.ActivateModel(it); log.AppendLine("칸" + si + " " + names[si] + " 받음=" + en.DoesAcceptItem(it)); } }
+                                }
+                                log.AppendLine("조리대 " + best.name + " 거리 " + Mathf.Sqrt(bd).ToString("0.0") + "m, 칸 " + (slots != null ? slots.Length : 0));
+                                break;
+                            }
+                        case "loot":
+                            RecipeLoot.InjectAllLoaded();
+                            RecipeLoot.EnsureBuyables();
+                            foreach (var l in RecipeLoot.Log) log.AppendLine(l);
+                            log.AppendLine("석쇠 칸에 더한 연결: " + Grill.Added);
+                            foreach (var g in Data.Grilled) { Item_Base gi; if (Main.newItems.TryGetValue(g[2], out gi)) log.AppendLine(g[2] + " 굽기 -> " + (gi.settings_cookable.CookingResult != null && gi.settings_cookable.CookingResult.item != null ? gi.settings_cookable.CookingResult.item.UniqueName : "없음") + " (칸 " + gi.settings_cookable.CookingSlotsRequired + ", " + gi.settings_cookable.CookingTime + "초)"); }
+                            break;
+                        case "plants":
+                            {
+                                foreach (var pn in new[] { "Plant_Beet", "Plant_Potato" })
+                                {
+                                    var pl = Main.GetPrefabByName<Plant>(pn);
+                                    if (pl == null) { log.AppendLine(pn + " 없음"); continue; }
+                                    var yh = pl.GetComponentInChildren<YieldHandler>(true);
+                                    var ys = yh != null && yh.yieldAsset != null ? string.Join(", ", yh.yieldAsset.yieldAssets.Where(x => x != null && x.item != null).Select(x => x.item.UniqueName + " x" + x.amount).ToArray()) : "(없음)";
+                                    var pis = pl.GetComponentsInChildren<PickupItem>(true);
+                                    log.AppendLine(pn + ": item=" + (pl.item != null ? pl.item.UniqueName : "-") + " growTime=" + pl.growTime + " yield=[" + ys + "] dropper=" + string.Join(",", pis.Select(p => p.dropper != null ? p.dropper.name : "null").ToArray())
+                                        + " renderers=" + string.Join(",", pl.GetComponentsInChildren<Renderer>(true).Select(r => r.name + (r.enabled ? "" : "(off)")).ToArray()));
+                                }
+                                foreach (var cr in Main.crops)
+                                {
+                                    var yh = cr.plant.GetComponentInChildren<YieldHandler>(true);
+                                    log.AppendLine(cr.plant.name + ": yield=[" + (yh != null && yh.yieldAsset != null ? string.Join(", ", yh.yieldAsset.yieldAssets.Select(x => x.item.UniqueName + " x" + x.amount).ToArray()) : "-") + "]");
+                                }
+                                log.AppendLine("template: " + CustomCrop.TemplateYieldInfo);
+                                break;
+                            }
                         case "info":
                             log.AppendLine("INFO " + RmfFollow.LastInfo);
                             break;
@@ -1954,6 +2114,159 @@ namespace RaftMoreFoods
             }
             try { System.IO.Directory.CreateDirectory(ShotDir); System.IO.File.WriteAllText(System.IO.Path.Combine(ShotDir, "done.txt"), DateTime.Now.ToString("HH:mm:ss") + "\n" + log); } catch { }
             running = false;
+        }
+    }
+
+    // 석쇠: 원본 생선의 석쇠 모양을 복제해 새 해산물(날·구운) 모양으로 바꿔 넣음
+    public static class Grill
+    {
+        public static readonly List<KeyValuePair<Item_Base, Item_Base>> Pairs = new List<KeyValuePair<Item_Base, Item_Base>>();
+        public static int Added;
+    }
+
+    [HarmonyPatch(typeof(CookingSlot), "Awake")]
+    static class Patch_GrillSlot
+    {
+        static void Prefix(CookingSlot __instance, List<CookItemConnection> ___itemConnections)
+        {
+            if (___itemConnections == null) return;
+            foreach (var pair in Grill.Pairs)
+            {
+                if (pair.Key == null || pair.Value == null) continue;
+                if (___itemConnections.Any(x => x != null && x.cookableItem == pair.Value)) continue;
+                var src = ___itemConnections.FirstOrDefault(x => x != null && x.cookableItem != null && x.cookableItem.UniqueIndex == pair.Key.UniqueIndex);
+                if (src == null) continue;
+                var rawId = pair.Value.UniqueName.Substring(4);
+                GameObject raw = null, cooked = null;
+                if (src.rawItem != null) { raw = Object.Instantiate(src.rawItem, src.rawItem.transform.parent, false); raw.name = "RMF_" + rawId + "_raw"; try { Models.Apply(raw, rawId); } catch { } }
+                if (src.cookedItem != null) { cooked = Object.Instantiate(src.cookedItem, src.cookedItem.transform.parent, false); cooked.name = "RMF_" + rawId + "_cooked"; try { Models.Apply(cooked, "grilled_" + rawId); } catch { } }
+                ___itemConnections.Add(new CookItemConnection() { name = pair.Value.UniqueName, cookableItem = pair.Value, rawItem = raw, cookedItem = cooked });
+                Grill.Added++;
+            }
+        }
+    }
+
+    // 레시피 종이: 원래 게임 레시피가 나오는 드롭 표(나무통·섬·버려진 뗏목 상자)에 같은 가중치로 섞음.
+    // 효과가 붙은 요리 레시피는 원래 게임처럼 상점(Trading Post)에서 팜.
+    public static class RecipeLoot
+    {
+        static readonly Dictionary<Randomizer, RandomItem[]> original = new Dictionary<Randomizer, RandomItem[]>();
+        public static readonly List<string> Log = new List<string>();
+        public static readonly List<SO_TradingPost_Buyable> Buyables = new List<SO_TradingPost_Buyable>();
+
+        public static bool IsBuffPaper(Item_Base paper)
+        {
+            if (paper == null || !paper.UniqueName.StartsWith("RMF_Recipe_")) return false;
+            var id = paper.UniqueName.Substring(11);
+            var d = Data.Dishes.FirstOrDefault(x => x.id == id);
+            return d != null && !string.IsNullOrEmpty(d.buff);
+        }
+
+        public static CookingRecipeType? PaperType(Item_Base paper)
+        {
+            if (paper == null) return null;
+            var blocks = Traverse.Create(paper.settings_buildable).Field("blockPrefabs").GetValue<Block[]>();
+            if (blocks == null) return null;
+            foreach (var b in blocks)
+            {
+                if (b == null) continue;
+                var ui = b.GetComponentInChildren<CookingTable_Recipe_UI>(true);
+                if (ui == null) continue;
+                var r = Traverse.Create(ui).Field("recipe").GetValue<SO_CookingTable_Recipe>();
+                if (r != null) return r.RecipeType;
+            }
+            return null;
+        }
+
+        static bool IsVanillaPaper(Object o) { var i = o as Item_Base; return i != null && i.UniqueName.StartsWith("Placeable_Recipe_"); }
+
+        public static void Inject(Randomizer r, string owner)
+        {
+            if (r == null || r.items == null || original.ContainsKey(r)) return;
+            // 하위 묶음도 살핌
+            foreach (var ri in r.items) { var cat = ri != null ? ri.obj as SO_RandomizerCategory : null; if (cat != null) Inject(cat.randomizer, owner + "/" + cat.name); }
+            var vanilla = r.items.Where(x => x != null && IsVanillaPaper(x.obj)).ToList();
+            if (vanilla.Count == 0) return;
+            original[r] = r.items;
+            float w = vanilla.Average(x => x.weight);
+            var types = vanilla.Select(x => PaperType((Item_Base)x.obj)).Where(t => t.HasValue).Select(t => t.Value).Distinct().ToList();
+            var list = r.items.ToList();
+            int added = 0;
+            foreach (var p in Main.recipePapers)
+            {
+                if (IsBuffPaper(p)) continue;
+                var t = PaperType(p);
+                if (t.HasValue && types.Contains(t.Value)) { list.Add(new RandomItem() { obj = p, weight = w, spawnChance = "" }); added++; }
+            }
+            r.items = list.ToArray();
+            float total = list.Sum(x => x.weight), vSum = vanilla.Sum(x => x.weight), nullW = list.Where(x => x.obj == null).Sum(x => x.weight);
+            Log.Add(owner + ": 원래 레시피 " + vanilla.Count + "종(가중치 " + w.ToString("0.##") + ", 전체의 " + (vSum / (total - added * w) * 100f).ToString("0.#") + "%), 빈칸 " + nullW + " -> 새 레시피 +" + added + "종");
+        }
+
+        public static void InjectDropper(RandomDropper d, string owner)
+        {
+            if (d == null) return;
+            var so = Traverse.Create(d).Field("randomDropperAsset").GetValue<SO_RandomDropper>();
+            if (so != null) Inject(so.randomizer, owner + ":" + so.name);
+        }
+
+        public static void InjectAllLoaded()
+        {
+            foreach (var p in Resources.FindObjectsOfTypeAll<Pickup_Specific_CookingTableRecipe>())
+                foreach (var d in Traverse.Create(p).Field("droppers").GetValue<RandomDropper[]>() ?? new RandomDropper[0])
+                    InjectDropper(d, p.name);
+        }
+
+        public static void Restore()
+        {
+            foreach (var kv in original) if (kv.Key != null) kv.Key.items = kv.Value;
+            original.Clear(); Log.Clear(); Buyables.Clear();
+        }
+
+        public static void EnsureBuyables()
+        {
+            if (Buyables.Count > 0) return;
+            var stock = Traverse.Create(typeof(TradingPost)).Field("startingStock").GetValue<List<SO_TradingPost_Buyable>>() ?? new List<SO_TradingPost_Buyable>();
+            if (stock.Count == 0) stock = Resources.LoadAll<SO_TradingPost_Buyable>("SO_TradingPost").ToList();
+            var vr = stock.Where(b => b != null && b.reward != null && b.reward.item != null && IsVanillaPaper(b.reward.item)).OrderBy(b => b.sortingOrder).ToList();
+            int i = 0;
+            foreach (var p in Main.recipePapers.Where(IsBuffPaper))
+            {
+                var t = vr.Count > 0 ? vr[i % vr.Count] : null;
+                var so = ScriptableObject.CreateInstance<SO_TradingPost_Buyable>();
+                so.name = "RMF_Buy_" + p.UniqueName;
+                so.reward = new Cost(p, 1);
+                so.cost = t != null ? t.cost.Select(c => new Cost(c.item, c.amount)).ToArray() : new Cost[0];
+                so.tier = t != null ? t.tier : TradingPost.Tier.Tier1;
+                so.startStock = t != null ? t.startStock : 1;
+                so.sortingOrder = (t != null ? t.sortingOrder : 0) + 1;
+                Main.created.Add(so);
+                Buyables.Add(so);
+                i++;
+            }
+            Log.Add("상점: 원래 레시피 " + vr.Count + "종(" + string.Join(", ", vr.Select(b => b.reward.item.UniqueName + " " + b.tier + " " + string.Join("+", b.cost.Select(c => c.item.UniqueName + "x" + c.amount).ToArray())).ToArray()) + ") -> 효과 요리 레시피 +" + Buyables.Count);
+        }
+    }
+
+    [HarmonyPatch(typeof(Pickup_Specific_CookingTableRecipe), "PickupSpecific")]
+    static class Patch_RecipeLoot
+    {
+        static void Prefix(Pickup_Specific_CookingTableRecipe __instance, RandomDropper[] ___droppers)
+        {
+            if (___droppers == null) return;
+            foreach (var d in ___droppers) RecipeLoot.InjectDropper(d, __instance.name);
+        }
+    }
+
+    [HarmonyPatch(typeof(TradingPost), "ResetItemsForSale")]
+    static class Patch_TradingPost
+    {
+        static void Postfix(TradingPost __instance)
+        {
+            RecipeLoot.EnsureBuyables();
+            foreach (var so in RecipeLoot.Buyables)
+                if (!__instance.buyableItems.Any(x => x != null && x.reward != null && x.reward.item == so.reward.item))
+                    __instance.buyableItems.Add(so.CreateInstance());
         }
     }
 
@@ -2068,6 +2381,7 @@ namespace RaftMoreFoods
     // ------------------------------------------------------------------
     public class CustomCrop
     {
+        public static string TemplateYieldInfo = "";
         public Item_Base seed, fruit;
         public Plant template;
         public Plant plant;
@@ -2081,30 +2395,25 @@ namespace RaftMoreFoods
             plant = go.GetComponent<Plant>();
             plant.item = seed;
 
+            // 수확량: 원본 사탕무·감자는 심은 것 1개가 2개로 돌아옴(씨앗 겸 열매). 같은 셈이 되게
+            // 원본 총 개수에서 1개는 씨앗으로 확정, 나머지는 열매로 줌 (사탕무 2개 -> 열매 1 + 씨앗 1)
             var yield = go.GetComponentInChildren<YieldHandler>(true);
+            int total = 2;
+            if (yield != null && yield.yieldAsset != null && yield.yieldAsset.yieldAssets != null)
+                total = Mathf.Max(2, yield.yieldAsset.yieldAssets.Where(x => x != null).Sum(x => x.amount));
+            TemplateYieldInfo = template.name + " 총 " + total + "개";
             if (yield != null)
             {
                 var so = ScriptableObject.CreateInstance<SO_ItemYield>();
-                so.yieldAssets = new List<Cost> { new Cost(fruit, 1) };
+                so.yieldAssets = new List<Cost> { new Cost(fruit, Mathf.Max(1, total - 1)), new Cost(seed, 1) };
                 Main.created.Add(so);
                 yield.yieldAsset = so;
             }
-            var dropper = go.GetComponentInChildren<RandomDropper>(true);
-            if (dropper != null)
-            {
-                var sO = ScriptableObject.CreateInstance<SO_RandomDropper>();
-                sO.randomizer = new Randomizer()
-                {
-                    items = new RandomItem[]
-                    {
-                        new RandomItem() { obj = seed, spawnChance = "40%", weight = 2 },
-                        new RandomItem() { obj = null, spawnChance = "60%", weight = 3 }
-                    }
-                };
-                Main.created.Add(sO);
-                Traverse.Create(dropper).Field("randomDropperAsset").SetValue(sO);
-                Traverse.Create(dropper).Field("amountOfItems").SetValue(new Interval_Int() { minValue = 1, maxValue = 2 });
-            }
+            foreach (var pi in go.GetComponentsInChildren<PickupItem>(true)) pi.dropper = null;
+
+            // 자라는 모습: plant_<작물>.glb 가 있으면 사탕무 모양 대신 사용
+            try { Models.ApplyPlant(go, "plant_" + fruit.UniqueName.Replace("RMF_", "")); }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 작물 모양 실패 " + fruit.UniqueName + ": " + e.Message); }
             foreach (var p in go.GetComponentsInChildren<PickupItem>(true))
                 p.pickupTerm = "Item/" + fruit.UniqueName;
         }
@@ -2325,11 +2634,6 @@ namespace RaftMoreFoods
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_garlic", Random.Range(1, 3));
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_onion", Random.Range(1, 3));
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_cabbage", Random.Range(1, 3));
-            if (Random.value < Data.PaperFromBarrel)
-            {
-                var p = Main.RandomUnfoundPaper(___playerInventory);
-                if (p != null) ___playerInventory.AddItem(p.UniqueName, 1);
-            }
         }
     }
 
@@ -2342,11 +2646,6 @@ namespace RaftMoreFoods
             if (___currentBait != null) return;
             var r = Random.value;
             float acc = 0;
-            if (r < (acc += Data.PaperFromFishing))
-            {
-                var p = Main.RandomUnfoundPaper(___playerNetwork != null ? ___playerNetwork.Inventory : null);
-                if (p != null) { __result = p; return; }
-            }
             Item_Base it;
             if (r < (acc += Data.Squid) && Main.newItems.TryGetValue("squid", out it)) { __result = it; return; }
             if (r < (acc += Data.Shrimp) && Main.newItems.TryGetValue("shrimp", out it)) { __result = it; return; }
@@ -2355,16 +2654,4 @@ namespace RaftMoreFoods
         }
     }
 
-    // 장식 소포를 열 때 레시피 종이
-    [HarmonyPatch(typeof(Item_MysteryPackage), "ExtractLoot")]
-    static class Patch_MysteryPackage
-    {
-        static void Postfix(Network_Player ___playerNetwork)
-        {
-            if (___playerNetwork == null || !___playerNetwork.IsLocalPlayer) return;
-            if (Random.value >= Data.PaperFromMysteryPackage) return;
-            var p = Main.RandomUnfoundPaper(___playerNetwork.Inventory);
-            if (p != null) ___playerNetwork.Inventory.AddItem(p.UniqueName, 1);
-        }
-    }
 }
