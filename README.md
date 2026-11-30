@@ -1,5 +1,7 @@
 # Raft More Foods
 
+**한국어** | [English](README.en.md)
+
 Raft(Steam)에 요리와 재료를 더하는 모드입니다. Raft Mod Loader(RML)로 실행합니다.
 
 > 상태: **0.1.x (1단계)**. 게임에서 매운탕 조리, 가방 아이콘, 레시피 40개 등록을 확인했습니다. 2단계(손에 든 모습)를 작업 중입니다.

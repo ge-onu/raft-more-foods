@@ -656,7 +656,7 @@ namespace RaftMoreFoods
         // 국물 면 위에 얹는 평평한 원판 (울퉁불퉁한 원본 면에 그림을 입히면 휘어 보여서)
         public static float DiscHeight = 0.88f;   // 그릇 높이 대비 원판 높이
         public static float DiscRadius = 0.42f;
-        public static float DiscRotation = 0f;    // 그림 회전 각도(도)   // 그릇 폭 대비 원판 반지름
+        public static float DiscRotation = 90f;    // 그림 회전 각도(도)   // 그릇 폭 대비 원판 반지름
         static Mesh discMesh;
         static readonly Dictionary<string, Texture2D> soupImages = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Material> discMaterials = new Dictionary<string, Material>();
@@ -766,7 +766,7 @@ namespace RaftMoreFoods
                 dm = new Material(bowlMat) { name = "RMF_SoupDisc_" + id, mainTexture = top, color = Color.white };
                 if (dm.HasProperty("_BumpMap")) dm.SetTexture("_BumpMap", null);
                 if (dm.HasProperty("_OcclusionMap")) dm.SetTexture("_OcclusionMap", null);
-                if (dm.HasProperty("_Glossiness")) dm.SetFloat("_Glossiness", 0.35f);
+                ApplyWetLook(dm);
                 created.Add(dm);
                 discMaterials[id] = dm;
             }
@@ -790,6 +790,31 @@ namespace RaftMoreFoods
             if (conn == null || conn.obj == null) return null;
             return conn.obj.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh != null && m.GetComponent<Renderer>() != null)
                 .OrderByDescending(m => m.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+        }
+
+        // 국물이 젖어 보이게: 거친 점토 광택 맵을 빼고 매끈하게
+        public static float SoupGloss = 0.78f;
+        static void ApplyWetLook(Material m)
+        {
+            if (m.HasProperty("_MetallicGlossMap")) m.SetTexture("_MetallicGlossMap", null);
+            m.DisableKeyword("_METALLICGLOSSMAP");
+            m.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", SoupGloss);
+            if (m.HasProperty("_GlossMapScale")) m.SetFloat("_GlossMapScale", SoupGloss);
+            if (m.HasProperty("_SpecularHighlights")) m.SetFloat("_SpecularHighlights", 1f);
+            if (m.HasProperty("_GlossyReflections")) m.SetFloat("_GlossyReflections", 1f);
+            m.DisableKeyword("_SPECULARHIGHLIGHTS_OFF");
+            m.DisableKeyword("_GLOSSYREFLECTIONS_OFF");
+        }
+
+        [ConsoleCommand("rmf_gloss", "Raft More Foods: rmf_gloss <0~1> - 국물 윤기 조정 (개발용)")]
+        public static string CmdGloss(string[] args)
+        {
+            float g;
+            if (args.Length >= 1 && float.TryParse(args[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out g)) SoupGloss = Mathf.Clamp01(g);
+            foreach (var m in discMaterials.Values) if (m != null) ApplyWetLook(m);
+            return "국물 윤기: " + SoupGloss;
         }
 
         [ConsoleCommand("rmf_tune", "Raft More Foods: rmf_tune <높이 0~1> <반지름 0~0.5> [회전 각도] - 국물 원판 위치 조정 (개발용)")]
