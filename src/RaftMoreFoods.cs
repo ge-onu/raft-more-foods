@@ -1198,6 +1198,248 @@ namespace RaftMoreFoods
         }
     }
 
+    // ------------------------------------------------------------------
+    // 새 재료 입체 모양: 원본 모델 자리에 맞춰 코드로 만든 저폴리곤 모양을 넣음
+    // ------------------------------------------------------------------
+    public static class Models
+    {
+        static readonly Dictionary<string, Mesh> meshCache = new Dictionary<string, Mesh>();
+        static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
+        static readonly string[] ids = { "shrimp", "squid", "octopus", "tuna", "rice", "flour", "garlic", "onion", "cabbage", "seed_garlic", "seed_onion", "seed_cabbage" };
+        public static bool Has(string id) { return ids.Contains(id); }
+
+        // ---- 메시 조립 ----
+        class Builder
+        {
+            public List<Vector3> v = new List<Vector3>(); public List<Vector3> n = new List<Vector3>();
+            public List<List<int>> subs = new List<List<int>>();
+            public List<int> Sub(int i) { while (subs.Count <= i) subs.Add(new List<int>()); return subs[i]; }
+
+            // 중심 c, 반지름 r(축별)인 타원체. 위도 lat, 경도 lon 분할. ridge: 세로 골(마늘), squash: 아래 납작
+            public void Ellipsoid(int sub, Vector3 c, Vector3 r, int lat = 10, int lon = 14, Quaternion? rot = null, float ridge = 0f, int ridges = 0)
+            {
+                var q = rot ?? Quaternion.identity; int b = v.Count;
+                for (int i = 0; i <= lat; i++)
+                {
+                    float a = Mathf.PI * i / lat; float y = -Mathf.Cos(a), s = Mathf.Sin(a);
+                    for (int j = 0; j <= lon; j++)
+                    {
+                        float t = 2 * Mathf.PI * j / lon; float k = 1f + (ridges > 0 ? ridge * Mathf.Abs(Mathf.Sin(t * ridges * 0.5f)) * s : 0f);
+                        var p = new Vector3(Mathf.Cos(t) * s * k, y, Mathf.Sin(t) * s * k);
+                        v.Add(c + q * Vector3.Scale(p, r));
+                        n.Add((q * new Vector3(p.x / r.x, p.y / r.y, p.z / r.z)).normalized);
+                    }
+                }
+                var tri = Sub(sub);
+                for (int i = 0; i < lat; i++) for (int j = 0; j < lon; j++)
+                    {
+                        int a0 = b + i * (lon + 1) + j, a1 = a0 + lon + 1;
+                        tri.Add(a0); tri.Add(a1); tri.Add(a0 + 1); tri.Add(a0 + 1); tri.Add(a1); tri.Add(a1 + 1);
+                    }
+            }
+
+            // 점들을 따라가는 관(다리·더듬이·촉수). radii는 점마다 반지름
+            public void Tube(int sub, Vector3[] pts, float[] radii, int sides = 7)
+            {
+                int b = v.Count;
+                for (int i = 0; i < pts.Length; i++)
+                {
+                    var fwd = (i < pts.Length - 1 ? pts[i + 1] - pts[i] : pts[i] - pts[i - 1]).normalized;
+                    var side = Vector3.Cross(fwd, Mathf.Abs(fwd.y) > 0.9f ? Vector3.right : Vector3.up).normalized;
+                    var up = Vector3.Cross(side, fwd);
+                    for (int j = 0; j <= sides; j++)
+                    {
+                        float t = 2 * Mathf.PI * j / sides; var d = side * Mathf.Cos(t) + up * Mathf.Sin(t);
+                        v.Add(pts[i] + d * radii[i]); n.Add(d);
+                    }
+                }
+                var tri = Sub(sub);
+                for (int i = 0; i < pts.Length - 1; i++) for (int j = 0; j < sides; j++)
+                    {
+                        int a0 = b + i * (sides + 1) + j, a1 = a0 + sides + 1;
+                        tri.Add(a0); tri.Add(a0 + 1); tri.Add(a1); tri.Add(a0 + 1); tri.Add(a1 + 1); tri.Add(a1);
+                    }
+            }
+
+            public Mesh Build(string name)
+            {
+                // 양면으로 보이게 뒤집은 삼각형도 넣음 (방향 실수 방지)
+                var m = new Mesh { name = name };
+                if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                m.SetVertices(v); m.SetNormals(n);
+                m.subMeshCount = subs.Count;
+                for (int i = 0; i < subs.Count; i++)
+                {
+                    var t = new List<int>(subs[i]);
+                    for (int k = 0; k < subs[i].Count; k += 3) { t.Add(subs[i][k]); t.Add(subs[i][k + 2]); t.Add(subs[i][k + 1]); }
+                    m.SetTriangles(t, i);
+                }
+                m.RecalculateBounds();
+                return m;
+            }
+        }
+
+        static Vector3[] Arc(Vector3 from, Vector3 to, Vector3 bend, int count)
+        {
+            var p = new Vector3[count];
+            for (int i = 0; i < count; i++) { float t = i / (count - 1f); p[i] = Vector3.Lerp(from, to, t) + bend * Mathf.Sin(t * Mathf.PI); }
+            return p;
+        }
+        static float[] Taper(int count, float a, float b) { var r = new float[count]; for (int i = 0; i < count; i++) r[i] = Mathf.Lerp(a, b, i / (count - 1f)); return r; }
+
+        // 길이 방향 = +Z, 위 = +Y, 길이 약 1
+        static Mesh Make(string id, out Color[] colors, out float gloss)
+        {
+            var b = new Builder(); gloss = 0.15f;
+            switch (id)
+            {
+                case "shrimp":
+                    {
+                        colors = new[] { new Color(0.62f, 0.68f, 0.72f), new Color(0.45f, 0.52f, 0.58f) }; gloss = 0.55f;
+                        // 몸통: 꼬리(-Z)에서 머리(+Z)로 살짝 굽은 마디 6개
+                        for (int i = 0; i < 6; i++)
+                        {
+                            float t = i / 5f; float z = Mathf.Lerp(-0.38f, 0.2f, t); float y = 0.08f * Mathf.Sin(t * Mathf.PI) ;
+                            float r = Mathf.Lerp(0.07f, 0.12f, t);
+                            b.Ellipsoid(0, new Vector3(0, y, z), new Vector3(r, r * 0.95f, 0.08f), 7, 10);
+                        }
+                        b.Ellipsoid(0, new Vector3(0, 0.06f, 0.33f), new Vector3(0.12f, 0.11f, 0.17f), 8, 12);         // 머리
+                        b.Ellipsoid(1, new Vector3(0.06f, 0f, -0.5f), new Vector3(0.07f, 0.015f, 0.1f), 5, 8, Quaternion.Euler(0, -20, 0)); // 꼬리 부채
+                        b.Ellipsoid(1, new Vector3(-0.06f, 0f, -0.5f), new Vector3(0.07f, 0.015f, 0.1f), 5, 8, Quaternion.Euler(0, 20, 0));
+                        b.Tube(1, Arc(new Vector3(0.04f, 0.1f, 0.45f), new Vector3(0.18f, 0.2f, 0.95f), new Vector3(0, 0.08f, 0), 8), Taper(8, 0.012f, 0.004f), 5); // 더듬이
+                        b.Tube(1, Arc(new Vector3(-0.04f, 0.1f, 0.45f), new Vector3(-0.16f, 0.22f, 0.9f), new Vector3(0, 0.08f, 0), 8), Taper(8, 0.012f, 0.004f), 5);
+                        for (int i = 0; i < 5; i++) { float z = 0.02f + i * 0.06f; b.Tube(1, new[] { new Vector3(0.05f, -0.06f, z), new Vector3(0.09f, -0.16f, z + 0.02f) }, new[] { 0.01f, 0.006f }, 4); b.Tube(1, new[] { new Vector3(-0.05f, -0.06f, z), new Vector3(-0.09f, -0.16f, z + 0.02f) }, new[] { 0.01f, 0.006f }, 4); }
+                        break;
+                    }
+                case "squid":
+                    {
+                        colors = new[] { new Color(0.93f, 0.82f, 0.84f), new Color(0.82f, 0.62f, 0.70f) }; gloss = 0.6f;
+                        b.Tube(0, new[] { new Vector3(0, 0, -0.5f), new Vector3(0, 0, -0.38f), new Vector3(0, 0, -0.15f), new Vector3(0, 0, 0.08f) }, new[] { 0.015f, 0.09f, 0.12f, 0.11f }, 12); // 몸통
+                        b.Ellipsoid(0, new Vector3(0.12f, 0, -0.42f), new Vector3(0.1f, 0.012f, 0.08f), 5, 8);   // 지느러미
+                        b.Ellipsoid(0, new Vector3(-0.12f, 0, -0.42f), new Vector3(0.1f, 0.012f, 0.08f), 5, 8);
+                        b.Ellipsoid(1, new Vector3(0, 0, 0.14f), new Vector3(0.09f, 0.08f, 0.08f), 7, 10);       // 머리
+                        for (int i = 0; i < 8; i++)
+                        {
+                            float a = i * Mathf.PI / 4f; var o = new Vector3(Mathf.Cos(a) * 0.05f, Mathf.Sin(a) * 0.05f, 0.2f);
+                            b.Tube(1, Arc(o, o + new Vector3(Mathf.Cos(a) * 0.06f, Mathf.Sin(a) * 0.06f, i % 4 == 0 ? 0.42f : 0.3f), new Vector3(Mathf.Cos(a + 1) * 0.04f, 0.03f, 0), 7), Taper(7, 0.022f, 0.006f), 5);
+                        }
+                        break;
+                    }
+                case "octopus":
+                    {
+                        colors = new[] { new Color(0.74f, 0.30f, 0.34f), new Color(0.86f, 0.55f, 0.55f) }; gloss = 0.55f;
+                        b.Ellipsoid(0, new Vector3(0, 0.02f, -0.3f), new Vector3(0.2f, 0.18f, 0.24f), 9, 14);   // 머리
+                        for (int i = 0; i < 8; i++)
+                        {
+                            float a = i * Mathf.PI / 4f + 0.2f; var dir = new Vector3(Mathf.Cos(a), Mathf.Sin(a) * 0.6f, 0);
+                            var p0 = new Vector3(0, 0, -0.12f) + dir * 0.1f;
+                            var pts = new Vector3[9];
+                            for (int k = 0; k < 9; k++) { float t = k / 8f; pts[k] = p0 + dir * (0.08f * t) + new Vector3(0, 0, 0.55f * t) + dir * (0.12f * Mathf.Sin(t * 3.2f)); }
+                            b.Tube(i % 2, pts, Taper(9, 0.045f, 0.008f), 6);
+                        }
+                        break;
+                    }
+                case "rice":
+                case "flour":
+                case "seed_garlic":
+                case "seed_onion":
+                case "seed_cabbage":
+                    {
+                        bool seed = id.StartsWith("seed");
+                        colors = new[] { id == "flour" ? new Color(0.9f, 0.88f, 0.82f) : new Color(0.74f, 0.6f, 0.42f), new Color(0.55f, 0.42f, 0.28f), id == "rice" ? new Color(0.96f, 0.95f, 0.9f) : id == "flour" ? new Color(0.98f, 0.97f, 0.94f) : new Color(0.35f, 0.25f, 0.15f) };
+                        float s = seed ? 0.75f : 1f;
+                        b.Ellipsoid(0, new Vector3(0, -0.08f, 0) * s, new Vector3(0.36f, 0.32f, 0.33f) * s, 9, 14, null, 0.04f, 8); // 자루
+                        b.Tube(0, new[] { new Vector3(0, 0.18f, 0) * s, new Vector3(0, 0.3f, 0) * s, new Vector3(0, 0.36f, 0) * s }, new[] { 0.16f * s, 0.11f * s, 0.15f * s }, 12); // 목
+                        b.Tube(1, new[] { new Vector3(0, 0.26f, 0) * s, new Vector3(0, 0.28f, 0) * s }, new[] { 0.125f * s, 0.125f * s }, 12);  // 끈
+                        b.Ellipsoid(2, new Vector3(0, 0.36f, 0) * s, new Vector3(0.13f, 0.04f, 0.13f) * s, 5, 10); // 안에 든 쌀·가루·씨앗
+                        break;
+                    }
+                case "garlic":
+                    {
+                        colors = new[] { new Color(0.95f, 0.92f, 0.88f), new Color(0.72f, 0.58f, 0.68f) };
+                        b.Ellipsoid(0, new Vector3(0, -0.05f, 0), new Vector3(0.34f, 0.28f, 0.34f), 10, 18, null, 0.08f, 10);
+                        b.Tube(1, new[] { new Vector3(0, 0.18f, 0), new Vector3(0, 0.32f, 0), new Vector3(0.02f, 0.42f, 0) }, new[] { 0.07f, 0.04f, 0.02f }, 8);
+                        break;
+                    }
+                case "onion":
+                    {
+                        colors = new[] { new Color(0.78f, 0.52f, 0.25f), new Color(0.45f, 0.62f, 0.3f) };
+                        b.Ellipsoid(0, Vector3.zero, new Vector3(0.36f, 0.32f, 0.36f), 10, 16);
+                        b.Tube(0, new[] { new Vector3(0, 0.25f, 0), new Vector3(0, 0.36f, 0), new Vector3(0, 0.4f, 0) }, new[] { 0.08f, 0.04f, 0.02f }, 8);
+                        b.Tube(1, new[] { new Vector3(0, 0.38f, 0), new Vector3(0.03f, 0.5f, 0), new Vector3(0.06f, 0.6f, 0) }, new[] { 0.025f, 0.02f, 0.01f }, 6);
+                        break;
+                    }
+                case "cabbage":
+                    {
+                        colors = new[] { new Color(0.93f, 0.92f, 0.74f), new Color(0.62f, 0.78f, 0.42f) };
+                        b.Ellipsoid(0, new Vector3(0, 0, 0), new Vector3(0.18f, 0.18f, 0.5f), 9, 14);
+                        for (int i = 0; i < 4; i++) b.Ellipsoid(1, new Vector3(0, 0, 0.08f), new Vector3(0.2f, 0.2f, 0.42f), 7, 12, Quaternion.Euler(0, 0, i * 90f) * Quaternion.Euler(8f, 0, 0) , 0f, 0);
+                        break;
+                    }
+                default: // tuna 등은 원본 생선을 쓰므로 여기 안 옴
+                    colors = new[] { Color.gray };
+                    b.Ellipsoid(0, Vector3.zero, new Vector3(0.3f, 0.3f, 0.5f));
+                    break;
+            }
+            return b.Build("RMF_Model_" + id);
+        }
+
+        static Material Mat(Material template, Color c, float gloss, string key)
+        {
+            Material m;
+            if (matCache.TryGetValue(key, out m) && m != null) return m;
+            m = new Material(template) { name = "RMF_Mat_" + key, color = c, mainTexture = null };
+            foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" })
+                if (m.HasProperty(p)) m.SetTexture(p, null);
+            m.DisableKeyword("_METALLICGLOSSMAP"); m.DisableKeyword("_EMISSION"); m.DisableKeyword("_NORMALMAP");
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", gloss);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            Main.created.Add(m); matCache[key] = m;
+            return m;
+        }
+
+        public static void Apply(GameObject root, string id)
+        {
+            var mf = root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            if (mf == null) return;
+            var rend = mf.GetComponent<Renderer>();
+            var b = mf.sharedMesh.bounds;
+            if (id == "tuna")
+            {
+                // 참치: 원본 연어 모양을 짙은 남색으로 칠하고 조금 크게
+                var mats = rend.sharedMaterials;
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null) { var k = "tuna_" + mats[i].name; Material tm; if (!matCache.TryGetValue(k, out tm) || tm == null) { tm = new Material(mats[i]) { name = "RMF_Tuna" }; tm.color = new Color(0.42f, 0.52f, 0.78f); Main.created.Add(tm); matCache[k] = tm; } mats[i] = tm; }
+                rend.sharedMaterials = mats;
+                mf.transform.localScale = mf.transform.localScale * 1.2f;
+                return;
+            }
+            Mesh mesh; Color[] colors; float gloss;
+            if (!meshCache.TryGetValue(id, out mesh) || mesh == null)
+            {
+                mesh = Make(id, out colors, out gloss);
+                Main.created.Add(mesh); meshCache[id] = mesh;
+            }
+            Make(id, out colors, out gloss); // 색 정보만 다시 얻음 (메시는 캐시 사용)
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is ParticleSystemRenderer)) r.enabled = false;
+            // 원본의 가장 긴 축에 새 모양의 길이(+Z)를 맞춤
+            var size = b.size; Vector3 axis = size.x >= size.y && size.x >= size.z ? Vector3.right : (size.y >= size.z ? Vector3.up : Vector3.forward);
+            float len = Mathf.Max(size.x, Mathf.Max(size.y, size.z));
+            bool round = id == "rice" || id == "flour" || id == "garlic" || id == "onion" || id.StartsWith("seed");
+            var go = new GameObject("RMF_Model_" + id);
+            go.layer = mf.gameObject.layer;
+            go.transform.SetParent(mf.transform, false);
+            go.transform.localPosition = b.center;
+            go.transform.localRotation = round ? Quaternion.identity : Quaternion.FromToRotation(Vector3.forward, axis);
+            go.transform.localScale = Vector3.one * (round ? len * 1.1f : len);
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            var nr = go.AddComponent<MeshRenderer>();
+            var list = new Material[mesh.subMeshCount];
+            for (int i = 0; i < list.Length; i++) list[i] = Mat(rend.sharedMaterial, colors[Mathf.Min(i, colors.Length - 1)], gloss, id + i);
+            nr.sharedMaterials = list;
+        }
+    }
+
     // 개발 폴더를 2초마다 보고, 파일이 바뀌면 자동으로 다시 읽음
     public class RmfDevWatcher : MonoBehaviour
     {
@@ -1410,6 +1652,8 @@ namespace RaftMoreFoods
                     var model = Object.Instantiate(src.model, src.model.transform.parent, false);
                     model.name = "RMF_" + ing.UniqueName;
                     model.SetActive(false);
+                    if (ing.UniqueName.StartsWith("RMF_") && Models.Has(ing.UniqueName.Substring(4)))
+                        try { Models.Apply(model, ing.UniqueName.Substring(4)); } catch { }
                     conns.Add(new ItemModelConnection() { item = ing, model = model });
                     changed = true;
                 }
@@ -1482,6 +1726,13 @@ namespace RaftMoreFoods
                 {
                     try { Main.ApplyBowlLook(obj, spec.soupId, controller); }
                     catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 국물 모양 적용 실패 " + spec.soupId + ": " + e); }
+                }
+
+                // 새 재료: 코드로 만든 입체 모양 (새우·오징어·문어·참치·쌀·밀가루·마늘·양파·배추·씨앗)
+                if (spec.item.UniqueName.StartsWith("RMF_") && Models.Has(spec.item.UniqueName.Substring(4)))
+                {
+                    try { Models.Apply(obj, spec.item.UniqueName.Substring(4)); }
+                    catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 재료 모양 실패 " + spec.item.UniqueName + ": " + e.Message); }
                 }
 
                 // 김: 원본(은빛 해조류) 모양 대신 검푸른 김 몇 장을 겹친 모양
