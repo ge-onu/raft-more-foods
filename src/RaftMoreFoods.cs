@@ -654,8 +654,8 @@ namespace RaftMoreFoods
         }
 
         // 국물 면 위에 얹는 평평한 원판 (울퉁불퉁한 원본 면에 그림을 입히면 휘어 보여서)
-        public static float DiscHeight = 0.90f;   // 그릇 높이 대비 원판 높이
-        public static float DiscRadius = 0.44f;
+        public static float DiscHeight = 0.88f;   // 그릇 높이 대비 원판 높이
+        public static float DiscRadius = 0.42f;
         public static float DiscRotation = 0f;    // 그림 회전 각도(도)   // 그릇 폭 대비 원판 반지름
         static Mesh discMesh;
         static readonly Dictionary<string, Texture2D> soupImages = new Dictionary<string, Texture2D>();
@@ -738,14 +738,26 @@ namespace RaftMoreFoods
             if (mf == null || rend == null || mf.sharedMesh == null) return;
             var mats = rend.sharedMaterials;
             Material bowlMat = null;
-            for (int i = 0; i < mats.Length; i++)
-                if (mats[i] != null && mats[i].name.StartsWith("ClayBowl"))
-                {
-                    bowlMat = mats[i];
-                    var sm = SoupMaterial(mats[i], id);
-                    if (sm != null) mats[i] = sm;
-                }
-            rend.sharedMaterials = mats;
+            // 빈 그릇 모델로 바꿔서, 원본 국물 면의 볼록한 덩어리가 아예 없게 함
+            var empty = EmptyBowlModel(controller);
+            if (empty != null)
+            {
+                mf.sharedMesh = empty.sharedMesh;
+                mats = empty.GetComponent<Renderer>().sharedMaterials;
+                rend.sharedMaterials = mats;
+                bowlMat = mats.FirstOrDefault(m => m != null && m.name.StartsWith("ClayBowl")) ?? mats.FirstOrDefault(m => m != null);
+            }
+            else
+            {
+                for (int i = 0; i < mats.Length; i++)
+                    if (mats[i] != null && mats[i].name.StartsWith("ClayBowl"))
+                    {
+                        bowlMat = mats[i];
+                        var sm = SoupMaterial(mats[i], id);
+                        if (sm != null) mats[i] = sm;
+                    }
+                rend.sharedMaterials = mats;
+            }
             var top = SoupImage(id);
             if (top == null || bowlMat == null) return;
             Material dm;
@@ -768,6 +780,16 @@ namespace RaftMoreFoods
             var b = mf.sharedMesh.bounds;
             PlaceDisc(go.transform, b);
             discs.Add(new KeyValuePair<Transform, Bounds>(go.transform, b));
+        }
+
+        static MeshFilter EmptyBowlModel(UseItemController controller)
+        {
+            var it = V("Claybowl_Empty");
+            if (it == null) return null;
+            var conn = controller.allConnections.FirstOrDefault(x => x.inventoryItem != null && x.inventoryItem.UniqueIndex == it.UniqueIndex);
+            if (conn == null || conn.obj == null) return null;
+            return conn.obj.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh != null && m.GetComponent<Renderer>() != null)
+                .OrderByDescending(m => m.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
         }
 
         [ConsoleCommand("rmf_tune", "Raft More Foods: rmf_tune <높이 0~1> <반지름 0~0.5> [회전 각도] - 국물 원판 위치 조정 (개발용)")]
@@ -899,6 +921,35 @@ namespace RaftMoreFoods
                 Object.Destroy(t2);
             }
             catch (Exception e) { Debug.LogWarning("[RMF_DUMP] 텍스처 저장 실패 " + tex.name + ": " + e.Message); }
+        }
+
+        [ConsoleCommand("rmf_giveall", "Raft More Foods: rmf_giveall <bowl|plate|drink|ingredient|paper> [쪽] - 종류별로 한 개씩 모두 받기")]
+        public static string CmdGiveAll(string[] args)
+        {
+            var inv = LocalInventory();
+            if (inv == null) return "게임 안에서만 쓸 수 있어요.";
+            var kind = args.Length > 0 ? args[0].ToLowerInvariant() : "";
+            List<Item_Base> list;
+            switch (kind)
+            {
+                case "bowl": list = Data.Dishes.Where(d => d.container == "bowl").Select(d => Resolve("KK:" + d.id)).ToList(); break;
+                case "plate": list = Data.Dishes.Where(d => d.container == "plate").Select(d => Resolve("KK:" + d.id)).ToList(); break;
+                case "drink": list = Data.Dishes.Where(d => d.container == "glass").Select(d => Resolve("KK:" + d.id)).ToList(); break;
+                case "ingredient": list = Data.Ingredients.Select(d => Resolve("KK:" + d.id)).ToList(); break;
+                case "paper": list = recipePapers.ToList(); break;
+                default:
+                    return "사용법: rmf_giveall bowl (국 16종) / plate (접시 17종) / drink (음료 7종) / ingredient (재료·씨앗 13종) / paper 1~3 (레시피 종이, 15장씩)";
+            }
+            list = list.Where(x => x != null).ToList();
+            if (kind == "paper")
+            {
+                int page = 1;
+                if (args.Length > 1) int.TryParse(args[1], out page);
+                page = Mathf.Clamp(page, 1, 3);
+                list = list.Skip((page - 1) * 15).Take(15).ToList();
+            }
+            foreach (var it in list) inv.AddItem(it.UniqueName, 1);
+            return list.Count + "개 지급: " + string.Join(", ", list.Select(x => x.settings_Inventory.DisplayName).ToArray()) + "\n가방이 꽉 차면 일부는 바닥에 떨어질 수 있어요.";
         }
 
         [ConsoleCommand("rmf_ingredients", "Raft More Foods: rmf_ingredients <요리 id> - 그 요리 재료 받기")]
