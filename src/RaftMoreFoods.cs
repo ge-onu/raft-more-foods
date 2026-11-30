@@ -1667,6 +1667,19 @@ namespace RaftMoreFoods
         }
     }
 
+    // 손에 든 복제본이 원본 물체의 위치·회전·크기를 따라가게 함 (3인칭 애니메이션은 원본 이름에만 걸려 있음)
+    public class RmfFollow : MonoBehaviour
+    {
+        public Transform src;
+        void LateUpdate()
+        {
+            if (src == null) return;
+            transform.localPosition = src.localPosition;
+            transform.localRotation = src.localRotation;
+            transform.localScale = src.localScale;
+        }
+    }
+
     // 개발 폴더를 2초마다 보고, 파일이 바뀌면 자동으로 다시 읽음
     public class RmfDevWatcher : MonoBehaviour
     {
@@ -1906,6 +1919,8 @@ namespace RaftMoreFoods
                 var obj = Object.Instantiate(src.obj, src.obj.transform.parent, false);
                 obj.name = spec.item.UniqueName;
                 obj.SetActive(false);
+                // 3인칭 동작은 원본 이름(예: Raw_Herring)으로 위치를 움직이므로, 복제본은 원본의 위치·회전을 매 프레임 따라감
+                obj.AddComponent<RmfFollow>().src = src.obj.transform;
                 var extra = new List<GameObject>();
                 if (src.objs != null)
                     foreach (var o in src.objs)
@@ -1913,6 +1928,7 @@ namespace RaftMoreFoods
                         {
                             var oc = Object.Instantiate(o, o.transform.parent, false);
                             oc.SetActive(false);
+                            oc.AddComponent<RmfFollow>().src = o.transform;
                             if (spec.isDish && oc.GetComponentInChildren<ParticleSystem>(true) != null)
                                 oc.AddComponent<RmfSteam>();
                             extra.Add(oc);
