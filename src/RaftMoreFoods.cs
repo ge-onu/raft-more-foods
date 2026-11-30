@@ -413,6 +413,8 @@ namespace RaftMoreFoods
                 newItems[d.id] = item;
                 heldSpecs.Add(new HeldSpec() { item = item, template = V(d.heldLike) });
                 RAPI.RegisterItem(item);
+                string animFrom;
+                if (Models.AnimFrom.TryGetValue(d.id, out animFrom)) Models.ApplyAnim(d.id, animFrom);
             }
             // 김: 바다덩굴 3개로 만들기
             Item_Base laver;
@@ -973,6 +975,9 @@ namespace RaftMoreFoods
                     float f;
                     bool num = float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f);
                     if (k == "style") IconStyle = v.ToLowerInvariant() != "bowl";
+                    else if (k == "handbone") RmfFollow.HandBoneName = v;
+                    else if (k.StartsWith("anim.")) Models.ApplyAnim(k.Substring(5), v);
+                    else if (k == "palmlerp") { float pl; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out pl)) RmfFollow.PalmLerp = pl; }
                     else if (k.StartsWith("rot."))
                     {
                         var parts = v.Split(',');
@@ -1434,7 +1439,19 @@ namespace RaftMoreFoods
         }
         public static readonly Dictionary<string, Pose> Poses = new Dictionary<string, Pose>();
         public static readonly Dictionary<string, bool> Snap = new Dictionary<string, bool>();
-        public static readonly HashSet<string> DefaultSnap = new HashSet<string> { "rice", "flour", "garlic", "onion", "cabbage", "laver", "seed_garlic", "seed_onion", "seed_cabbage" };
+        public static readonly HashSet<string> DefaultSnap = new HashSet<string>();
+        // 들기 동작을 빌려 올 아이템: 감자·비트·해조류는 3인칭에서 물체 자체를 이름으로 움직여서, 복제본이 손에 안 붙음.
+        // 생선 들기 동작은 손이 물체 쪽으로 오므로 복제본도 손에 붙음.
+        public static readonly Dictionary<string, string> AnimFrom = new Dictionary<string, string>();
+
+        public static void ApplyAnim(string id, string fromName)
+        {
+            Item_Base item, from = Main.V(fromName);
+            if (from == null || !Main.newItems.TryGetValue(id, out item) || item == null) return;
+            var t = Traverse.Create(item.settings_usable);
+            t.Field("animationOnSelect").SetValue(from.settings_usable.AnimationOnSelect);
+            t.Field("forceAnimationIndex").SetValue(from.settings_usable.ForceAnimationIndex);
+        }
         static bool posesLoaded;
 
         public static Pose GetPose(string id, bool tp)
@@ -1728,11 +1745,29 @@ namespace RaftMoreFoods
         Transform hand, handMid;
         bool searched;
 
+        public static string HandBoneName = "";
+        public static float PalmLerp = 0.6f;
+        public static string LastInfo = "";
+        string usedBoneName;
+
         void FindHand()
         {
-            searched = true;
+            searched = true; usedBoneName = HandBoneName; hand = null; handMid = null;
             try
             {
+                if (!string.IsNullOrEmpty(HandBoneName))
+                {
+                    foreach (var t in player.GetComponentsInChildren<Transform>(true))
+                        if (t.name == HandBoneName) { hand = t; break; }
+                    if (hand != null)
+                    {
+                        // 손가락 쪽 자식 중 가장 긴 것을 손바닥 방향으로
+                        Transform best = null; float bd = 0f;
+                        foreach (Transform ch in hand) { var d = (ch.position - hand.position).magnitude; if (d > bd) { bd = d; best = ch; } }
+                        handMid = best;
+                        return;
+                    }
+                }
                 var anim = player.Animator != null ? player.Animator.anim : null;
                 if (anim != null && anim.isHuman)
                 {
@@ -1749,25 +1784,60 @@ namespace RaftMoreFoods
             catch { }
         }
 
+        // 원본 물체는 애니메이션이 이름으로 움직이므로, 복제본을 든 동안 원본을 '보이지 않게 켜 두고' 그 움직임을 그대로 따라감
+        readonly List<Renderer> hiddenSrc = new List<Renderer>();
+        bool activatedSrc;
+        int lastLayer = -1;
+        MeshFilter centerMf;
+
+        void OnDisable()
+        {
+            foreach (var r in hiddenSrc) if (r != null) r.enabled = true;
+            hiddenSrc.Clear();
+            if (activatedSrc && src != null) src.gameObject.SetActive(false);
+            activatedSrc = false;
+        }
+
         void LateUpdate()
         {
             if (src == null) return;
+            // 1인칭에선 손 카메라(HandCamera) 레이어, 3인칭에선 기본 레이어. 게임은 시작할 때 모은 원본 물체만 바꾸므로 복제본은 원본 레이어를 따라감
+            int layer = src.gameObject.layer;
+            if (layer != lastLayer)
+            {
+                foreach (var t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = layer;
+                lastLayer = layer;
+            }
             if (player == null) player = GetComponentInParent<Network_Player>();
             bool tp = player != null && (!player.IsLocalPlayer || (player.currentModel != null && player.currentModel.thirdPersonSettings != null && player.currentModel.thirdPersonSettings.ThirdPersonModel));
             var pose = id != null ? Models.GetPose(id, tp) : Models.Pose.Identity;
             bool doSnap = tp && (id != null ? Models.GetSnap(id, snap) : snap) && player != null;
-            transform.localRotation = src.localRotation * Quaternion.Euler(pose.rot);
-            transform.localScale = src.localScale * pose.scale;
-            transform.localPosition = src.localPosition + (doSnap ? Vector3.zero : src.localRotation * pose.pos);
+            transform.localRotation = src.localRotation;
+            transform.localScale = src.localScale;
+            transform.localPosition = src.localPosition;
+            if (id != null && player != null && (pose.scale != 1f || pose.rot != Vector3.zero || pose.pos != Vector3.zero))
+            {
+                // 기준 축: 1인칭은 카메라(오른쪽·위·앞), 3인칭은 캐릭터 몸. 크기·회전은 물체 가운데를 기준으로.
+                Transform frame = tp ? player.transform : (player.Camera != null ? player.Camera.transform : player.transform);
+                if (centerMf == null) centerMf = GetComponentsInChildren<MeshFilter>().FirstOrDefault(m => m.sharedMesh != null && m.GetComponent<Renderer>() != null && m.GetComponent<Renderer>().enabled);
+                Func<Vector3> center = () => centerMf != null ? centerMf.transform.TransformPoint(centerMf.sharedMesh.bounds.center) : transform.position;
+                var c0 = center();
+                transform.localScale = src.localScale * pose.scale;
+                var rq = Quaternion.AngleAxis(pose.rot.y, frame.up) * Quaternion.AngleAxis(pose.rot.x, frame.right) * Quaternion.AngleAxis(pose.rot.z, frame.forward);
+                transform.rotation = rq * transform.rotation;
+                transform.position += c0 - center();
+                transform.position += frame.right * pose.pos.x + frame.up * pose.pos.y + frame.forward * pose.pos.z;
+            }
             if (!doSnap) return;
-            if (!searched) FindHand();
-            if (hand == null) return;
-            var palm = handMid != null ? Vector3.Lerp(hand.position, handMid.position, 0.6f) : hand.position;
+            if (!searched || usedBoneName != HandBoneName) FindHand();
+            if (hand == null) { LastInfo = id + ": 손 뼈 못 찾음"; return; }
+            var palm = handMid != null ? Vector3.Lerp(hand.position, handMid.position, PalmLerp) : hand.position;
             Bounds wb = new Bounds(); bool any = false;
             foreach (var r in GetComponentsInChildren<Renderer>())
                 if (r.enabled && !(r is ParticleSystemRenderer)) { if (!any) { wb = r.bounds; any = true; } else wb.Encapsulate(r.bounds); }
-            var center = any ? wb.center : transform.position;
-            transform.position += palm - center + hand.rotation * pose.pos;
+            var wc = any ? wb.center : transform.position;
+            transform.position += palm - wc;
+            LastInfo = id + ": hand=" + hand.name + " mid=" + (handMid != null ? handMid.name : "-") + " palm=" + palm.ToString("F2") + " item=" + transform.position.ToString("F2");
         }
     }
 
@@ -1834,6 +1904,23 @@ namespace RaftMoreFoods
                             wait = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); break;
                         case "reload":
                             log.AppendLine(Main.DevReload()); wait = 0.5f; break;
+                        case "bones":
+                            {
+                                var root = player.currentModel != null ? player.currentModel.transform : player.transform;
+                                var anim = player.Animator != null ? player.Animator.anim : null;
+                                log.AppendLine("isHuman=" + (anim != null && anim.isHuman) + " root=" + root.name);
+                                if (anim != null && anim.isHuman) { var rh = anim.GetBoneTransform(HumanBodyBones.RightHand); log.AppendLine("humanRightHand=" + (rh != null ? rh.name : "null")); }
+                                foreach (var t in player.GetComponentsInChildren<Transform>(true))
+                                {
+                                    var n = t.name.ToLowerInvariant();
+                                    if (n.Contains("hand") || n.Contains("palm") || n.Contains("wrist") || n.Contains("finger") || n.Contains("holder"))
+                                        log.AppendLine("  " + t.name + " <- " + (t.parent != null ? t.parent.name : "") + " active=" + t.gameObject.activeInHierarchy + " pos=" + t.position.ToString("F2"));
+                                }
+                                break;
+                            }
+                        case "info":
+                            log.AppendLine("INFO " + RmfFollow.LastInfo);
+                            break;
                         case "restore":
                             if (tps != null) tps.ForceThirdPersonState(false);
                             player.Inventory.hotbar.ReselectCurrentSlot();
