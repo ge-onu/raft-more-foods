@@ -583,6 +583,97 @@ namespace RaftMoreFoods
             return it.settings_Inventory.DisplayName + " x" + Math.Max(1, n) + " 지급";
         }
 
+        // 2단계 준비용: 원본 그릇·접시·잔의 손에 든 모델 구조와 텍스처를 파일로 남김
+        [ConsoleCommand("rmf_dump", "Raft More Foods: 손에 든 모델 구조를 기록 (개발용)")]
+        public static string CmdDump(string[] args)
+        {
+            var p = RAPI.GetLocalPlayer();
+            if (p == null) return "게임 안에서만 쓸 수 있어요.";
+            var names = args.Length > 0 ? args : new[] { "Claybowl_VegetableSoup", "ClayPlate_SteakWithJam", "DrinkingGlass_SimpleSmoothie", "RMF_maeuntang" };
+            var dir = System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump");
+            System.IO.Directory.CreateDirectory(dir);
+            var sb = new System.Text.StringBuilder();
+            var ctrl = p.PlayerItemManager.useItemController;
+            foreach (var n in names)
+            {
+                var it = V(n);
+                var c = it == null ? null : ctrl.allConnections.FirstOrDefault(x => x.inventoryItem != null && x.inventoryItem.UniqueIndex == it.UniqueIndex);
+                sb.AppendLine("=== " + n + " (item " + (it != null ? it.UniqueName + "#" + it.UniqueIndex : "없음") + ")");
+                if (c == null || c.obj == null) { sb.AppendLine("  connection 없음"); continue; }
+                DumpTransform(c.obj.transform, "", sb, dir);
+                if (c.objs != null) foreach (var o in c.objs) if (o != null) DumpTransform(o.transform, "[extra]", sb, dir);
+            }
+            System.IO.File.WriteAllText(System.IO.Path.Combine(dir, "dump.txt"), sb.ToString());
+            Debug.Log("[RMF_DUMP] " + dir);
+            return "기록 완료: " + dir;
+        }
+
+        static void DumpTransform(Transform t, string prefix, System.Text.StringBuilder sb, string dir)
+        {
+            var path = prefix + "/" + t.name;
+            sb.AppendLine(path + " active=" + t.gameObject.activeSelf + " pos=" + t.localPosition.ToString("F3") + " rot=" + t.localEulerAngles.ToString("F1") + " scale=" + t.localScale.ToString("F3")
+                + " comps=" + string.Join(",", t.GetComponents<Component>().Where(x => x != null).Select(x => x.GetType().Name).ToArray()));
+            var mf = t.GetComponent<MeshFilter>();
+            Mesh mesh = mf != null ? mf.sharedMesh : null;
+            var smr = t.GetComponent<SkinnedMeshRenderer>();
+            if (smr != null) mesh = smr.sharedMesh;
+            if (mesh != null)
+            {
+                sb.AppendLine("   mesh=" + mesh.name + " verts=" + mesh.vertexCount + " sub=" + mesh.subMeshCount + " bounds=" + mesh.bounds.center.ToString("F3") + "/" + mesh.bounds.size.ToString("F3") + " readable=" + mesh.isReadable);
+                if (mesh.isReadable)
+                {
+                    try
+                    {
+                        var o = new System.Text.StringBuilder();
+                        foreach (var v in mesh.vertices) o.AppendLine("v " + v.x.ToString("F4") + " " + v.y.ToString("F4") + " " + v.z.ToString("F4"));
+                        foreach (var uv in mesh.uv) o.AppendLine("vt " + uv.x.ToString("F4") + " " + uv.y.ToString("F4"));
+                        for (int s = 0; s < mesh.subMeshCount; s++)
+                        {
+                            o.AppendLine("g sub" + s);
+                            var tri = mesh.GetTriangles(s);
+                            for (int i = 0; i < tri.Length; i += 3)
+                                o.AppendLine("f " + (tri[i] + 1) + "/" + (tri[i] + 1) + " " + (tri[i + 1] + 1) + "/" + (tri[i + 1] + 1) + " " + (tri[i + 2] + 1) + "/" + (tri[i + 2] + 1));
+                        }
+                        System.IO.File.WriteAllText(System.IO.Path.Combine(dir, Safe(mesh.name) + ".obj"), o.ToString());
+                    }
+                    catch (Exception e) { sb.AppendLine("   obj 실패: " + e.Message); }
+                }
+            }
+            var r = t.GetComponent<Renderer>();
+            if (r != null)
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null) continue;
+                    var tex = m.HasProperty("_MainTex") ? m.mainTexture : null;
+                    sb.AppendLine("   mat=" + m.name + " shader=" + m.shader.name + " tex=" + (tex != null ? tex.name + " " + tex.width + "x" + tex.height : "없음")
+                        + (m.HasProperty("_Color") ? " color=" + m.color : "") + " props=" + string.Join(",", m.GetTexturePropertyNames()));
+                    if (tex != null) SaveTexture(tex, System.IO.Path.Combine(dir, Safe(tex.name) + ".png"));
+                }
+            foreach (Transform ch in t) DumpTransform(ch, path, sb, dir);
+        }
+
+        static string Safe(string s) { foreach (var ch in System.IO.Path.GetInvalidFileNameChars()) s = s.Replace(ch, '_'); return s; }
+
+        static void SaveTexture(Texture tex, string file)
+        {
+            if (System.IO.File.Exists(file)) return;
+            try
+            {
+                var rt = RenderTexture.GetTemporary(tex.width, tex.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                Graphics.Blit(tex, rt);
+                var prev = RenderTexture.active;
+                RenderTexture.active = rt;
+                var t2 = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
+                t2.ReadPixels(new Rect(0, 0, tex.width, tex.height), 0, 0);
+                t2.Apply();
+                RenderTexture.active = prev;
+                RenderTexture.ReleaseTemporary(rt);
+                System.IO.File.WriteAllBytes(file, t2.EncodeToPNG());
+                Object.Destroy(t2);
+            }
+            catch (Exception e) { Debug.LogWarning("[RMF_DUMP] 텍스처 저장 실패 " + tex.name + ": " + e.Message); }
+        }
+
         [ConsoleCommand("rmf_ingredients", "Raft More Foods: rmf_ingredients <요리 id> - 그 요리 재료 받기")]
         public static string CmdIngredients(string[] args)
         {
