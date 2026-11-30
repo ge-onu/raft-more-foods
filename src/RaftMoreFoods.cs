@@ -121,7 +121,7 @@ namespace RaftMoreFoods
         {
             if (container == "plate") return "ClayPlate_SteakWithJam";
             if (container == "glass") return "DrinkingGlass_SimpleSmoothie";
-            return "Claybowl_VegetableSoup|Claybowl_SimpleFishStew|Claybowl_HeadBroth|Claybowl_CoconutChicken";
+            return "Claybowl_RootVegetableSoup|Claybowl_VegetableSoup|Claybowl_SimpleFishStew|Claybowl_HeadBroth|Claybowl_CoconutChicken";
         }
 
         // 버프 종류별 원본 요리 (버프 설정을 복사)
@@ -182,6 +182,7 @@ namespace RaftMoreFoods
             public Item_Base template;
             public Item_Base buffSource;
             public CustomCrop crop; // 씨앗이면 심을 작물
+            public string soupId;   // 국물 요리면 국물 면 그림 id
         }
 
         public override bool CanUnload()
@@ -413,7 +414,7 @@ namespace RaftMoreFoods
                     SetFood(item, d.hunger, d.bonus, d.thirst, 0, false);
                 newItems[d.id] = item;
                 var buffSrc = d.buff != null ? V(Data.BuffSource(d.buff)) : null;
-                heldSpecs.Add(new HeldSpec() { item = item, template = tpl, buffSource = buffSrc });
+                heldSpecs.Add(new HeldSpec() { item = item, template = tpl, buffSource = buffSrc, soupId = d.container == "bowl" ? d.id : null });
                 RAPI.RegisterItem(item);
 
                 // 조리 레시피
@@ -553,6 +554,68 @@ namespace RaftMoreFoods
             Item_Base it;
             if (inv != null && newItems.TryGetValue(id, out it))
                 inv.AddItem(it.UniqueName, amount);
+        }
+
+        // ---------------- 2단계: 국물 면 그림 ----------------
+        // 원본 ClayBowl 텍스처(1024 기준)에서 채소 수프 국물 면은 왼쪽 위 원 (중심 x=206, 위에서 y=230, 반지름 192)
+        const float SoupCX = 206f / 1024f, SoupCY = 1f - 230f / 1024f, SoupR = 190f / 1024f;
+        static Texture2D baseBowlCopy;
+        static readonly Dictionary<string, Material> soupMaterials = new Dictionary<string, Material>();
+
+        static Texture2D ReadableCopy(Texture src)
+        {
+            var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+            Graphics.Blit(src, rt);
+            var prev = RenderTexture.active;
+            RenderTexture.active = rt;
+            var t = new Texture2D(src.width, src.height, TextureFormat.RGBA32, true);
+            t.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0);
+            t.Apply(true);
+            RenderTexture.active = prev;
+            RenderTexture.ReleaseTemporary(rt);
+            created.Add(t);
+            return t;
+        }
+
+        public static Material SoupMaterial(Material bowlMat, string id)
+        {
+            Material m;
+            if (soupMaterials.TryGetValue(id, out m) && m != null) return m;
+            if (bowlMat == null || bowlMat.mainTexture == null) return null;
+            var bytes = instance.GetEmbeddedFileBytes("soup_" + id + ".png");
+            if (bytes == null) return null;
+            var food = new Texture2D(2, 2, TextureFormat.RGBA32, false);
+            if (!food.LoadImage(bytes)) { Destroy(food); return null; }
+            if (baseBowlCopy == null) baseBowlCopy = ReadableCopy(bowlMat.mainTexture);
+            int W = baseBowlCopy.width, H = baseBowlCopy.height;
+            var px = baseBowlCopy.GetPixels();
+            float cx = SoupCX * W, cy = SoupCY * H, r = SoupR * W;
+            int x0 = Mathf.Max(0, (int)(cx - r - 2)), x1 = Mathf.Min(W - 1, (int)(cx + r + 2));
+            int y0 = Mathf.Max(0, (int)(cy - r - 2)), y1 = Mathf.Min(H - 1, (int)(cy + r + 2));
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++)
+                {
+                    float dx = (x - cx) / r, dy = (y - cy) / r;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (d >= 1f) continue;
+                    float a = Mathf.Clamp01((1f - d) / 0.06f);
+                    var f = food.GetPixelBilinear((dx + 1f) * 0.5f, (dy + 1f) * 0.5f);
+                    // 가장자리로 갈수록 살짝 어둡게 해서 그릇 안쪽 그림자처럼
+                    float shade = Mathf.Lerp(1f, 0.82f, Mathf.Clamp01((d - 0.75f) / 0.25f));
+                    f = new Color(f.r * shade, f.g * shade, f.b * shade, 1f);
+                    int i = y * W + x;
+                    px[i] = Color.Lerp(px[i], f, a);
+                }
+            var tex = new Texture2D(W, H, TextureFormat.RGBA32, true);
+            tex.name = "RMF_Soup_" + id;
+            tex.SetPixels(px);
+            tex.Apply(true);
+            created.Add(tex);
+            Destroy(food);
+            m = new Material(bowlMat) { name = "RMF_ClayBowl_" + id, mainTexture = tex };
+            created.Add(m);
+            soupMaterials[id] = m;
+            return m;
         }
 
         // ---------------- 시험용 콘솔 명령 (F10) ----------------
@@ -869,6 +932,27 @@ namespace RaftMoreFoods
                 {
                     foreach (var ab in obj.GetComponentsInChildren<ApplyBuffComponent>(true))
                         Object.DestroyImmediate(ab);
+                }
+
+                // 국물 요리: 그릇 텍스처의 국물 면을 새 그림으로 교체
+                if (spec.soupId != null)
+                {
+                    try
+                    {
+                        foreach (var rend in obj.GetComponentsInChildren<Renderer>(true))
+                        {
+                            var mats = rend.sharedMaterials;
+                            bool changed = false;
+                            for (int mi = 0; mi < mats.Length; mi++)
+                                if (mats[mi] != null && mats[mi].name.StartsWith("ClayBowl"))
+                                {
+                                    var sm = Main.SoupMaterial(mats[mi], spec.soupId);
+                                    if (sm != null) { mats[mi] = sm; changed = true; }
+                                }
+                            if (changed) rend.sharedMaterials = mats;
+                        }
+                    }
+                    catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 국물 그림 적용 실패 " + spec.soupId + ": " + e.Message); }
                 }
 
                 var conn = new ItemConnection() { inventoryItem = spec.item, name = spec.item.UniqueName, obj = obj, objs = extra };
