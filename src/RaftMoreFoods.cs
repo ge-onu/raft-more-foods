@@ -1053,6 +1053,7 @@ namespace RaftMoreFoods
                     else if (k == "iconscale") IconScale = f;
                     else if (k.StartsWith("bright.")) SoupBright[k.Substring(7)] = f;
                     else if (k.StartsWith("scale.")) Models.ExtraScale[k.Substring(6)] = f;
+                    else if (k.StartsWith("slot.")) Models.SlotScale[k.Substring(5)] = f;
                 }
                 log.Add("설정");
             }
@@ -1091,6 +1092,9 @@ namespace RaftMoreFoods
             foreach (var kv in Models.applied.ToList())
                 if (kv.Key != null) { try { Models.Apply(kv.Key.gameObject, kv.Value); models++; } catch { } }
             if (models > 0) log.Add("재료 모델 " + models);
+            int slotN = 0;
+            foreach (var kv in Models.SlotModels.ToList()) if (kv.Key != null) { try { Models.ApplySlot(kv.Key, kv.Value); slotN++; } catch { } }
+            if (slotN > 0) log.Add("조리대 칸 모양 " + slotN);
             var msg = "[RaftMoreFoods] 바로 반영: " + (log.Count > 0 ? string.Join(", ", log.ToArray()) : "바뀐 것 없음");
             Debug.Log(msg);
             return msg;
@@ -1609,7 +1613,20 @@ namespace RaftMoreFoods
             return true;
         }
 
-        public static void Apply(GameObject root, string id)
+        // 조리대 칸 위 모양 크기 (원본 칸 모양 대비 배율)
+        public static readonly Dictionary<string, float> SlotScale = new Dictionary<string, float> {
+            { "tuna", 0.45f }, { "octopus", 0.45f }, { "squid", 0.85f }, { "rice", 1.6f }, { "flour", 1.6f }, { "garlic", 1.3f }, { "onion", 0.9f }, { "cabbage", 0.8f } };
+        public static readonly List<KeyValuePair<GameObject, string>> SlotModels = new List<KeyValuePair<GameObject, string>>();
+        public static void ApplySlot(GameObject root, string id)
+        {
+            float m; if (!SlotScale.TryGetValue(id, out m)) m = 1f;
+            Apply(root, id, m);
+            if (!SlotModels.Any(x => x.Key == root)) SlotModels.Add(new KeyValuePair<GameObject, string>(root, id));
+        }
+
+        public static void Apply(GameObject root, string id) { Apply(root, id, 1f); }
+
+        public static void Apply(GameObject root, string id, float mul)
         {
             var mf = root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
             if (mf == null) return;
@@ -1626,7 +1643,7 @@ namespace RaftMoreFoods
                 Vector3 er; ExtraRot.TryGetValue(id, out er);
                 float es; if (!ExtraScale.TryGetValue(id, out es)) es = 1f;
                 var rot = Quaternion.FromToRotation(gaxis, taxis) * Quaternion.Euler(er);
-                float s = gl > 0 ? tl / gl * es : 1f;
+                float s = gl > 0 ? tl / gl * es * mul : 1f;
                 var src = glb.mesh;
                 var vs = src.vertices; var ns = src.normals;
                 for (int i = 0; i < vs.Length; i++) { vs[i] = b.center + rot * (vs[i] * s); if (ns.Length == vs.Length) ns[i] = rot * ns[i]; }
@@ -2198,9 +2215,16 @@ namespace RaftMoreFoods
                 var t = PaperType(p);
                 if (t.HasValue && types.Contains(t.Value)) { list.Add(new RandomItem() { obj = p, weight = w, spawnChance = "" }); added++; }
             }
+            // 원래 게임에서 '레시피가 나올 확률'(빈칸 대비)을 그대로 유지: 빈칸 가중치를 같은 비율로 늘림
+            float vSum0 = vanilla.Sum(x => x.weight), nullW0 = list.Where(x => x.obj == null).Sum(x => x.weight);
+            if (nullW0 > 0 && added > 0)
+            {
+                float k = (vSum0 + added * w) / vSum0;
+                list = list.Select(x => x.obj == null ? new RandomItem() { obj = null, weight = x.weight * k, spawnChance = "" } : x).ToList();
+            }
             r.items = list.ToArray();
             float total = list.Sum(x => x.weight), vSum = vanilla.Sum(x => x.weight), nullW = list.Where(x => x.obj == null).Sum(x => x.weight);
-            Log.Add(owner + ": 원래 레시피 " + vanilla.Count + "종(가중치 " + w.ToString("0.##") + ", 전체의 " + (vSum / (total - added * w) * 100f).ToString("0.#") + "%), 빈칸 " + nullW + " -> 새 레시피 +" + added + "종");
+            Log.Add(owner + ": 원래 레시피 " + vanilla.Count + "종, 새 레시피 +" + added + "종, 레시피가 나올 확률 " + ((total - nullW) / total * 100f).ToString("0.#") + "% (원래 " + (vSum0 / (vSum0 + nullW0) * 100f).ToString("0.#") + "%)");
         }
 
         public static void InjectDropper(RandomDropper d, string owner)
@@ -2479,7 +2503,7 @@ namespace RaftMoreFoods
                     model.name = "RMF_" + ing.UniqueName;
                     model.SetActive(false);
                     if (ing.UniqueName.StartsWith("RMF_") && Models.Has(ing.UniqueName.Substring(4)))
-                        try { Models.Apply(model, ing.UniqueName.Substring(4)); } catch { }
+                        try { Models.ApplySlot(model, ing.UniqueName.Substring(4)); } catch { }
                     conns.Add(new ItemModelConnection() { item = ing, model = model });
                     changed = true;
                 }
