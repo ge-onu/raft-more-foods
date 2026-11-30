@@ -209,6 +209,7 @@ namespace RaftMoreFoods
             public Item_Base buffSource;
             public CustomCrop crop; // 씨앗이면 심을 작물
             public string soupId;   // 국물 요리면 국물 면 그림 id
+            public bool isDish;
         }
 
         public override bool CanUnload()
@@ -441,7 +442,7 @@ namespace RaftMoreFoods
                     SetFood(item, d.hunger, d.bonus, d.thirst, 0, false);
                 newItems[d.id] = item;
                 var buffSrc = d.buff != null ? V(Data.BuffSource(d.buff)) : null;
-                heldSpecs.Add(new HeldSpec() { item = item, template = tpl, buffSource = buffSrc, soupId = d.container == "bowl" ? d.id : null });
+                heldSpecs.Add(new HeldSpec() { item = item, template = tpl, buffSource = buffSrc, soupId = d.container == "bowl" ? d.id : null, isDish = true });
                 RAPI.RegisterItem(item);
 
                 // 조리 레시피
@@ -817,6 +818,39 @@ namespace RaftMoreFoods
             return "국물 윤기: " + SoupGloss;
         }
 
+        public static bool IconStyle = true;     // true: 손에 아이콘 그림, false: 그릇 모델
+        public static float IconScale = 1.35f;   // 그릇 폭 대비 아이콘 카드 크기
+        public static float IconLight = 1.6f;    // 주변 밝기 반영 세기
+
+        public static void AddIconCard(GameObject obj, Sprite sprite)
+        {
+            var mf = obj.GetComponentsInChildren<MeshFilter>(true).Where(m => m.sharedMesh != null).OrderByDescending(m => m.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            Transform parent = mf != null ? mf.transform : obj.transform;
+            var mb = mf != null ? mf.sharedMesh.bounds : new Bounds(Vector3.zero, Vector3.one * 0.2f);
+            var models = obj.GetComponentsInChildren<Renderer>(true).Where(r => !(r is ParticleSystemRenderer)).ToArray();
+            var card = new GameObject("RMF_IconCard");
+            card.layer = parent.gameObject.layer;
+            card.transform.SetParent(parent, false);
+            card.transform.localPosition = mb.center;
+            var sr = card.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            float sw = Mathf.Max(0.0001f, sprite.bounds.size.x);
+            float want = Mathf.Max(mb.size.x, mb.size.z) * IconScale;
+            card.transform.localScale = Vector3.one * (want / sw);
+            card.AddComponent<RmfIconCard>().Init(models, sr);
+        }
+
+        [ConsoleCommand("rmf_style", "Raft More Foods: rmf_style <icon|bowl> [크기] [밝기] - 손에 든 요리 모습 전환 (개발용)")]
+        public static string CmdStyle(string[] args)
+        {
+            if (args.Length >= 1) IconStyle = args[0].ToLowerInvariant() != "bowl";
+            float f;
+            if (args.Length >= 2 && float.TryParse(args[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) IconScale = f;
+            if (args.Length >= 3 && float.TryParse(args[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) IconLight = f;
+            return "손에 든 모습: " + (IconStyle ? "아이콘 그림" : "그릇 모델") + ", 크기 " + IconScale + ", 밝기 " + IconLight;
+        }
+
         [ConsoleCommand("rmf_tune", "Raft More Foods: rmf_tune <높이 0~1> <반지름 0~0.5> [회전 각도] - 국물 원판 위치 조정 (개발용)")]
         public static string CmdTune(string[] args)
         {
@@ -995,6 +1029,54 @@ namespace RaftMoreFoods
                 given.Add(it.settings_Inventory.DisplayName + " x" + n);
             }
             return d.ko + " 재료 지급: " + string.Join(", ", given.ToArray());
+        }
+    }
+
+    public class RmfIconCard : MonoBehaviour
+    {
+        Renderer[] models;
+        SpriteRenderer sr;
+        Vector3 baseScale;
+        float lastScale = -1f;
+        int frame;
+        static readonly Vector3[] upDir = new[] { Vector3.up, Vector3.forward };
+        static readonly Color[] shOut = new Color[2];
+
+        public void Init(Renderer[] models, SpriteRenderer sr)
+        {
+            this.models = models; this.sr = sr;
+            baseScale = transform.localScale;
+            lastScale = Main.IconScale;
+        }
+
+        void LateUpdate()
+        {
+            bool icon = Main.IconStyle;
+            if (sr.enabled != icon) sr.enabled = icon;
+            if (models != null)
+                foreach (var r in models)
+                    if (r != null && r.enabled == icon) r.enabled = !icon;
+            if (!icon) return;
+            if (lastScale != Main.IconScale && lastScale > 0f)
+            {
+                baseScale = baseScale * (Main.IconScale / lastScale);
+                lastScale = Main.IconScale;
+                transform.localScale = baseScale;
+            }
+            var cam = Camera.main;
+            if (cam != null) transform.rotation = cam.transform.rotation;
+            if (++frame % 10 == 0)
+            {
+                try
+                {
+                    UnityEngine.Rendering.SphericalHarmonicsL2 sh;
+                    LightProbes.GetInterpolatedProbe(transform.position, null, out sh);
+                    sh.Evaluate(upDir, shOut);
+                    float b = Mathf.Clamp((shOut[0].grayscale + shOut[1].grayscale) * 0.5f * Main.IconLight, 0.22f, 1f);
+                    sr.color = new Color(b, b, b, 1f);
+                }
+                catch { }
+            }
         }
     }
 
@@ -1179,6 +1261,13 @@ namespace RaftMoreFoods
                 {
                     try { Main.ApplyBowlLook(obj, spec.soupId, controller); }
                     catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 국물 모양 적용 실패 " + spec.soupId + ": " + e); }
+                }
+
+                // 요리: 아이콘 그림을 손에 든 모습으로도 보여 줌 (rmf_style로 그릇 모습과 전환)
+                if (spec.isDish && spec.item.settings_Inventory.Sprite != null)
+                {
+                    try { Main.AddIconCard(obj, spec.item.settings_Inventory.Sprite); }
+                    catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 아이콘 카드 실패 " + spec.item.UniqueName + ": " + e.Message); }
                 }
 
                 var conn = new ItemConnection() { inventoryItem = spec.item, name = spec.item.UniqueName, obj = obj, objs = extra };
