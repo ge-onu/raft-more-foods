@@ -546,6 +546,54 @@ namespace RaftMoreFoods
             if (inv != null && newItems.TryGetValue(id, out it))
                 inv.AddItem(it.UniqueName, amount);
         }
+
+        // ---------------- 시험용 콘솔 명령 (F10) ----------------
+        static PlayerInventory LocalInventory()
+        {
+            var p = RAPI.GetLocalPlayer();
+            return p != null ? p.Inventory : null;
+        }
+
+        [ConsoleCommand("rmf_list", "Raft More Foods: 아이템 id 목록")]
+        public static string CmdList(string[] args)
+        {
+            return "요리: " + string.Join(", ", Data.Dishes.Select(d => d.id + "(" + d.ko + ")").ToArray())
+                + "\n재료: " + string.Join(", ", Data.Ingredients.Select(d => d.id + "(" + d.ko + ")").ToArray());
+        }
+
+        [ConsoleCommand("rmf_give", "Raft More Foods: rmf_give <id> [개수] - 새 아이템 받기 (id는 rmf_list)")]
+        public static string CmdGive(string[] args)
+        {
+            var inv = LocalInventory();
+            if (inv == null) return "게임 안에서만 쓸 수 있어요.";
+            if (args.Length == 0) return "사용법: rmf_give <id> [개수]";
+            int n = 1;
+            if (args.Length > 1) int.TryParse(args[1], out n);
+            Item_Base it;
+            if (!newItems.TryGetValue(args[0], out it)) return "없는 id예요: " + args[0];
+            inv.AddItem(it.UniqueName, Math.Max(1, n));
+            return it.settings_Inventory.DisplayName + " x" + Math.Max(1, n) + " 지급";
+        }
+
+        [ConsoleCommand("rmf_ingredients", "Raft More Foods: rmf_ingredients <요리 id> - 그 요리 재료 받기")]
+        public static string CmdIngredients(string[] args)
+        {
+            var inv = LocalInventory();
+            if (inv == null) return "게임 안에서만 쓸 수 있어요.";
+            if (args.Length == 0) return "사용법: rmf_ingredients <요리 id>";
+            var d = Data.Dishes.FirstOrDefault(x => x.id == args[0]);
+            if (d == null) return "없는 요리 id예요: " + args[0];
+            var given = new List<string>();
+            foreach (var c in d.cost)
+            {
+                var it = Resolve(c[0].Split('|')[0]);
+                if (it == null) continue;
+                int n = int.Parse(c[1]);
+                inv.AddItem(it.UniqueName, n);
+                given.Add(it.settings_Inventory.DisplayName + " x" + n);
+            }
+            return d.ko + " 재료 지급: " + string.Join(", ", given.ToArray());
+        }
     }
 
     class ModLoadException : Exception
