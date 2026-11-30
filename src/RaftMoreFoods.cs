@@ -818,8 +818,9 @@ namespace RaftMoreFoods
             return "국물 윤기: " + SoupGloss;
         }
 
-        public static bool IconStyle = true;     // true: 손에 아이콘 그림, false: 그릇 모델
-        public static float IconScale = 1.35f;   // 그릇 폭 대비 아이콘 카드 크기
+        public static float SteamAmount = 0.3f;  // 김 양 (0=없음, 1=원래 게임만큼)
+        public static bool IconStyle = false;     // true: 손에 아이콘 그림, false: 그릇 모델
+        public static float IconScale = 1.0f;   // 그릇 폭 대비 아이콘 카드 크기
         public static float IconLight = 1.6f;    // 주변 밝기 반영 세기
 
         public static void AddIconCard(GameObject obj, Sprite sprite)
@@ -831,7 +832,7 @@ namespace RaftMoreFoods
             var card = new GameObject("RMF_IconCard");
             card.layer = parent.gameObject.layer;
             card.transform.SetParent(parent, false);
-            card.transform.localPosition = mb.center;
+            card.transform.localPosition = mb.center - Vector3.up * mb.size.y * 0.15f;
             var sr = card.AddComponent<SpriteRenderer>();
             sr.sprite = sprite;
             sr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
@@ -839,6 +840,14 @@ namespace RaftMoreFoods
             float want = Mathf.Max(mb.size.x, mb.size.z) * IconScale;
             card.transform.localScale = Vector3.one * (want / sw);
             card.AddComponent<RmfIconCard>().Init(models, sr);
+        }
+
+        [ConsoleCommand("rmf_steam", "Raft More Foods: rmf_steam <0~1> - 요리 김(연기) 양 조절 (0=없음, 1=원래만큼)")]
+        public static string CmdSteam(string[] args)
+        {
+            float f;
+            if (args.Length >= 1 && float.TryParse(args[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f)) SteamAmount = Mathf.Clamp01(f);
+            return "김 양: " + SteamAmount;
         }
 
         [ConsoleCommand("rmf_style", "Raft More Foods: rmf_style <icon|bowl> [크기] [밝기] - 손에 든 요리 모습 전환 (개발용)")]
@@ -1029,6 +1038,39 @@ namespace RaftMoreFoods
                 given.Add(it.settings_Inventory.DisplayName + " x" + n);
             }
             return d.ko + " 재료 지급: " + string.Join(", ", given.ToArray());
+        }
+    }
+
+    public class RmfSteam : MonoBehaviour
+    {
+        ParticleSystem[] systems;
+        float[] baseRate; Color[] baseColor;
+        float applied = -1f;
+
+        void Awake()
+        {
+            systems = GetComponentsInChildren<ParticleSystem>(true);
+            baseRate = new float[systems.Length]; baseColor = new Color[systems.Length];
+            for (int i = 0; i < systems.Length; i++)
+            {
+                baseRate[i] = systems[i].emission.rateOverTimeMultiplier;
+                baseColor[i] = systems[i].main.startColor.color;
+            }
+        }
+
+        void Update()
+        {
+            if (applied == Main.SteamAmount) return;
+            applied = Main.SteamAmount;
+            for (int i = 0; i < systems.Length; i++)
+            {
+                var em = systems[i].emission;
+                em.enabled = applied > 0.001f;
+                em.rateOverTimeMultiplier = baseRate[i] * applied;
+                var main = systems[i].main;
+                var col = baseColor[i];
+                main.startColor = new Color(col.r, col.g, col.b, col.a * Mathf.Lerp(0.4f, 1f, applied));
+            }
         }
     }
 
@@ -1223,6 +1265,8 @@ namespace RaftMoreFoods
                         {
                             var oc = Object.Instantiate(o, o.transform.parent, false);
                             oc.SetActive(false);
+                            if (spec.isDish && oc.GetComponentInChildren<ParticleSystem>(true) != null)
+                                oc.AddComponent<RmfSteam>();
                             extra.Add(oc);
                         }
 
