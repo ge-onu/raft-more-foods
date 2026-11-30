@@ -2,7 +2,7 @@
 
 Raft(Steam)에 요리와 재료를 더하는 모드입니다. Raft Mod Loader(RML)로 실행합니다.
 
-> 상태: **1단계 개발 중**입니다. 아이콘과 사양은 준비됐고, 모드 코드는 작성 중입니다. 아직 게임에서 검증하지 않았습니다.
+> 상태: **0.1.0 (1단계 첫 빌드)**. 게임 API 기준 컴파일 검사는 통과했지만, 아직 게임 안에서 실행해 확인하지 않았습니다.
 
 ## 추가되는 것
 
@@ -22,7 +22,7 @@ Raft(Steam)에 요리와 재료를 더하는 모드입니다. Raft Mod Loader(RM
 ## 설치 (완성 후)
 
 1. [RaftModding](https://www.raftmodding.com/loader)에서 RML 런처를 받아 실행합니다.
-2. `RaftMoreFoods.rmod`를 Raft 설치 폴더의 `mods` 폴더에 넣습니다.
+2. `pwsh tools/build.ps1`로 만든 `dist/RaftMoreFoods.rmod`를 Raft 설치 폴더의 `mods` 폴더에 넣습니다.
 3. 런처의 Play로 게임을 켭니다.
 
 멀티플레이에서는 **모든 플레이어가 같은 버전을 설치**해야 합니다.
@@ -31,7 +31,7 @@ Raft(Steam)에 요리와 재료를 더하는 모드입니다. Raft Mod Loader(RM
 
 | 단계 | 내용 | 상태 |
 |---|---|---|
-| 1 | 아이템, 아이콘, 조리 레시피, 레시피 종이와 드랍, 작물 | 진행 중 |
+| 1 | 아이템, 아이콘, 조리 레시피, 레시피 종이와 드랍, 작물 | 첫 빌드, 게임 확인 대기 |
 | 2 | 손에 든 모습과 조리대 위 모습을 같은 그림체의 입체 모델로 교체 | 예정 |
 
 1단계에서는 손에 든 모습을 비슷한 원래 게임 모델로 대신합니다.
@@ -40,7 +40,8 @@ Raft(Steam)에 요리와 재료를 더하는 모드입니다. Raft Mod Loader(RM
 
 - `spec.json`: 요리, 재료, 드랍 확률 사양
 - `assets/icons/`: 가방 아이콘(`<id>.png`)과 레시피 종이 아이콘(`recipe_<id>.png`), 256x256 PNG
-- `src/`: 모드 코드 (작성 중)
+- `src/`: 모드 코드(`RaftMoreFoods.cs`)와 `modinfo.json`
+- `tools/build.ps1`: `.rmod` 파일 만들기
 - `docs/`: 설계 메모
 
 ## 만든 방식

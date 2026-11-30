@@ -1,0 +1,822 @@
+using HarmonyLib;
+using HMLLibrary;
+using RaftModLoader;
+using I2.Loc;
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
+
+namespace RaftMoreFoods
+{
+    // ------------------------------------------------------------------
+    // 데이터 정의 (spec.json과 같은 내용)
+    // ------------------------------------------------------------------
+    public class IngDef
+    {
+        public string id, ko, desc, template, heldLike;
+        public int index;
+        public bool edible;
+        public IngDef(int index, string id, string ko, string desc, string template, string heldLike, bool edible)
+        { this.index = index; this.id = id; this.ko = ko; this.desc = desc; this.template = template; this.heldLike = heldLike; this.edible = edible; }
+    }
+
+    public class DishDef
+    {
+        public string id, ko, en, station, container, buff;
+        public int index, hunger, thirst, bonus;
+        public string[][] cost; // 각 항목: { "재료1|재료2", "개수" }
+        public DishDef(int index, string id, string ko, string en, string station, string container, int hunger, int thirst, int bonus, string buff, params string[][] cost)
+        { this.index = index; this.id = id; this.ko = ko; this.en = en; this.station = station; this.container = container; this.hunger = hunger; this.thirst = thirst; this.bonus = bonus; this.buff = buff; this.cost = cost; }
+    }
+
+    public class CropDef
+    {
+        public string seedId, cropId, plantTemplate;
+        public CropDef(string seedId, string cropId, string plantTemplate) { this.seedId = seedId; this.cropId = cropId; this.plantTemplate = plantTemplate; }
+    }
+
+    public static class Data
+    {
+        public const int PaperIndexOffset = 100; // 요리 번호 + 100 = 레시피 종이 번호
+        public const uint RecipeIndexBase = 4600;
+
+        public static readonly string AnyFish = "Raw_Herring|Raw_Pomfret|Raw_Mackerel|Raw_Tilapia|Raw_Catfish|Raw_Salmon";
+
+        public static readonly IngDef[] Ingredients = new IngDef[]
+        {
+            new IngDef(46100, "squid",   "오징어",  "낚시로 잡은 오징어. 볶음이나 파전에 좋아요.", "Raw_Mackerel", "Raw_Mackerel", true),
+            new IngDef(46101, "shrimp",  "새우",    "낚시로 잡은 새우. 볶음밥과 파전에 넣어요.", "Raw_Herring", "Raw_Herring", true),
+            new IngDef(46102, "octopus", "문어",    "드물게 잡히는 문어. 숙회로 먹어요.", "Raw_Catfish", "Raw_Catfish", true),
+            new IngDef(46103, "tuna",    "참치",    "금속 낚싯대로만 드물게 잡히는 참치.", "Raw_Salmon", "Raw_Salmon", true),
+            new IngDef(46104, "rice",    "쌀",      "떠다니는 나무통에서 나오는 쌀 한 자루.", "Raw_Potato", "Raw_Potato", false),
+            new IngDef(46105, "flour",   "밀가루",  "나무통에서 나오는 밀가루. 파전과 수제비 재료.", "Raw_Potato", "Raw_Potato", false),
+            new IngDef(46106, "laver",   "김",      "바다덩굴을 말려 만든 김. 김밥과 주먹밥 재료.", "SilverAlgae", "SilverAlgae", false),
+            new IngDef(46107, "garlic",  "마늘",    "밭에서 기른 마늘.", "Raw_Potato", "Raw_Potato", false),
+            new IngDef(46108, "onion",   "양파",    "밭에서 기른 양파.", "Raw_Beet", "Raw_Beet", false),
+            new IngDef(46109, "cabbage", "배추",    "밭에서 기른 배추. 김치찌개 재료.", "Raw_Beet", "Raw_Beet", false),
+            new IngDef(46110, "seed_garlic",  "마늘 씨앗", "밭에 심으면 마늘이 자라요.", "Raw_Beet", "Raw_Beet", false),
+            new IngDef(46111, "seed_onion",   "양파 씨앗", "밭에 심으면 양파가 자라요.", "Raw_Beet", "Raw_Beet", false),
+            new IngDef(46112, "seed_cabbage", "배추 씨앗", "밭에 심으면 배추가 자라요.", "Raw_Beet", "Raw_Beet", false),
+        };
+
+        public static readonly CropDef[] Crops = new CropDef[]
+        {
+            new CropDef("seed_garlic", "garlic", "Plant_Beet"),
+            new CropDef("seed_onion", "onion", "Plant_Beet"),
+            new CropDef("seed_cabbage", "cabbage", "Plant_Beet"),
+        };
+
+        static string[] C(string items, int n) { return new[] { items, n.ToString() }; }
+
+        public static readonly DishDef[] Dishes = new DishDef[]
+        {
+            new DishDef(46120, "maeuntang", "매운탕", "Spicy Fish Stew", "pot", "bowl", 45, 10, 55, "run", C(AnyFish,2), C("Chili",1), C("Raw_Potato|Raw_Beet",1)),
+            new DishDef(46121, "curry", "카레라이스", "Curry Rice", "pot", "bowl", 60, 0, 70, null, C("Raw_GenericMeat|Raw_Drumstick",1), C("Turmeric",1), C("Raw_Potato",1), C("KK:rice",1)),
+            new DishDef(46122, "fishcurry", "코코넛 생선 카레", "Coconut Fish Curry", "pot", "bowl", 45, 10, 55, null, C(AnyFish,2), C("Coconut",1), C("Turmeric",1)),
+            new DishDef(46123, "miyeokguk", "미역국", "Seaweed Soup", "pot", "bowl", 40, 20, 50, "heart", C("SilverAlgae",2), C("Raw_GenericMeat",1), C("Raw_Potato",1)),
+            new DishDef(46124, "baeksuk", "닭백숙", "Chicken Herb Soup", "pot", "bowl", 45, 15, 70, null, C("Raw_Drumstick",2), C("Juniper",1), C("Raw_Potato",1)),
+            new DishDef(46125, "dakbokkeum", "닭볶음탕", "Spicy Braised Chicken", "pot", "bowl", 55, 0, 60, null, C("Raw_Drumstick",2), C("Chili",1), C("Raw_Potato",1)),
+            new DishDef(46126, "honeychicken", "허니 치킨", "Honey Chicken", "pot", "plate", 55, 0, 60, null, C("Raw_Drumstick",2), C("Jar_Honey",1), C("Chili",1)),
+            new DishDef(46127, "salmonsteak", "연어 스테이크", "Salmon Steak", "pot", "plate", 45, 5, 55, "lung", C("Raw_Salmon",1), C("Turmeric",1), C("Raw_Potato",1), C("Berries_Red",1)),
+            new DishDef(46128, "salmonbutter", "연어 버터구이", "Butter Salmon", "pot", "plate", 45, 5, 50, "lung", C("Raw_Salmon",1), C("Bucket_Milk",1), C("Raw_Potato",1)),
+            new DishDef(46129, "catfishjorim", "메기 조림", "Braised Catfish", "pot", "plate", 50, 0, 55, null, C("Raw_Catfish",1), C("Chili",1), C("Raw_Beet",1)),
+            new DishDef(46130, "mackerelset", "고등어 구이 정식", "Grilled Mackerel Set", "pot", "plate", 50, 5, 55, null, C("Raw_Mackerel",2), C("Raw_Potato",1), C("SilverAlgae",1)),
+            new DishDef(46131, "tilapiajjim", "틸라피아 버섯찜", "Steamed Tilapia", "pot", "bowl", 45, 10, 50, null, C("Raw_Tilapia",2), C("CaveMushroom",1), C("Juniper",1)),
+            new DishDef(46132, "sharkjeongol", "상어 전골", "Shark Hot Pot", "pot", "bowl", 60, 10, 80, null, C("Raw_Shark",1), C("CaveMushroom",1), C("Bucket_Milk",1), C("Raw_Potato",1)),
+            new DishDef(46133, "sharkfin", "상어 지느러미 수프", "Shark Fin Soup", "pot", "bowl", 45, 15, 60, "heart", C("Raw_Shark",1), C("SilverAlgae",1), C("CaveMushroom",1), C("Egg",1)),
+            new DishDef(46134, "bokjiri", "복어 지리", "Puffer Fish Clear Soup", "pot", "bowl", 35, 30, 60, null, C("Head_PoisonPuffer",1), C("SilverAlgae",1), C("Juniper",1), C("Raw_Potato",1)),
+            new DishDef(46135, "jangjorim", "장조림", "Soy Braised Meat", "pot", "bowl", 45, 0, 70, null, C("Raw_GenericMeat",1), C("Raw_Beet",2), C("Jar_Honey",1)),
+            new DishDef(46136, "skewer", "파인애플 고기꼬치", "Pineapple Meat Skewer", "pot", "plate", 40, 15, 45, null, C("Raw_GenericMeat",1), C("Pineapple",1), C("Chili",1)),
+            new DishDef(46137, "mushroomsoup", "버섯 크림수프", "Mushroom Cream Soup", "pot", "bowl", 35, 15, 40, null, C("CaveMushroom",2), C("Bucket_Milk",1), C("Raw_Potato",1)),
+            new DishDef(46138, "gratin", "감자 그라탕", "Potato Gratin", "pot", "plate", 40, 5, 45, null, C("Raw_Potato",2), C("Bucket_Milk",1), C("Egg",1)),
+            new DishDef(46139, "gyeranjjim", "계란찜", "Steamed Eggs", "pot", "bowl", 30, 10, 35, null, C("Egg",2), C("Bucket_Milk",1)),
+            new DishDef(46140, "fishomelette", "생선 오믈렛", "Fish Omelette", "pot", "plate", 40, 0, 45, null, C(AnyFish,1), C("Egg",2), C("Chili",1)),
+            new DishDef(46141, "pancake", "바나나 팬케이크", "Banana Pancakes", "pot", "plate", 35, 0, 45, null, C("Banana",1), C("Egg",2), C("Bucket_Milk",1)),
+            new DishDef(46142, "compote", "꿀 과일 조림", "Honey Fruit Compote", "pot", "bowl", 25, 20, 40, null, C("Strawberry",2), C("Mango",1), C("Jar_Honey",1)),
+            new DishDef(46143, "bananamilk", "바나나 우유", "Banana Milk", "juicer", "glass", 10, 45, 55, null, C("Banana",2), C("Bucket_Milk",1)),
+            new DishDef(46144, "strawmilk", "딸기 우유", "Strawberry Milk", "juicer", "glass", 10, 45, 55, null, C("Strawberry",2), C("Bucket_Milk",1)),
+            new DishDef(46145, "hwachae", "수박 화채", "Watermelon Punch", "juicer", "glass", 10, 70, 60, null, C("Watermelon",1), C("Strawberry",1), C("Berries_Red",1), C("Bucket_Milk",1)),
+            new DishDef(46146, "lassi", "망고 라씨", "Mango Lassi", "juicer", "glass", 10, 45, 55, null, C("Mango",2), C("Bucket_Milk",1)),
+            new DishDef(46147, "punch", "파인애플 펀치", "Pineapple Punch", "juicer", "glass", 5, 50, 45, "swim", C("Pineapple",1), C("Coconut",1), C("Berries_Red",2)),
+            new DishDef(46148, "goldenmilk", "골든 밀크", "Golden Milk", "juicer", "glass", 10, 35, 45, "heart", C("Turmeric",1), C("Jar_Honey",1), C("Bucket_Milk",1)),
+            new DishDef(46149, "berryade", "베리 에이드", "Berry Ade", "juicer", "glass", 5, 55, 45, null, C("Berries_Red",2), C("Strawberry",1), C("Coconut",1)),
+            new DishDef(46150, "ojingeobokkeum", "오징어볶음", "Spicy Stir-fried Squid", "pot", "plate", 45, 0, 55, null, C("KK:squid",1), C("Chili",1), C("KK:onion",1)),
+            new DishDef(46151, "pajeon", "해물파전", "Seafood Pancake", "pot", "plate", 55, 0, 65, null, C("KK:flour",1), C("KK:squid",1), C("KK:shrimp",1), C("Egg",1)),
+            new DishDef(46152, "sukhoe", "문어숙회", "Boiled Octopus", "pot", "plate", 45, 10, 60, "swim", C("KK:octopus",1), C("Chili",1)),
+            new DishDef(46153, "kimbap", "참치김밥", "Tuna Gimbap", "pot", "plate", 60, 0, 75, null, C("KK:rice",1), C("KK:laver",1), C("KK:tuna",1), C("Egg",1)),
+            new DishDef(46154, "jumeokbap", "주먹밥", "Rice Ball", "pot", "plate", 40, 0, 50, null, C("KK:rice",1), C("KK:laver",1), C(AnyFish,1)),
+            new DishDef(46155, "kimchijjigae", "김치찌개", "Kimchi Stew", "pot", "bowl", 55, 15, 70, "run", C("KK:cabbage",1), C("Chili",1), C("Raw_GenericMeat",1), C("KK:garlic",1)),
+            new DishDef(46156, "sujebi", "수제비", "Hand-torn Noodle Soup", "pot", "bowl", 45, 20, 50, null, C("KK:flour",1), C("Raw_Potato",1), C("KK:garlic",1)),
+            new DishDef(46157, "friedrice", "새우 볶음밥", "Shrimp Fried Rice", "pot", "plate", 55, 0, 60, null, C("KK:rice",1), C("KK:shrimp",1), C("Egg",1), C("KK:onion",1)),
+            new DishDef(46158, "garlicshrimp", "마늘 버터 새우구이", "Garlic Butter Shrimp", "pot", "plate", 45, 5, 55, null, C("KK:shrimp",2), C("KK:garlic",1), C("Bucket_Milk",1)),
+            new DishDef(46159, "tunasteak", "참치 스테이크", "Tuna Steak", "pot", "plate", 55, 5, 70, "lung", C("KK:tuna",1), C("KK:garlic",1), C("Raw_Potato",1)),
+        };
+
+        // 그릇 종류별 원본 요리 (아이템 설정과 손에 든 모습을 빌려 옴)
+        public static string ContainerTemplate(string container)
+        {
+            if (container == "plate") return "ClayPlate_SteakWithJam";
+            if (container == "glass") return "DrinkingGlass_SimpleSmoothie";
+            return "Claybowl_VegetableSoup";
+        }
+
+        // 버프 종류별 원본 요리 (버프 설정을 복사)
+        public static string BuffSource(string buff)
+        {
+            switch (buff)
+            {
+                case "run": return "ClayPlate_CatfishDeluxe";
+                case "lung": return "ClayPlate_SalmonSalad";
+                case "heart": return "DrinkingGlass_RedbeetShot";
+                case "swim": return "DrinkingGlass_SpicyPineberry";
+            }
+            return null;
+        }
+
+        public static string BuffText(string buff)
+        {
+            switch (buff)
+            {
+                case "run": return " 먹으면 잠시 빨리 달려요.";
+                case "lung": return " 먹으면 잠시 숨을 오래 참아요.";
+                case "heart": return " 먹으면 잠시 하트가 늘어요.";
+                case "swim": return " 먹으면 잠시 빨리 헤엄쳐요.";
+            }
+            return "";
+        }
+
+        // 드랍 확률
+        public const float PaperFromMysteryPackage = 0.35f;
+        public const float PaperFromBarrel = 0.08f;
+        public const float PaperFromFishing = 0.03f;
+        public const float RiceFromBarrel = 0.10f, FlourFromBarrel = 0.10f, SeedFromBarrel = 0.05f;
+        public const float Squid = 0.08f, Shrimp = 0.08f, Octopus = 0.03f, TunaMetalRod = 0.03f;
+    }
+
+    // ------------------------------------------------------------------
+    // 모드 본체
+    // ------------------------------------------------------------------
+    public class Main : Mod
+    {
+        public static Main instance;
+        Harmony harmony;
+        public static List<Object> created = new List<Object>();
+        public static Transform prefabHolder;
+        public static LanguageSourceData language;
+
+        public static Dictionary<string, Item_Base> newItems = new Dictionary<string, Item_Base>();   // id -> 아이템
+        public static List<SO_CookingTable_Recipe> newRecipes = new List<SO_CookingTable_Recipe>();
+        public static List<Item_Base> recipePapers = new List<Item_Base>();
+        public static List<HeldSpec> heldSpecs = new List<HeldSpec>();
+        public static Dictionary<CookingRecipeType, List<Item_Base>> neededIngredients = new Dictionary<CookingRecipeType, List<Item_Base>>();
+        public static List<CustomCrop> crops = new List<CustomCrop>();
+        static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
+
+        public class HeldSpec
+        {
+            public Item_Base item;
+            public Item_Base template;
+            public Item_Base buffSource;
+            public CustomCrop crop; // 씨앗이면 심을 작물
+        }
+
+        public override bool CanUnload()
+        {
+            if (RAPI.IsCurrentSceneMainMenu())
+                return base.CanUnload();
+            return false;
+        }
+
+        public Main()
+        {
+            if (!RAPI.IsCurrentSceneMainMenu())
+                throw new ModLoadException("메인 메뉴에서만 불러올 수 있어요 (Mod must be loaded on the main menu)");
+        }
+
+        public void Start()
+        {
+            instance = this;
+            prefabHolder = new GameObject("RaftMoreFoods_Prefabs").transform;
+            prefabHolder.gameObject.SetActive(false);
+            DontDestroyOnLoad(prefabHolder.gameObject);
+            created.Add(prefabHolder.gameObject);
+
+            try
+            {
+                SetupLanguage();
+                CreateIngredients();
+                CreateDishes();
+                CreateRecipePapers();
+                CreateCrops();
+                CollectNeededIngredients();
+                (harmony = new Harmony("com.geonu.raftmorefoods")).PatchAll();
+                Patch_CookingRecipes.Inject();
+                var ev = Traverse.Create(typeof(LocalizationManager)).Field("OnLocalizeEvent").GetValue<LocalizationManager.OnLocalizeCallback>();
+                if (ev != null) ev.Invoke();
+                Log("Raft More Foods 불러오기 완료: 요리 " + Data.Dishes.Length + "종, 재료 " + Data.Ingredients.Length + "종");
+            }
+            catch (Exception e)
+            {
+                Debug.LogError("[RaftMoreFoods] 불러오기 실패: " + e);
+            }
+        }
+
+        public void OnModUnload()
+        {
+            harmony?.UnpatchAll(harmony.Id);
+            Patch_CookingRecipes.Remove();
+            if (language != null)
+                LocalizationManager.Sources.Remove(language);
+            var remove = new HashSet<int>(newItems.Values.Select(x => x.UniqueIndex).Concat(recipePapers.Select(x => x.UniqueIndex)));
+            foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockQuadType>())
+                Traverse.Create(q).Field("acceptableBlockTypes").GetValue<List<Item_Base>>()?.RemoveAll(x => x != null && remove.Contains(x.UniqueIndex));
+            foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockCollisionMask>())
+                Traverse.Create(q).Field("blockTypesToIgnore").GetValue<List<Item_Base>>()?.RemoveAll(x => x != null && remove.Contains(x.UniqueIndex));
+            ItemManager.GetAllItems().RemoveAll(x => remove.Contains(x.UniqueIndex));
+            foreach (var o in created)
+                if (o) Destroy(o);
+            created.Clear();
+            newItems.Clear(); newRecipes.Clear(); recipePapers.Clear(); heldSpecs.Clear(); crops.Clear(); neededIngredients.Clear(); sprites.Clear();
+            Log("Raft More Foods 내려놓기 완료");
+        }
+
+        // ---------------- 공통 도구 ----------------
+        public static Item_Base V(string uniqueName)
+        {
+            var i = ItemManager.GetItemByName(uniqueName);
+            if (i == null) Debug.LogWarning("[RaftMoreFoods] 원본 아이템을 못 찾음: " + uniqueName);
+            return i;
+        }
+
+        public static Item_Base Resolve(string token)
+        {
+            if (token.StartsWith("KK:"))
+            {
+                Item_Base it;
+                return newItems.TryGetValue(token.Substring(3), out it) ? it : null;
+            }
+            return V(token);
+        }
+
+        public Sprite Icon(string file)
+        {
+            Sprite s;
+            if (sprites.TryGetValue(file, out s)) return s;
+            var bytes = GetEmbeddedFileBytes(file + ".png");
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (bytes == null || !tex.LoadImage(bytes))
+            {
+                Debug.LogWarning("[RaftMoreFoods] 아이콘을 못 읽음: " + file);
+                return null;
+            }
+            tex.name = "RMF_" + file;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            created.Add(tex);
+            s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+            s.name = tex.name;
+            created.Add(s);
+            sprites[file] = s;
+            return s;
+        }
+
+        static Item_Base CloneItem(Item_Base source, int uniqueIndex, string uniqueName)
+        {
+            var item = ScriptableObject.CreateInstance<Item_Base>();
+            item.Initialize(uniqueIndex, uniqueName, source.MaxUses);
+            item.name = uniqueName;
+            item.settings_buildable = source.settings_buildable.Clone();
+            item.settings_consumeable = source.settings_consumeable.Clone();
+            item.settings_cookable = source.settings_cookable.Clone();
+            item.settings_equipment = source.settings_equipment.Clone();
+            item.settings_Inventory = source.settings_Inventory.Clone();
+            item.settings_recipe = source.settings_recipe.Clone();
+            item.settings_usable = source.settings_usable.Clone();
+            created.Add(item);
+            return item;
+        }
+
+        void SetupLanguage()
+        {
+            var langs = new List<LanguageData>();
+            if (LocalizationManager.Sources.Count > 0 && LocalizationManager.Sources[0].mLanguages != null)
+                foreach (var l in LocalizationManager.Sources[0].mLanguages)
+                    langs.Add(new LanguageData() { Code = l.Code, Name = l.Name });
+            if (langs.Count == 0)
+                langs.Add(new LanguageData() { Code = "en", Name = "English" });
+            language = new LanguageSourceData()
+            {
+                mDictionary = new Dictionary<string, TermData>(),
+                mLanguages = langs
+            };
+            LocalizationManager.Sources.Add(language);
+        }
+
+        void SetName(Item_Base item, string name, string desc)
+        {
+            item.settings_Inventory.LocalizationTerm = "Item/" + item.UniqueName;
+            item.settings_Inventory.DisplayName = name;
+            item.settings_Inventory.Description = desc;
+            var text = name + "@" + desc;
+            language.mDictionary[item.settings_Inventory.LocalizationTerm] = new TermData()
+            {
+                Term = item.settings_Inventory.LocalizationTerm,
+                Languages = Enumerable.Repeat(text, language.mLanguages.Count).ToArray()
+            };
+        }
+
+        static void SetFood(Item_Base item, float hunger, float bonusHunger, float thirst, float bonusThirst, bool raw)
+        {
+            var t = Traverse.Create(item.settings_consumeable);
+            t.Field("hungerYield").SetValue(hunger);
+            t.Field("bonusHungerYield").SetValue(bonusHunger);
+            t.Field("thirstYield").SetValue(thirst);
+            t.Field("bonusThirstYield").SetValue(bonusThirst);
+            t.Field("isRaw").SetValue(raw);
+        }
+
+        static void MakeNotEdible(Item_Base item)
+        {
+            SetFood(item, 0, 0, 0, 0, false);
+            var t = Traverse.Create(item.settings_consumeable);
+            t.Field("foodType").SetValue(FoodType.None);
+            t.Field("oxygenYield").SetValue(0f);
+            t.Field("itemAfterUse").SetValue(null);
+        }
+
+        static void ClearCraftRecipe(Item_Base item)
+        {
+            var r = Traverse.Create(item.settings_recipe);
+            r.Field("craftingCategory").SetValue(CraftingCategory.Nothing);
+            r.Field("learnedFromBeginning").SetValue(false);
+            r.Field("learned").SetValue(false);
+            item.settings_recipe.NewCost = new CostMultiple[0];
+        }
+
+        // ---------------- 재료 ----------------
+        void CreateIngredients()
+        {
+            foreach (var d in Data.Ingredients)
+            {
+                var tpl = V(d.template);
+                if (tpl == null) continue;
+                var item = CloneItem(tpl, d.index, "RMF_" + d.id);
+                SetName(item, d.ko, d.desc);
+                item.settings_Inventory.Sprite = Icon(d.id) ?? tpl.settings_Inventory.Sprite;
+                ClearCraftRecipe(item);
+                if (!d.edible) MakeNotEdible(item);
+                newItems[d.id] = item;
+                heldSpecs.Add(new HeldSpec() { item = item, template = V(d.heldLike) });
+                RAPI.RegisterItem(item);
+            }
+            // 김: 바다덩굴 3개로 만들기
+            Item_Base laver;
+            var seaVine = V("SeaVine");
+            if (newItems.TryGetValue("laver", out laver) && seaVine != null)
+            {
+                var r = Traverse.Create(laver.settings_recipe);
+                r.Field("craftingCategory").SetValue(CraftingCategory.FoodWater);
+                r.Field("amountToCraft").SetValue(1);
+                r.Field("learnedFromBeginning").SetValue(true);
+                laver.settings_recipe.NewCost = new[] { new CostMultiple(new[] { seaVine }, 3) };
+            }
+        }
+
+        // ---------------- 요리와 조리 레시피 ----------------
+        void CreateDishes()
+        {
+            var vanillaRecipes = Resources.LoadAll<SO_CookingTable_Recipe>("SO_CookingRecipes");
+            uint n = 0;
+            foreach (var d in Data.Dishes)
+            {
+                var tpl = V(Data.ContainerTemplate(d.container));
+                if (tpl == null) continue;
+                var item = CloneItem(tpl, d.index, "RMF_" + d.id);
+                var stationText = d.station == "juicer" ? "주서기 음료." : "냄비 요리.";
+                SetName(item, d.ko, stationText + Data.BuffText(d.buff));
+                item.settings_Inventory.Sprite = Icon(d.id) ?? tpl.settings_Inventory.Sprite;
+                ClearCraftRecipe(item);
+                if (d.station == "juicer")
+                    SetFood(item, d.hunger, 0, d.thirst, d.bonus, false);
+                else
+                    SetFood(item, d.hunger, d.bonus, d.thirst, 0, false);
+                newItems[d.id] = item;
+                var buffSrc = d.buff != null ? V(Data.BuffSource(d.buff)) : null;
+                heldSpecs.Add(new HeldSpec() { item = item, template = tpl, buffSource = buffSrc });
+                RAPI.RegisterItem(item);
+
+                // 조리 레시피
+                var type = d.station == "juicer" ? CookingRecipeType.Juicer : CookingRecipeType.CookingPot;
+                var vanilla = vanillaRecipes.FirstOrDefault(x => x.Result != null && x.Result.UniqueIndex == tpl.UniqueIndex)
+                              ?? vanillaRecipes.FirstOrDefault(x => x.RecipeType == type);
+                var costs = new List<CostMultiple>();
+                bool ok = true;
+                foreach (var c in d.cost)
+                {
+                    var list = c[0].Split('|').Select(Resolve).ToArray();
+                    if (list.Any(x => x == null)) { ok = false; break; }
+                    costs.Add(new CostMultiple(list, int.Parse(c[1])));
+                }
+                if (!ok) { Debug.LogWarning("[RaftMoreFoods] 재료가 없어 레시피를 건너뜀: " + d.id); continue; }
+                var recipe = ScriptableObject.CreateInstance<SO_CookingTable_Recipe>();
+                recipe.name = "RMF_Recipe_" + d.id;
+                var rt = Traverse.Create(recipe);
+                rt.Field("recipeType").SetValue(type);
+                rt.Field("recipeIndex").SetValue(Data.RecipeIndexBase + n++);
+                rt.Field("result").SetValue(item);
+                rt.Field("isBuff").SetValue(d.buff != null);
+                rt.Field("portions").SetValue(vanilla != null ? vanilla.Portions : 1u);
+                rt.Field("cookTime").SetValue(vanilla != null ? vanilla.CookTime : 60f);
+                rt.Field("recipeCost").SetValue(costs.ToArray());
+                created.Add(recipe);
+                newRecipes.Add(recipe);
+            }
+        }
+
+        // ---------------- 레시피 종이 ----------------
+        void CreateRecipePapers()
+        {
+            var potPaper = V("Placeable_Recipe_VegetableSoup");
+            var juicePaper = V("Placeable_Recipe_SimpleSmoothie");
+            foreach (var recipe in newRecipes)
+            {
+                var tpl = recipe.RecipeType == CookingRecipeType.Juicer ? juicePaper : potPaper;
+                if (tpl == null) continue;
+                var dishId = recipe.Result.UniqueName.Substring(4);
+                var item = CloneItem(tpl, recipe.Result.UniqueIndex + Data.PaperIndexOffset, "RMF_Recipe_" + dishId);
+                SetName(item, "레시피: " + recipe.Result.settings_Inventory.DisplayName, "조리대 게시판이나 벽에 붙여 두는 레시피예요.");
+                item.settings_Inventory.Sprite = Icon("recipe_" + dishId) ?? recipe.Result.settings_Inventory.Sprite;
+
+                var oldBlocks = Traverse.Create(tpl.settings_buildable).Field("blockPrefabs").GetValue<Block[]>();
+                if (oldBlocks != null)
+                {
+                    var newBlocks = new Block[oldBlocks.Length];
+                    for (int i = 0; i < oldBlocks.Length; i++)
+                    {
+                        if (oldBlocks[i] == null) continue;
+                        var b = Instantiate(oldBlocks[i], prefabHolder, false);
+                        b.name = item.UniqueName + "_" + i;
+                        b.buildableItem = item;
+                        foreach (var ui in b.GetComponentsInChildren<CookingTable_Recipe_UI>(true))
+                            Traverse.Create(ui).Field("recipe").SetValue(recipe);
+                        created.Add(b.gameObject);
+                        newBlocks[i] = b;
+                    }
+                    Traverse.Create(item.settings_buildable).Field("blockPrefabs").SetValue(newBlocks);
+                }
+                foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockQuadType>())
+                    if (q.AcceptsBlock(tpl))
+                        Traverse.Create(q).Field("acceptableBlockTypes").GetValue<List<Item_Base>>().Add(item);
+                foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockCollisionMask>())
+                    if (q.IgnoresBlock(tpl))
+                        Traverse.Create(q).Field("blockTypesToIgnore").GetValue<List<Item_Base>>().Add(item);
+                recipePapers.Add(item);
+                heldSpecs.Add(new HeldSpec() { item = item, template = tpl });
+                RAPI.RegisterItem(item);
+            }
+        }
+
+        // ---------------- 작물 ----------------
+        void CreateCrops()
+        {
+            foreach (var c in Data.Crops)
+            {
+                Item_Base seed, fruit;
+                if (!newItems.TryGetValue(c.seedId, out seed) || !newItems.TryGetValue(c.cropId, out fruit)) continue;
+                var tpl = GetPrefabByName<Plant>(c.plantTemplate);
+                if (tpl == null) continue;
+                var crop = new CustomCrop(seed, fruit, tpl);
+                crops.Add(crop);
+                var spec = heldSpecs.FirstOrDefault(x => x.item == seed);
+                if (spec != null) spec.crop = crop;
+            }
+        }
+
+        void CollectNeededIngredients()
+        {
+            foreach (var r in newRecipes)
+            {
+                List<Item_Base> list;
+                if (!neededIngredients.TryGetValue(r.RecipeType, out list))
+                    neededIngredients[r.RecipeType] = list = new List<Item_Base>();
+                foreach (var c in r.RecipeCost)
+                    foreach (var i in c.items)
+                        if (i != null && !list.Any(x => x.UniqueIndex == i.UniqueIndex))
+                            list.Add(i);
+            }
+        }
+
+        public static T GetPrefabByName<T>(string name) where T : Object
+        {
+            foreach (var item in Resources.FindObjectsOfTypeAll<T>())
+                if (item.name == name)
+                    return item;
+            Debug.LogWarning("[RaftMoreFoods] " + typeof(T).Name + " 못 찾음: " + name);
+            return null;
+        }
+
+        // ---------------- 레시피 종이 드랍 ----------------
+        public static bool IsFound(Item_Base paper, PlayerInventory inv)
+        {
+            if (inv != null && inv.GetItemCount(paper) > 0) return true;
+            foreach (var b in BlockCreator.GetPlacedBlocks())
+                if (b != null && b.buildableItem != null && b.buildableItem.UniqueIndex == paper.UniqueIndex) return true;
+            foreach (var s in StorageManager.allStorages)
+            {
+                if (s == null) continue;
+                var si = s.GetInventoryReference();
+                if (si != null && si.GetItemCount(paper) > 0) return true;
+            }
+            return false;
+        }
+
+        public static Item_Base RandomUnfoundPaper(PlayerInventory inv)
+        {
+            var list = recipePapers.Where(p => !IsFound(p, inv)).ToList();
+            if (list.Count == 0) return null;
+            return list[Random.Range(0, list.Count)];
+        }
+
+        public static void Give(PlayerInventory inv, string id, int amount)
+        {
+            Item_Base it;
+            if (inv != null && newItems.TryGetValue(id, out it))
+                inv.AddItem(it.UniqueName, amount);
+        }
+    }
+
+    class ModLoadException : Exception
+    {
+        public ModLoadException(string message) : base(message) { }
+    }
+
+    // ------------------------------------------------------------------
+    // 작물 (Advanced Basic Cultivation 방식 참고: 원본 식물을 복제)
+    // ------------------------------------------------------------------
+    public class CustomCrop
+    {
+        public Item_Base seed, fruit;
+        public Plant template;
+        public Plant plant;
+
+        public CustomCrop(Item_Base seed, Item_Base fruit, Plant template)
+        {
+            this.seed = seed; this.fruit = fruit; this.template = template;
+            var go = Object.Instantiate(template.gameObject, Main.prefabHolder, false);
+            go.name = "RMF_Plant_" + fruit.UniqueName;
+            Main.created.Add(go);
+            plant = go.GetComponent<Plant>();
+            plant.item = seed;
+
+            var yield = go.GetComponentInChildren<YieldHandler>(true);
+            if (yield != null)
+            {
+                var so = ScriptableObject.CreateInstance<SO_ItemYield>();
+                so.yieldAssets = new List<Cost> { new Cost(fruit, 1) };
+                Main.created.Add(so);
+                yield.yieldAsset = so;
+            }
+            var dropper = go.GetComponentInChildren<RandomDropper>(true);
+            if (dropper != null)
+            {
+                var sO = ScriptableObject.CreateInstance<SO_RandomDropper>();
+                sO.randomizer = new Randomizer()
+                {
+                    items = new RandomItem[]
+                    {
+                        new RandomItem() { obj = seed, spawnChance = "40%", weight = 2 },
+                        new RandomItem() { obj = null, spawnChance = "60%", weight = 3 }
+                    }
+                };
+                Main.created.Add(sO);
+                Traverse.Create(dropper).Field("randomDropperAsset").SetValue(sO);
+                Traverse.Create(dropper).Field("amountOfItems").SetValue(new Interval_Int() { minValue = 1, maxValue = 2 });
+            }
+            foreach (var p in go.GetComponentsInChildren<PickupItem>(true))
+                p.pickupTerm = "Item/" + fruit.UniqueName;
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // Harmony 패치
+    // ------------------------------------------------------------------
+
+    // 냄비·주서기 레시피 목록에 새 레시피를 더함
+    [HarmonyPatch(typeof(CookingTable), "RetrieveAllRecipes")]
+    static class Patch_CookingRecipes
+    {
+        static void Postfix() { Inject(); }
+
+        public static void Inject()
+        {
+            var f = Traverse.Create(typeof(CookingTable)).Field("allRecipes");
+            var arr = f.GetValue<SO_CookingTable_Recipe[]>();
+            if (arr == null)
+            {
+                arr = Resources.LoadAll<SO_CookingTable_Recipe>("SO_CookingRecipes");
+            }
+            if (Main.newRecipes.Count == 0 || arr.Contains(Main.newRecipes[0])) { f.SetValue(arr); return; }
+            f.SetValue(arr.Concat(Main.newRecipes).ToArray());
+        }
+
+        public static void Remove()
+        {
+            var f = Traverse.Create(typeof(CookingTable)).Field("allRecipes");
+            var arr = f.GetValue<SO_CookingTable_Recipe[]>();
+            if (arr != null)
+                f.SetValue(arr.Where(x => !Main.newRecipes.Contains(x)).ToArray());
+        }
+    }
+
+    // 조리대 칸이 새 재료를 받도록 재료 모델을 더함
+    [HarmonyPatch(typeof(CookingTable), "InitializeSlots")]
+    static class Patch_CookingSlots
+    {
+        static void Postfix(CookingTable __instance, CookingTable_Slot[] ___slots)
+        {
+            List<Item_Base> needed;
+            if (___slots == null || !Main.neededIngredients.TryGetValue(__instance.cookingType, out needed)) return;
+            foreach (var slot in ___slots)
+            {
+                if (slot == null) continue;
+                var enabler = Traverse.Create(slot).Field("objectEnabler").GetValue<ItemObjectEnabler>();
+                if (enabler == null) continue;
+                var tr = Traverse.Create(enabler).Field("itemConnections");
+                var conns = (tr.GetValue<ItemModelConnection[]>() ?? new ItemModelConnection[0]).ToList();
+                if (conns.Count == 0) continue;
+                bool changed = false;
+                foreach (var ing in needed)
+                {
+                    if (conns.Any(c => c != null && c.item != null && c.item.UniqueIndex == ing.UniqueIndex)) continue;
+                    var look = Main.heldSpecs.FirstOrDefault(h => h.item == ing);
+                    var lookItem = look != null ? look.template : null;
+                    var src = conns.FirstOrDefault(c => c != null && c.model != null && lookItem != null && c.item != null && c.item.UniqueIndex == lookItem.UniqueIndex)
+                              ?? conns.FirstOrDefault(c => c != null && c.model != null);
+                    if (src == null) continue;
+                    var model = Object.Instantiate(src.model, src.model.transform.parent, false);
+                    model.name = "RMF_" + ing.UniqueName;
+                    model.SetActive(false);
+                    conns.Add(new ItemModelConnection() { item = ing, model = model });
+                    changed = true;
+                }
+                if (changed) tr.SetValue(conns.ToArray());
+            }
+        }
+    }
+
+    // 손에 드는 모습: 비슷한 원본 아이템의 모습을 복제 (2단계에서 새 모델로 교체 예정)
+    [HarmonyPatch(typeof(Network_Player), "Start")]
+    static class Patch_HeldItems
+    {
+        static void Prefix(Network_Player __instance)
+        {
+            var controller = __instance.PlayerItemManager.useItemController;
+            var dict = Traverse.Create(controller).Field("connectionDictionary").GetValue<Dictionary<string, ItemConnection>>();
+            foreach (var spec in Main.heldSpecs)
+            {
+                if (spec.item == null || spec.template == null) continue;
+                if (controller.allConnections.Any(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == spec.item.UniqueIndex)) continue;
+                var src = controller.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == spec.template.UniqueIndex);
+                if (src == null || src.obj == null) continue;
+                var obj = Object.Instantiate(src.obj, src.obj.transform.parent, false);
+                obj.name = spec.item.UniqueName;
+                obj.SetActive(false);
+                var extra = new List<GameObject>();
+                if (src.objs != null)
+                    foreach (var o in src.objs)
+                        if (o != null)
+                        {
+                            var oc = Object.Instantiate(o, o.transform.parent, false);
+                            oc.SetActive(false);
+                            extra.Add(oc);
+                        }
+
+                // 씨앗만 심기 기능을 남기고, 나머지는 원본의 심기 기능을 지움
+                foreach (var pc in obj.GetComponentsInChildren<PlantComponent>(true))
+                {
+                    if (spec.crop != null)
+                    {
+                        Traverse.Create(pc).Field("plantPrefab").SetValue(spec.crop.plant);
+                        Traverse.Create(pc).Field("plantManager").SetValue(__instance.PlantManager);
+                    }
+                    else
+                        Object.DestroyImmediate(pc);
+                }
+
+                // 버프 요리: 원본 버프 요리의 버프를 복사
+                if (spec.buffSource != null)
+                {
+                    var bsrc = controller.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == spec.buffSource.UniqueIndex);
+                    var srcBuff = bsrc != null && bsrc.obj != null ? bsrc.obj.GetComponentInChildren<ApplyBuffComponent>(true) : null;
+                    if (srcBuff != null)
+                    {
+                        var mine = obj.GetComponent<ApplyBuffComponent>() ?? obj.AddComponent<ApplyBuffComponent>();
+                        mine.buffEffect = srcBuff.buffEffect;
+                        mine.er_applyBuff = srcBuff.er_applyBuff;
+                    }
+                }
+                else
+                {
+                    foreach (var ab in obj.GetComponentsInChildren<ApplyBuffComponent>(true))
+                        Object.DestroyImmediate(ab);
+                }
+
+                var conn = new ItemConnection() { inventoryItem = spec.item, name = spec.item.UniqueName, obj = obj, objs = extra };
+                controller.allConnections.Add(conn);
+                if (dict != null && !dict.ContainsKey(spec.item.UniqueName))
+                    dict.Add(spec.item.UniqueName, conn);
+            }
+        }
+    }
+
+    // 작물 등록
+    [HarmonyPatch(typeof(PlantManager))]
+    static class Patch_PlantManager
+    {
+        static readonly List<PlantManager> modified = new List<PlantManager>();
+        [HarmonyPatch("Start")]
+        [HarmonyPrefix]
+        static void Start(PlantManager __instance, ref List<Plant> ___allPlants)
+        {
+            if (modified.Contains(__instance)) return;
+            modified.Add(__instance);
+            foreach (var c in Main.crops)
+                if (!___allPlants.Contains(c.plant))
+                    ___allPlants.Add(c.plant);
+        }
+        [HarmonyPatch("GetPlantByIndex")]
+        [HarmonyPrefix]
+        static void GetPlantByIndex(PlantManager __instance, ref List<Plant> ___allPlants) { Start(__instance, ref ___allPlants); }
+    }
+
+    [HarmonyPatch(typeof(Cropplot), "OnFinishedPlacement")]
+    static class Patch_Cropplot
+    {
+        static void Prefix(Cropplot __instance)
+        {
+            if (__instance is Cropplot_Grass) return;
+            foreach (var c in Main.crops)
+                if (__instance.AcceptsPlantType(c.template.item) && !__instance.acceptableItemTypes.Contains(c.seed))
+                    __instance.acceptableItemTypes.Add(c.seed);
+        }
+    }
+
+    // 떠다니는 나무통: 쌀, 밀가루, 씨앗, 레시피 종이
+    [HarmonyPatch(typeof(Pickup), "AddItemToInventory")]
+    static class Patch_BarrelLoot
+    {
+        static void Postfix(PickupItem item, PlayerInventory ___playerInventory)
+        {
+            if (item == null || ___playerInventory == null || item.dropper == null) return;
+            if (item.gameObject.name.IndexOf("Barrel", StringComparison.OrdinalIgnoreCase) < 0) return;
+            if (Random.value < Data.RiceFromBarrel) Main.Give(___playerInventory, "rice", Random.Range(1, 4));
+            if (Random.value < Data.FlourFromBarrel) Main.Give(___playerInventory, "flour", Random.Range(1, 4));
+            if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_garlic", Random.Range(1, 3));
+            if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_onion", Random.Range(1, 3));
+            if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_cabbage", Random.Range(1, 3));
+            if (Random.value < Data.PaperFromBarrel)
+            {
+                var p = Main.RandomUnfoundPaper(___playerInventory);
+                if (p != null) ___playerInventory.AddItem(p.UniqueName, 1);
+            }
+        }
+    }
+
+    // 낚시: 해산물과 레시피 종이 (미끼 낚시는 건드리지 않음)
+    [HarmonyPatch(typeof(FishingBaitHandler), "GetRandomItemFromCurrentBaitPool")]
+    static class Patch_Fishing
+    {
+        static void Postfix(bool advancedRod, ref Item_Base __result, Item_Base ___currentBait, Network_Player ___playerNetwork)
+        {
+            if (___currentBait != null) return;
+            var r = Random.value;
+            float acc = 0;
+            if (r < (acc += Data.PaperFromFishing))
+            {
+                var p = Main.RandomUnfoundPaper(___playerNetwork != null ? ___playerNetwork.Inventory : null);
+                if (p != null) { __result = p; return; }
+            }
+            Item_Base it;
+            if (r < (acc += Data.Squid) && Main.newItems.TryGetValue("squid", out it)) { __result = it; return; }
+            if (r < (acc += Data.Shrimp) && Main.newItems.TryGetValue("shrimp", out it)) { __result = it; return; }
+            if (r < (acc += Data.Octopus) && Main.newItems.TryGetValue("octopus", out it)) { __result = it; return; }
+            if (advancedRod && r < (acc += Data.TunaMetalRod) && Main.newItems.TryGetValue("tuna", out it)) { __result = it; return; }
+        }
+    }
+
+    // 장식 소포를 열 때 레시피 종이
+    [HarmonyPatch(typeof(Item_MysteryPackage), "ExtractLoot")]
+    static class Patch_MysteryPackage
+    {
+        static void Postfix(Network_Player ___playerNetwork)
+        {
+            if (___playerNetwork == null || !___playerNetwork.IsLocalPlayer) return;
+            if (Random.value >= Data.PaperFromMysteryPackage) return;
+            var p = Main.RandomUnfoundPaper(___playerNetwork.Inventory);
+            if (p != null) ___playerNetwork.Inventory.AddItem(p.UniqueName, 1);
+        }
+    }
+}
