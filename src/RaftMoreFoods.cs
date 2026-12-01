@@ -133,7 +133,7 @@ namespace RaftMoreFoods
             { "hwachae",    new[] { "DrinkingGlass_RedMelon|DrinkingGlass_StrawberryColada", "E8606A" } },
             { "lassi",      new[] { "DrinkingGlass_Mangonana|DrinkingGlass_SimpleSmoothie", "F2B040" } },
             { "punch",      new[] { "DrinkingGlass_SpicyPineberry|DrinkingGlass_CoconutBeat", "F5D35A" } },
-            { "goldenmilk", new[] { "DrinkingGlass_CoconutBeat|DrinkingGlass_SimpleSmoothie", "E0A22C" } },
+            { "goldenmilk", new[] { "DrinkingGlass_SimpleSmoothie|DrinkingGlass_CoconutBeat", "E0A22C" } },
             { "berryade",   new[] { "DrinkingGlass_RedbeetShot|DrinkingGlass_StrawberryColada", "C8304E" } },
         };
 
@@ -2369,12 +2369,41 @@ namespace RaftMoreFoods
                     sb.Append(" " + r.name + "/" + m.name + (liquid ? "*" : ""));
                     if (!liquid) continue;
                     var mm = new Material(m) { name = m.name + "_RMF_" + id };
+                    // 원래 음료 색을 빼고 밝기 무늬만 남긴 텍스처 위에 새 색을 입힘 (곱하기로 색이 섞이지 않게)
+                    var gt = GrayTex(m.mainTexture);
+                    if (gt != null) mm.mainTexture = gt;
                     mm.color = new Color(tint.r, tint.g, tint.b, m.color.a);
                     Main.created.Add(mm); nm[i] = mm;
                 }
                 r.sharedMaterials = nm;
             }
             Info = sb.ToString();
+        }
+
+        static readonly Dictionary<Texture, Texture2D> grayCache = new Dictionary<Texture, Texture2D>();
+        public static Texture2D GrayTex(Texture src)
+        {
+            if (src == null) return null;
+            Texture2D g;
+            if (grayCache.TryGetValue(src, out g) && g != null) return g;
+            try
+            {
+                int w = Mathf.Min(512, src.width), h = Mathf.Min(512, src.height);
+                var rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+                Graphics.Blit(src, rt);
+                var prev = RenderTexture.active; RenderTexture.active = rt;
+                g = new Texture2D(w, h, TextureFormat.RGBA32, true);
+                g.ReadPixels(new Rect(0, 0, w, h), 0, 0);
+                RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+                var px = g.GetPixels();
+                float sum = 0; foreach (var p in px) sum += p.grayscale; float avg = Mathf.Max(0.05f, sum / px.Length);
+                for (int i = 0; i < px.Length; i++) { float l = Mathf.Clamp(px[i].grayscale / avg * 0.92f, 0f, 1.15f); px[i] = new Color(Mathf.Min(1f, l), Mathf.Min(1f, l), Mathf.Min(1f, l), px[i].a); }
+                g.SetPixels(px); g.Apply(true);
+                g.name = src.name + "_RMF_gray";
+                Main.created.Add(g); grayCache[src] = g;
+                return g;
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 음료 텍스처 변환 실패: " + e.Message); return null; }
         }
 
         public static void ReapplyAll()
