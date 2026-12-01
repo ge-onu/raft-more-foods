@@ -132,8 +132,8 @@ namespace RaftMoreFoods
             { "strawmilk",  new[] { "DrinkingGlass_StrawberryColada|DrinkingGlass_SimpleSmoothie", "F3B8C8" } },
             { "hwachae",    new[] { "DrinkingGlass_RedMelon|DrinkingGlass_StrawberryColada", "E8606A" } },
             { "lassi",      new[] { "DrinkingGlass_Mangonana|DrinkingGlass_SimpleSmoothie", "F2B040" } },
-            { "punch",      new[] { "DrinkingGlass_SpicyPineberry|DrinkingGlass_CoconutBeat", "F5D35A" } },
-            { "goldenmilk", new[] { "DrinkingGlass_SimpleSmoothie|DrinkingGlass_CoconutBeat", "E0A22C" } },
+            { "punch",      new[] { "DrinkingGlass_SimpleSmoothie|DrinkingGlass_Mangonana", "F5D35A" } },
+            { "goldenmilk", new[] { "DrinkingGlass_Mangonana|DrinkingGlass_SimpleSmoothie", "E0A22C" } },
             { "berryade",   new[] { "DrinkingGlass_RedbeetShot|DrinkingGlass_StrawberryColada", "C8304E" } },
         };
 
@@ -261,6 +261,7 @@ namespace RaftMoreFoods
                 CreateDishes();
                 CreateRecipePapers();
                 CreateCrops();
+                PlateRelief.LoadDefaults();
                 CollectNeededIngredients();
                 (harmony = new Harmony("com.geonu.raftmorefoods")).PatchAll();
                 var watcher = new GameObject("RMF_DevWatcher");
@@ -1038,6 +1039,7 @@ namespace RaftMoreFoods
             // 설정
             var st = DevFile("settings.txt");
             Models.LoadDefaultPoses();
+            PlateRelief.LoadDefaults();
             if (st != null)
             {
                 foreach (var raw in System.Text.Encoding.UTF8.GetString(st).Split('\n'))
@@ -1053,8 +1055,13 @@ namespace RaftMoreFoods
                     else if (k == "handbone") RmfFollow.HandBoneName = v;
                     else if (k.StartsWith("drink.")) Dishes.DrinkColor[k.Substring(6)] = Dishes.Hex(v);
                     else if (k == "drinkkeys") Dishes.LiquidKeys = v;
+                    else if (k == "drinkprops") Dishes.DrinkProps = v;
+                    else if (k.StartsWith("compose.")) PlateRelief.Compose[k.Substring(8)] = v;
+                    else if (k.StartsWith("glass.")) Dishes.GlassCompose[k.Substring(6)] = v;
+                    else if (k.StartsWith("cold.")) { if (v == "1") PlateRelief.Cold.Add(k.Substring(5)); else PlateRelief.Cold.Remove(k.Substring(5)); }
                     else if (k.StartsWith("heap.")) { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) PlateRelief.Heap[k.Substring(5)] = hv; }
-                    else if (k == "rimheight") { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) PlateRelief.RimHeight = hv; }
+                    else if (k == "foodr" || k == "basey" || k == "lift") { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) { if (k == "foodr") PlateRelief.FoodR = hv; else if (k == "basey") PlateRelief.BaseY = hv; else PlateRelief.Lift = hv; } }
+                    else if (k == "platesub") { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) PlateRelief.PlateSub = (int)hv; }
                     else if (k.StartsWith("flat.")) { float fv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fv)) Models.FlatScale[k.Substring(5)] = fv; }
                     else if (k.StartsWith("anim.")) Models.ApplyAnim(k.Substring(5), v);
                     else if (k == "palmlerp") { float pl; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out pl)) RmfFollow.PalmLerp = pl; }
@@ -1581,7 +1588,7 @@ namespace RaftMoreFoods
             { "grilled_squid", new Color(1.0f, 0.78f, 0.55f) }, { "grilled_shrimp", new Color(1.0f, 0.62f, 0.45f) },
             { "grilled_octopus", new Color(0.85f, 0.55f, 0.42f) }, { "grilled_tuna", new Color(0.78f, 0.6f, 0.45f) } };
 
-        static GlbModel LoadGlb(string id)
+        public static GlbModel LoadGlb(string id)
         {
             GlbModel g;
             if (glbCache.TryGetValue(id, out g)) return g;
@@ -2189,6 +2196,33 @@ namespace RaftMoreFoods
                             log.AppendLine(Main.CmdDump(a.Skip(1).ToArray()));
                             try { log.AppendLine(System.IO.File.ReadAllText(System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump", "dump.txt"))); } catch { }
                             break;
+                        case "savetex":
+                            {
+                                // 손에 든 물체의 모든 재질 텍스처를 그림 파일로 저장 (분석용)
+                                var it = Main.V(a[1]);
+                                var conn = it != null ? player.PlayerItemManager.useItemController.allConnections.FirstOrDefault(x => x.inventoryItem != null && x.inventoryItem.UniqueIndex == it.UniqueIndex) : null;
+                                var dir = System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump"); System.IO.Directory.CreateDirectory(dir);
+                                if (conn == null || conn.obj == null) { log.AppendLine("없음"); break; }
+                                foreach (var r in conn.obj.GetComponentsInChildren<Renderer>(true))
+                                    foreach (var m in r.sharedMaterials)
+                                    {
+                                        if (m == null || m.shader == null) continue;
+                                        for (int pi = 0; pi < m.shader.GetPropertyCount(); pi++)
+                                        {
+                                            if (m.shader.GetPropertyType(pi) != UnityEngine.Rendering.ShaderPropertyType.Texture) continue;
+                                            var pn = m.shader.GetPropertyName(pi); var tx = m.GetTexture(pn); if (tx == null) continue;
+                                            var rt = RenderTexture.GetTemporary(tx.width, tx.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                                            Graphics.Blit(tx, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
+                                            var t2 = new Texture2D(tx.width, tx.height, TextureFormat.RGBA32, false); t2.ReadPixels(new Rect(0, 0, tx.width, tx.height), 0, 0); t2.Apply();
+                                            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+                                            var fn = System.IO.Path.Combine(dir, a[1] + "__" + m.name + "__" + pn + ".png");
+                                            System.IO.File.WriteAllBytes(fn, t2.EncodeToPNG()); Object.Destroy(t2);
+                                            log.AppendLine("저장 " + fn + " " + tx.width + "x" + tx.height);
+                                        }
+                                    }
+                                foreach (var kv in Dishes.Drinks) if (kv.Key == conn.obj) log.AppendLine(Dishes.GlassInfo(kv.Key));
+                                break;
+                            }
                         case "drinkinfo":
                             foreach (var kv in Dishes.Drinks) if (kv.Key != null) { Dishes.ApplyDrink(kv.Key, kv.Value); log.AppendLine(Dishes.Info); }
                             break;
@@ -2210,10 +2244,22 @@ namespace RaftMoreFoods
         }
     }
 
-    // 접시 요리: 위에서 본 그림(plate_<id>.png)으로 접시와 음식 높낮이를 만든 입체 접시
+    // 접시 요리: 원래 게임 접시(초밥 접시의 접시 부분)를 그대로 쓰고, 그 위에 음식 그림(food_<id>.png)으로 높낮이를 만든 음식 층을 올림
+    // food_<id>.png 의 알파(128~255)는 음식 부분 표시(높이용)
     public static class PlateRelief
     {
-        public static float RimStart = 0.8f, RimHeight = 0.09f;
+        public static float FoodR = 0.78f, BaseY = 0.004f, Lift = 0.002f;
+        public static Mesh PlateMesh; public static Material PlateMat; public static int PlateSub = 0;
+        public static readonly Dictionary<string, string> Compose = new Dictionary<string, string>();
+        // 차가운 요리는 김을 끔
+        public static readonly HashSet<string> Cold = new HashSet<string> { "kimbap" };
+        static void ColdCheck(GameObject root, string id)
+        {
+            bool cold = Cold.Contains(id);
+            foreach (var ps in root.GetComponentsInChildren<ParticleSystem>(true)) { var em = ps.emission; em.enabled = !cold; }
+            foreach (var st in root.GetComponentsInChildren<RmfSteam>(true)) st.enabled = !cold;
+        }
+        static readonly Dictionary<string, Material> pieceMats = new Dictionary<string, Material>();
         public static readonly Dictionary<string, float> Heap = new Dictionary<string, float> {
             { "honeychicken", 0.2f }, { "salmonsteak", 0.15f }, { "salmonbutter", 0.15f }, { "catfishjorim", 0.15f }, { "mackerelset", 0.13f },
             { "skewer", 0.12f }, { "gratin", 0.15f }, { "fishomelette", 0.14f }, { "pancake", 0.2f }, { "ojingeobokkeum", 0.18f }, { "pajeon", 0.08f },
@@ -2223,15 +2269,46 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
         public static void ClearCache() { texCache.Clear(); }
 
+        // 기본 배치(src/dishes.txt): compose.<요리>=..., glass.<음료>=...
+        public static void LoadDefaults()
+        {
+            try
+            {
+                var b = Main.instance.GetEmbeddedFileBytes("dishes.txt");
+                if (b == null) return;
+                foreach (var raw in System.Text.Encoding.UTF8.GetString(b).Split('\n'))
+                {
+                    var line = raw.Trim(); if (line.Length == 0 || line.StartsWith("#") || !line.Contains("=")) continue;
+                    var k = line.Substring(0, line.IndexOf('=')).Trim(); var v = line.Substring(line.IndexOf('=') + 1).Trim();
+                    if (k.StartsWith("compose.")) Compose[k.Substring(8)] = v;
+                    else if (k.StartsWith("glass.")) Dishes.GlassCompose[k.Substring(6)] = v;
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] dishes.txt 읽기 실패: " + e.Message); }
+        }
+
+        public static void FindPlate(UseItemController controller)
+        {
+            if (PlateMesh != null || controller == null) return;
+            var sushi = Main.V("ClayPlate_Sushi");
+            var conn = sushi != null ? controller.allConnections.FirstOrDefault(x => x.inventoryItem != null && x.inventoryItem.UniqueIndex == sushi.UniqueIndex) : null;
+            var mf = conn != null && conn.obj != null ? conn.obj.GetComponentInChildren<MeshFilter>(true) : null;
+            if (mf == null) return;
+            PlateMesh = mf.sharedMesh;
+            var mats = mf.GetComponent<Renderer>().sharedMaterials;
+            PlateMat = mats.FirstOrDefault(m => m != null && m.name.StartsWith("Meals")) ?? mats[0];
+            PlateSub = Array.IndexOf(mats, PlateMat);
+        }
+
         static Texture2D Tex(string id)
         {
             Texture2D t;
             if (texCache.TryGetValue(id, out t) && t != null) return t;
-            var bytes = Main.DevFile("plate_" + id + ".png") ?? Main.instance.GetEmbeddedFileBytes("plate_" + id + ".png");
+            var bytes = Main.DevFile("food_" + id + ".png") ?? Main.instance.GetEmbeddedFileBytes("food_" + id + ".png");
             if (bytes == null) return null;
             t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
             if (!t.LoadImage(bytes)) return null;
-            t.name = "RMF_Plate_" + id; t.wrapMode = TextureWrapMode.Clamp;
+            t.name = "RMF_Food_" + id; t.wrapMode = TextureWrapMode.Clamp;
             Main.created.Add(t); texCache[id] = t;
             return t;
         }
@@ -2239,28 +2316,50 @@ namespace RaftMoreFoods
         public static bool Apply(GameObject root, string id)
         {
             var tex = Tex(id);
-            if (tex == null) return false;
-            var mf = root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null && !(x.GetComponent<Renderer>() is ParticleSystemRenderer)).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            if (tex == null || PlateMesh == null) return false;
+            var mf = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => origMesh.ContainsKey(x))
+                ?? root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null && !(x.GetComponent<Renderer>() is ParticleSystemRenderer) && x.name != "RMF_Plate" && !x.name.StartsWith("RMF_Food")).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
             if (mf == null) return false;
             var rend = mf.GetComponent<Renderer>();
             if (!origMesh.ContainsKey(mf)) { origMesh[mf] = mf.sharedMesh; origMats[mf] = rend.sharedMaterials; }
-            var b = origMesh[mf].bounds;
+            foreach (Transform ch in mf.transform) if (ch.name.StartsWith("RMF_Plate") || ch.name.StartsWith("RMF_Food")) Object.Destroy(ch.gameObject);
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is ParticleSystemRenderer)) r.enabled = false;
+            // 원래 스테이크 접시가 다시 켜지지 않게: 메시를 비우고, 아이콘 카드 전환 기능도 뗌
+            mf.sharedMesh = null;
+            foreach (var ic in root.GetComponentsInChildren<RmfIconCard>(true)) Object.Destroy(ic);
+            // 접시: 초밥 접시 메시의 접시 부분만 그림
+            var plate = new GameObject("RMF_Plate");
+            plate.layer = mf.gameObject.layer;
+            plate.transform.SetParent(mf.transform, false);
+            var dr = plate.AddComponent<RmfSubmeshDrawer>(); dr.mesh = PlateMesh; dr.mat = PlateMat; dr.sub = PlateSub;
+            var b = PlateMesh.bounds;
+            // 조각 배치: compose.<요리>=조각@x,y,z,rx,ry,rz,크기;... (도형 조각 또는 GLB, y = 접시 바닥 기준)
+            string spec;
+            if (Compose.TryGetValue(id, out spec) && !string.IsNullOrEmpty(spec))
+            {
+                Shapes.BuildCompose(mf.transform, spec, new Vector3(b.center.x, BaseY, b.center.z), mf.gameObject.layer, PlateMat);
+                if (!spec.Split(';').Any(x => x.Trim() == "relief")) { ColdCheck(root, id); return true; }
+            }
+            ColdCheck(root, id);
+            // 음식 층
             float R = Mathf.Max(b.size.x, b.size.z) * 0.5f;
             float heap; if (!Heap.TryGetValue(id, out heap)) heap = 0.15f;
-            var m = Build(tex, R, heap, new Vector3(b.center.x, b.min.y, b.center.z));
-            m.name = "RMF_PlateMesh_" + id;
+            var m = Build(tex, R * FoodR, heap * R, new Vector3(b.center.x, BaseY + Lift, b.center.z));
+            m.name = "RMF_FoodMesh_" + id;
             Main.created.Add(m);
-            foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is ParticleSystemRenderer) && r != rend) r.enabled = false;
-            mf.sharedMesh = m;
-            rend.enabled = true;
-            var gm = new Material(origMats[mf][0]) { name = "RMF_PlateMat_" + id, color = Color.white, mainTexture = tex };
+            var food = new GameObject("RMF_Food");
+            food.layer = mf.gameObject.layer;
+            food.transform.SetParent(mf.transform, false);
+            food.AddComponent<MeshFilter>().sharedMesh = m;
+            var fr = food.AddComponent<MeshRenderer>();
+            var gm = new Material(PlateMat) { name = "RMF_FoodMat_" + id, color = Color.white, mainTexture = tex };
             foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" })
                 if (gm.HasProperty(p)) gm.SetTexture(p, null);
             gm.DisableKeyword("_METALLICGLOSSMAP"); gm.DisableKeyword("_EMISSION"); gm.DisableKeyword("_NORMALMAP");
             if (gm.HasProperty("_Glossiness")) gm.SetFloat("_Glossiness", 0.25f);
             if (gm.HasProperty("_Metallic")) gm.SetFloat("_Metallic", 0f);
             Main.created.Add(gm);
-            rend.sharedMaterials = new[] { gm };
+            fr.sharedMaterial = gm;
             return true;
         }
 
@@ -2269,19 +2368,8 @@ namespace RaftMoreFoods
             const int N = 128;
             var col = new Color[N * N];
             for (int y = 0; y < N; y++) for (int x = 0; x < N; x++) col[y * N + x] = tex.GetPixelBilinear(x / (N - 1f), y / (N - 1f));
-            Func<float, float, Color> at = (u, v) => col[Mathf.Clamp(Mathf.RoundToInt(v * (N - 1)), 0, N - 1) * N + Mathf.Clamp(Mathf.RoundToInt(u * (N - 1)), 0, N - 1)];
-            // 접시 바탕색: 가장자리 고리 평균
-            Color pc = Color.black; int cnt = 0;
-            for (int k = 0; k < 360; k++) foreach (var rr in new[] { 0.83f, 0.86f }) { float a = k * Mathf.Deg2Rad; pc += at(0.5f + 0.5f * rr * Mathf.Cos(a), 0.5f + 0.5f * rr * Mathf.Sin(a)); cnt++; }
-            pc /= cnt;
             var mask = new float[N * N];
-            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
-            {
-                float u = x / (N - 1f), v = y / (N - 1f), r = Mathf.Sqrt((u - 0.5f) * (u - 0.5f) + (v - 0.5f) * (v - 0.5f)) * 2f;
-                var c = col[y * N + x];
-                float d = Mathf.Sqrt((c.r - pc.r) * (c.r - pc.r) + (c.g - pc.g) * (c.g - pc.g) + (c.b - pc.b) * (c.b - pc.b));
-                mask[y * N + x] = r < RimStart - 0.03f && d > 0.13f ? 1f : 0f;
-            }
+            for (int i = 0; i < N * N; i++) mask[i] = Mathf.Clamp01((col[i].a - 0.5f) * 2f);
             Func<float[], int, float[]> blur = (src, rad) =>
             {
                 var o = new float[N * N];
@@ -2293,7 +2381,7 @@ namespace RaftMoreFoods
                 }
                 return o;
             };
-            var hm = blur(blur(blur(mask, 4), 4), 3);
+            var hm = blur(blur(blur(mask, 3), 3), 2);
             Func<float, float, float> H = (u, v) =>
             {
                 int x = Mathf.Clamp(Mathf.RoundToInt(u * (N - 1)), 0, N - 1), y = Mathf.Clamp(Mathf.RoundToInt(v * (N - 1)), 0, N - 1);
@@ -2301,7 +2389,6 @@ namespace RaftMoreFoods
                 float s = mm * mm * (3 - 2 * mm);
                 return heap * s * (0.8f + 0.4f * lum);
             };
-            Func<float, float> prof = (r) => r < RimStart ? 0.015f : 0.015f + RimHeight * Mathf.Sin(Mathf.Min(1f, (r - RimStart) / (1f - RimStart)) * Mathf.PI * 0.5f);
             const int RINGS = 48, SEG = 96;
             var pos = new List<Vector3>(); var uv = new List<Vector2>(); var idx = new List<int>();
             for (int i = 0; i <= RINGS; i++)
@@ -2310,28 +2397,346 @@ namespace RaftMoreFoods
                 for (int j = 0; j <= SEG; j++)
                 {
                     float a = j / (float)SEG * Mathf.PI * 2f;
-                    float u = 0.5f + 0.48f * r * Mathf.Cos(a), v = 0.5f + 0.48f * r * Mathf.Sin(a);
-                    pos.Add(origin + new Vector3(r * Mathf.Cos(a), prof(r) + H(u, v), r * Mathf.Sin(a)) * R);
+                    float u = 0.5f + 0.5f * r * Mathf.Cos(a), v = 0.5f + 0.5f * r * Mathf.Sin(a);
+                    pos.Add(origin + new Vector3(r * Mathf.Cos(a) * R, H(u, v), r * Mathf.Sin(a) * R));
                     uv.Add(new Vector2(u, v));
                 }
             }
             for (int i = 0; i < RINGS; i++) for (int j = 0; j < SEG; j++) { int a = i * (SEG + 1) + j, bb = a + SEG + 1; idx.Add(a); idx.Add(a + 1); idx.Add(bb); idx.Add(a + 1); idx.Add(bb + 1); idx.Add(bb); }
-            // 바닥과 옆면 (접시 가장자리 색)
-            int bas = pos.Count; pos.Add(origin); uv.Add(new Vector2(0.5f + 0.5f * 0.86f, 0.5f));
-            for (int j = 0; j <= SEG; j++) { float a = j / (float)SEG * Mathf.PI * 2f; pos.Add(origin + new Vector3(0.92f * Mathf.Cos(a), 0f, 0.92f * Mathf.Sin(a)) * R); uv.Add(new Vector2(0.5f + 0.43f * Mathf.Cos(a), 0.5f + 0.43f * Mathf.Sin(a))); }
-            for (int j = 0; j < SEG; j++) { idx.Add(bas); idx.Add(bas + 1 + j); idx.Add(bas + 2 + j); }
-            int so = pos.Count;
-            for (int j = 0; j <= SEG; j++)
-            {
-                float a = j / (float)SEG * Mathf.PI * 2f; var uvr = new Vector2(0.5f + 0.46f * Mathf.Cos(a), 0.5f + 0.46f * Mathf.Sin(a));
-                pos.Add(origin + new Vector3(Mathf.Cos(a), prof(1f), Mathf.Sin(a)) * R); uv.Add(uvr);
-                pos.Add(origin + new Vector3(0.92f * Mathf.Cos(a), 0f, 0.92f * Mathf.Sin(a)) * R); uv.Add(uvr);
-            }
-            for (int j = 0; j < SEG; j++) { int a = so + j * 2; idx.Add(a); idx.Add(a + 2); idx.Add(a + 1); idx.Add(a + 2); idx.Add(a + 3); idx.Add(a + 1); }
             var mesh = new Mesh();
             mesh.SetVertices(pos); mesh.SetUVs(0, uv); mesh.SetTriangles(idx, 0);
             mesh.RecalculateNormals(); mesh.RecalculateBounds();
             return mesh;
+        }
+    }
+
+    // 초밥처럼 반듯한 도형 조각 (원래 게임 초밥과 같은 방식: 단순 도형 + 그림 질감)
+    public static class Shapes
+    {
+        // 조각 목록을 parent 아래에 만듦. origin = 기준점(부모 좌표)
+        public static int BuildCompose(Transform parent, string spec, Vector3 origin, int layer, Material baseMat)
+        {
+            int n = 0;
+            foreach (var part in spec.Split(';'))
+            {
+                var t = part.Trim(); if (t.Length == 0 || t == "relief") continue;
+                var at = t.Split('@');
+                // 위치 x,y,z, 회전 x,y,z, 크기, (선택) 가로·세로·깊이 배율
+                var f = new float[] { 0, 0, 0, 0, 0, 0, 1f, 1f, 1f, 1f };
+                if (at.Length > 1) { var ps = at[1].Split(','); for (int i = 0; i < ps.Length && i < 10; i++) float.TryParse(ps[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f[i]); }
+                GameObject g;
+                var nm = at[0].Trim();
+                if (nm.Contains("(")) g = Piece(nm, baseMat);
+                else
+                {
+                    var glb = Models.LoadGlb(nm);
+                    if (glb == null) continue;
+                    g = new GameObject("RMF_Glb");
+                    g.AddComponent<MeshFilter>().sharedMesh = glb.mesh;
+                    Color tint; if (!Models.Tint.TryGetValue(nm, out tint)) tint = Color.white;
+                    var key = "glb:" + nm;
+                    Material pm;
+                    if (!matCache.TryGetValue(key, out pm) || pm == null)
+                    {
+                        pm = new Material(baseMat) { name = "RMF_PieceMat_" + nm, color = tint, mainTexture = glb.tex };
+                        foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" }) if (pm.HasProperty(p)) pm.SetTexture(p, null);
+                        pm.DisableKeyword("_METALLICGLOSSMAP"); pm.DisableKeyword("_EMISSION"); pm.DisableKeyword("_NORMALMAP");
+                        if (pm.HasProperty("_Glossiness")) pm.SetFloat("_Glossiness", 0.3f);
+                        if (pm.HasProperty("_Metallic")) pm.SetFloat("_Metallic", 0f);
+                        Main.created.Add(pm); matCache[key] = pm;
+                    }
+                    g.AddComponent<MeshRenderer>().sharedMaterial = pm;
+                    float mx = Mathf.Max(glb.size.x, Mathf.Max(glb.size.y, glb.size.z));
+                    f[6] = mx > 0 ? f[6] / mx : 1f; // GLB는 크기 = 가장 긴 변(m)
+                }
+                if (g == null) continue;
+                g.name = "RMF_Food_" + (n++) + "_" + nm.Split('(')[0];
+                g.layer = layer;
+                g.transform.SetParent(parent, false);
+                g.transform.localRotation = Quaternion.Euler(f[3], f[4], f[5]);
+                g.transform.localScale = new Vector3(f[6] * f[7], f[6] * f[8], f[6] * f[9]);
+                g.transform.localPosition = origin + new Vector3(f[0], f[1], f[2]);
+            }
+            return n;
+        }
+
+        static readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
+        static readonly Dictionary<string, Mesh> meshCache = new Dictionary<string, Mesh>();
+        static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
+        public static void ClearCache() { texCache.Clear(); meshCache.Clear(); matCache.Clear(); }
+
+        public static Texture2D Tex(string name)
+        {
+            Texture2D t;
+            if (texCache.TryGetValue(name, out t) && t != null) return t;
+            var bytes = Main.DevFile("tex_" + name + ".png") ?? Main.instance.GetEmbeddedFileBytes("tex_" + name + ".png");
+            if (bytes == null) return null;
+            t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
+            if (!t.LoadImage(bytes)) return null;
+            t.name = "RMF_Tex_" + name; t.wrapMode = TextureWrapMode.Repeat; t.anisoLevel = 4;
+            Main.created.Add(t); texCache[name] = t;
+            return t;
+        }
+
+        public static Material Mat(string tex, Material baseMat)
+        {
+            Material m;
+            if (matCache.TryGetValue(tex, out m) && m != null) return m;
+            var t = Tex(tex);
+            if (t == null) return null;
+            m = new Material(baseMat) { name = "RMF_ShapeMat_" + tex, color = Color.white, mainTexture = t };
+            foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" }) if (m.HasProperty(p)) m.SetTexture(p, null);
+            m.DisableKeyword("_METALLICGLOSSMAP"); m.DisableKeyword("_EMISSION"); m.DisableKeyword("_NORMALMAP");
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.25f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            Main.created.Add(m); matCache[tex] = m;
+            return m;
+        }
+
+        static float P(string[] a, int i, float d) { float v; return i < a.Length && float.TryParse(a[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out v) ? v : d; }
+        static GameObject Make(string key, Func<Mesh> build, params Material[] mats)
+        {
+            if (mats.Any(m => m == null)) return null;
+            Mesh mesh;
+            if (!meshCache.TryGetValue(key, out mesh) || mesh == null) { mesh = build(); Main.created.Add(mesh); meshCache[key] = mesh; }
+            var go = new GameObject("RMF_Shape");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = mats;
+            return go;
+        }
+
+        // 조각 종류:
+        //  cyl(윗면, 옆면, 반지름, 높이[, 옆면반복])      원기둥 (김밥 조각, 팬케이크, 꼬치 막대)
+        //  box(윗면, 옆면, 가로, 세로, 높이[, 옆면반복])   모서리 깎은 상자 (고기·두부 조각, 계란말이)
+        //  mound(윗면, 반지름, 높이)                      둥근 더미 (밥, 볶음, 소스, 그라탕)
+        //  tri(앞면, 옆면, 크기, 두께)                     둥근 삼각 기둥 (주먹밥)
+        //  ring(질감, 큰반지름, 굵기)                      고리 (오징어 링, 양파 링)
+        //  ball(질감, 반지름[, 세로비율])                  공 (열매, 새알, 감자 조각)
+        public static GameObject Piece(string spec, Material baseMat)
+        {
+            var kind = spec.Substring(0, spec.IndexOf('(')).Trim();
+            var inner = spec.Substring(spec.IndexOf('(') + 1).TrimEnd(')');
+            var a = inner.Split(',').Select(x => x.Trim()).ToArray();
+            if (kind == "box") { float bw = P(a, 2, 0.04f), bd = P(a, 3, 0.03f), bh = P(a, 4, 0.02f), rp = P(a, 5, 1f); return Make("box|" + bw + "|" + bd + "|" + bh + "|" + rp, () => Box(bw, bd, bh, rp), Mat(a[0], baseMat), Mat(a[1], baseMat)); }
+            if (kind == "mound") { float mr = P(a, 1, 0.08f), mh = P(a, 2, 0.03f); return Make("mound|" + mr + "|" + mh, () => Mound(mr, mh), Mat(a[0], baseMat)); }
+            if (kind == "tri") { float s = P(a, 2, 0.06f), t = P(a, 3, 0.03f); return Make("tri|" + s + "|" + t, () => Tri(s, t), Mat(a[0], baseMat), Mat(a[1], baseMat)); }
+            if (kind == "ring") { float gR = P(a, 1, 0.02f), gr = P(a, 2, 0.006f); return Make("ring|" + gR + "|" + gr, () => Ring(gR, gr), Mat(a[0], baseMat)); }
+            if (kind == "curl") { float cR = P(a, 1, 0.018f), cr = P(a, 2, 0.008f), cd = P(a, 3, 250f); return Make("curl|" + cR + "|" + cr + "|" + cd, () => Curl(cR, cr, cd), Mat(a[0], baseMat)); }
+            if (kind == "ball") { float br = P(a, 1, 0.01f), sy = P(a, 2, 1f); return Make("ball|" + br + "|" + sy, () => Ball(br, sy), Mat(a[0], baseMat)); }
+            if (a.Length < 4) return null;
+            float r, h, rep = 3f;
+            var ci = System.Globalization.CultureInfo.InvariantCulture; var ns = System.Globalization.NumberStyles.Float;
+            float.TryParse(a[2], ns, ci, out r); float.TryParse(a[3], ns, ci, out h);
+            if (a.Length > 4) float.TryParse(a[4], ns, ci, out rep);
+            var capMat = Mat(a[0], baseMat); var sideMat = Mat(a[1], baseMat);
+            if (capMat == null || sideMat == null) return null;
+            var key = "cyl|" + r + "|" + h + "|" + rep;
+            Mesh mesh;
+            if (!meshCache.TryGetValue(key, out mesh) || mesh == null) { mesh = Cylinder(r, h, rep); Main.created.Add(mesh); meshCache[key] = mesh; }
+            var go = new GameObject("RMF_Shape");
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            go.AddComponent<MeshRenderer>().sharedMaterials = new[] { capMat, sideMat };
+            return go;
+        }
+
+        static Mesh Finish(List<Vector3> v, List<Vector2> uv, params List<int>[] subs)
+        {
+            var m = new Mesh { name = "RMF_Shape" };
+            if (v.Count > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.SetVertices(v); m.SetUVs(0, uv); m.subMeshCount = subs.Length;
+            for (int i = 0; i < subs.Length; i++) m.SetTriangles(subs[i], i);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            return m;
+        }
+
+        // 모서리를 둥글린 상자: 윗면 그림은 위에서 내려다본 0~1, 옆면은 둘레 따라 반복
+        static Mesh Box(float w, float d, float h, float rep)
+        {
+            float rr = Mathf.Min(w, d) * 0.18f, bev = Mathf.Min(h * 0.3f, rr);
+            const int CS = 4; // 모서리 나눔
+            // 둘레 점 (둥근 사각형)
+            var ring = new List<Vector2>();
+            var cs = new[] { new Vector2(w / 2 - rr, d / 2 - rr), new Vector2(-w / 2 + rr, d / 2 - rr), new Vector2(-w / 2 + rr, -d / 2 + rr), new Vector2(w / 2 - rr, -d / 2 + rr) };
+            for (int k = 0; k < 4; k++) for (int j = 0; j <= CS; j++) { float an = (k * 90 + j * 90f / CS) * Mathf.Deg2Rad; ring.Add(cs[k] + new Vector2(Mathf.Cos(an), Mathf.Sin(an)) * rr); }
+            int RN = ring.Count;
+            float per = 0; for (int i = 0; i < RN; i++) per += (ring[(i + 1) % RN] - ring[i]).magnitude;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var top = new List<int>(); var side = new List<int>();
+            Func<Vector2, float, Vector2> tuv = (p, s) => new Vector2(0.5f + p.x / w * s, 0.5f + p.y / d * s);
+            foreach (var up in new[] { true, false })
+            {
+                float y = up ? h : 0f, yb = up ? h - bev : bev, sh = 1f - bev / Mathf.Min(w, d);
+                int c0 = v.Count; v.Add(new Vector3(0, y, 0)); uv.Add(new Vector2(0.5f, 0.5f));
+                int r1 = v.Count; for (int i = 0; i <= RN; i++) { var p = ring[i % RN] * sh; v.Add(new Vector3(p.x, y, p.y)); uv.Add(tuv(p, 0.96f)); }
+                int r2 = v.Count; for (int i = 0; i <= RN; i++) { var p = ring[i % RN]; v.Add(new Vector3(p.x, yb, p.y)); uv.Add(tuv(p, 0.99f)); }
+                for (int i = 0; i < RN; i++)
+                {
+                    if (up) { top.Add(c0); top.Add(r1 + i + 1); top.Add(r1 + i); top.Add(r1 + i); top.Add(r1 + i + 1); top.Add(r2 + i); top.Add(r2 + i); top.Add(r1 + i + 1); top.Add(r2 + i + 1); }
+                    else { top.Add(c0); top.Add(r1 + i); top.Add(r1 + i + 1); top.Add(r1 + i); top.Add(r2 + i); top.Add(r1 + i + 1); top.Add(r2 + i); top.Add(r2 + i + 1); top.Add(r1 + i + 1); }
+                }
+            }
+            int s0 = v.Count; float acc = 0;
+            for (int i = 0; i <= RN; i++)
+            {
+                var p = ring[i % RN]; if (i > 0) acc += (ring[i % RN] - ring[i - 1]).magnitude;
+                float u = acc / per * rep;
+                v.Add(new Vector3(p.x, bev, p.y)); uv.Add(new Vector2(u, 0)); v.Add(new Vector3(p.x, h - bev, p.y)); uv.Add(new Vector2(u, (h - 2 * bev) / per * rep));
+            }
+            for (int i = 0; i < RN; i++) { int a0 = s0 + i * 2; side.Add(a0); side.Add(a0 + 1); side.Add(a0 + 2); side.Add(a0 + 2); side.Add(a0 + 1); side.Add(a0 + 3); }
+            return Finish(v, uv, top, side);
+        }
+
+        // 둥근 더미: 위에서 내려다본 그림을 그대로 덮음
+        static Mesh Mound(float R, float H)
+        {
+            const int RINGS = 16, SEG = 36;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int i = 0; i <= RINGS; i++)
+            {
+                float r = i / (float)RINGS; float y = H * Mathf.Pow(Mathf.Max(0f, 1f - r * r), 0.6f);
+                for (int j = 0; j <= SEG; j++) { float an = j / (float)SEG * Mathf.PI * 2; v.Add(new Vector3(Mathf.Cos(an) * r * R, y, Mathf.Sin(an) * r * R)); uv.Add(new Vector2(0.5f + 0.48f * r * Mathf.Cos(an), 0.5f + 0.48f * r * Mathf.Sin(an))); }
+            }
+            for (int i = 0; i < RINGS; i++) for (int j = 0; j < SEG; j++) { int a0 = i * (SEG + 1) + j, b0 = a0 + SEG + 1; t.Add(a0); t.Add(a0 + 1); t.Add(b0); t.Add(a0 + 1); t.Add(b0 + 1); t.Add(b0); }
+            return Finish(v, uv, t);
+        }
+
+        // 둥근 삼각 기둥 (주먹밥): 앞뒤 면은 정면 그림(0~1), 옆면은 둘레 반복. 세워진 상태(위가 꼭짓점), z 방향 두께
+        static Mesh Tri(float s, float th)
+        {
+            float rr = s * 0.22f; const int CS = 6;
+            var cen = new[] { new Vector2(0, s * 0.55f - rr), new Vector2(-s * 0.5f + rr, -s * 0.38f + rr), new Vector2(s * 0.5f - rr, -s * 0.38f + rr) };
+            var ring = new List<Vector2>();
+            float[] startA = { 30, 150, 270 };
+            for (int k = 0; k < 3; k++) for (int j = 0; j <= CS; j++) { float an = (startA[k] + j * 120f / CS) * Mathf.Deg2Rad; ring.Add(cen[k] + new Vector2(Mathf.Cos(an), Mathf.Sin(an)) * rr); }
+            int RN = ring.Count; float minY = ring.Min(p => p.y), maxY = ring.Max(p => p.y);
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var face = new List<int>(); var side = new List<int>();
+            float bev = th * 0.25f;
+            foreach (var front in new[] { true, false })
+            {
+                float z = front ? -th / 2 : th / 2, zb = front ? -th / 2 + bev : th / 2 - bev;
+                int c0 = v.Count; v.Add(new Vector3(0, (minY + maxY) / 2 * 0.9f, z)); uv.Add(new Vector2(0.5f, 0.5f - 0.05f));
+                int r1 = v.Count; for (int i = 0; i <= RN; i++) { var p = ring[i % RN] * 0.88f; v.Add(new Vector3(p.x, p.y, z)); uv.Add(new Vector2(0.5f + p.x / s * 0.96f, (p.y - minY) / (maxY - minY) * 0.96f + 0.02f)); }
+                int r2 = v.Count; for (int i = 0; i <= RN; i++) { var p = ring[i % RN]; v.Add(new Vector3(p.x, p.y, zb)); uv.Add(new Vector2(0.5f + p.x / s, (p.y - minY) / (maxY - minY))); }
+                for (int i = 0; i < RN; i++)
+                {
+                    if (front) { face.Add(c0); face.Add(r1 + i); face.Add(r1 + i + 1); face.Add(r1 + i); face.Add(r2 + i); face.Add(r1 + i + 1); face.Add(r2 + i); face.Add(r2 + i + 1); face.Add(r1 + i + 1); }
+                    else { face.Add(c0); face.Add(r1 + i + 1); face.Add(r1 + i); face.Add(r1 + i); face.Add(r1 + i + 1); face.Add(r2 + i); face.Add(r2 + i); face.Add(r1 + i + 1); face.Add(r2 + i + 1); }
+                }
+            }
+            int s0 = v.Count; float acc = 0, per = 0; for (int i = 0; i < RN; i++) per += (ring[(i + 1) % RN] - ring[i]).magnitude;
+            for (int i = 0; i <= RN; i++) { var p = ring[i % RN]; if (i > 0) acc += (ring[i % RN] - ring[i - 1]).magnitude; float u = acc / per * 3f; v.Add(new Vector3(p.x, p.y, -th / 2 + bev)); uv.Add(new Vector2(u, 0)); v.Add(new Vector3(p.x, p.y, th / 2 - bev)); uv.Add(new Vector2(u, 0.3f)); }
+            for (int i = 0; i < RN; i++) { int a0 = s0 + i * 2; side.Add(a0); side.Add(a0 + 2); side.Add(a0 + 1); side.Add(a0 + 2); side.Add(a0 + 3); side.Add(a0 + 1); }
+            return Finish(v, uv, face, side);
+        }
+
+        static Mesh Ring(float R, float r)
+        {
+            const int SEG = 32, TS = 10;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int i = 0; i <= SEG; i++) for (int j = 0; j <= TS; j++)
+            {
+                float a = i / (float)SEG * Mathf.PI * 2, b = j / (float)TS * Mathf.PI * 2;
+                var cc = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * R; var n = new Vector3(Mathf.Cos(a) * Mathf.Cos(b), Mathf.Sin(b), Mathf.Sin(a) * Mathf.Cos(b));
+                v.Add(cc + n * r); uv.Add(new Vector2(i / (float)SEG * 3f, j / (float)TS));
+            }
+            for (int i = 0; i < SEG; i++) for (int j = 0; j < TS; j++) { int a0 = i * (TS + 1) + j, b0 = a0 + TS + 1; t.Add(a0); t.Add(b0); t.Add(a0 + 1); t.Add(a0 + 1); t.Add(b0); t.Add(b0 + 1); }
+            return Finish(v, uv, t);
+        }
+
+        // 굽은 몸통 (익힌 새우): 큰 반지름 R로 deg도만큼 말리고, 끝으로 갈수록 가늘어짐. 끝에 납작한 꼬리
+        static Mesh Curl(float R, float r, float deg)
+        {
+            const int SEG = 28, TS = 12;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int i = 0; i <= SEG; i++)
+            {
+                float k = i / (float)SEG, a = k * deg * Mathf.Deg2Rad;
+                float rad = r * Mathf.Lerp(1.15f, 0.45f, k * k);
+                var cc = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)) * R;
+                for (int j = 0; j <= TS; j++)
+                {
+                    float b = j / (float)TS * Mathf.PI * 2;
+                    var n = new Vector3(Mathf.Cos(a) * Mathf.Cos(b), Mathf.Sin(b) * 0.85f, Mathf.Sin(a) * Mathf.Cos(b));
+                    v.Add(cc + n * rad + Vector3.up * rad * 0.85f); uv.Add(new Vector2(k * 2.5f, j / (float)TS));
+                }
+            }
+            for (int i = 0; i < SEG; i++) for (int j = 0; j < TS; j++) { int a0 = i * (TS + 1) + j, b0 = a0 + TS + 1; t.Add(a0); t.Add(b0); t.Add(a0 + 1); t.Add(a0 + 1); t.Add(b0); t.Add(b0 + 1); }
+            // 머리 쪽 마개
+            int c0 = v.Count; v.Add(new Vector3(R, r * 1.15f * 0.85f, 0)); uv.Add(new Vector2(0, 0.5f));
+            for (int j = 0; j < TS; j++) { t.Add(c0); t.Add(j + 1); t.Add(j); }
+            // 꼬리 부채
+            float ea = deg * Mathf.Deg2Rad; var ec = new Vector3(Mathf.Cos(ea), 0, Mathf.Sin(ea)) * R; var tang = new Vector3(-Mathf.Sin(ea), 0, Mathf.Cos(ea));
+            var side = Vector3.Cross(tang, Vector3.up);
+            int f0 = v.Count; float fl = r * 2.2f, fw = r * 1.6f, fy = r * 0.45f;
+            v.Add(ec + Vector3.up * fy); uv.Add(new Vector2(2.5f, 0.5f));
+            v.Add(ec + tang * fl + side * fw + Vector3.up * fy); uv.Add(new Vector2(2.9f, 0.1f));
+            v.Add(ec + tang * fl * 1.15f + Vector3.up * fy); uv.Add(new Vector2(3f, 0.5f));
+            v.Add(ec + tang * fl - side * fw + Vector3.up * fy); uv.Add(new Vector2(2.9f, 0.9f));
+            t.Add(f0); t.Add(f0 + 1); t.Add(f0 + 2); t.Add(f0); t.Add(f0 + 2); t.Add(f0 + 3);
+            t.Add(f0); t.Add(f0 + 2); t.Add(f0 + 1); t.Add(f0); t.Add(f0 + 3); t.Add(f0 + 2);
+            return Finish(v, uv, t);
+        }
+
+        static Mesh Ball(float r, float sy)
+        {
+            const int LAT = 12, LON = 18;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var t = new List<int>();
+            for (int i = 0; i <= LAT; i++) for (int j = 0; j <= LON; j++)
+            {
+                float th = i / (float)LAT * Mathf.PI, ph = j / (float)LON * Mathf.PI * 2;
+                v.Add(new Vector3(Mathf.Sin(th) * Mathf.Cos(ph) * r, Mathf.Cos(th) * r * sy + r * sy, Mathf.Sin(th) * Mathf.Sin(ph) * r)); uv.Add(new Vector2(j / (float)LON, 1f - i / (float)LAT));
+            }
+            for (int i = 0; i < LAT; i++) for (int j = 0; j < LON; j++) { int a0 = i * (LON + 1) + j, b0 = a0 + LON + 1; t.Add(a0); t.Add(a0 + 1); t.Add(b0); t.Add(a0 + 1); t.Add(b0 + 1); t.Add(b0); }
+            return Finish(v, uv, t);
+        }
+
+        // 원기둥: 서브메시 0 = 윗면·아랫면(가장자리 살짝 깎음), 1 = 옆면
+        static Mesh Cylinder(float r, float h, float rep)
+        {
+            const int SEG = 28;
+            float bev = Mathf.Min(r, h) * 0.12f;
+            var v = new List<Vector3>(); var uv = new List<Vector2>(); var caps = new List<int>(); var side = new List<int>();
+            // 윗면 가운데 + 고리 2개(평면 끝, 깎인 끝)
+            foreach (var top in new[] { true, false })
+            {
+                float y = top ? h : 0f, yb = top ? h - bev : bev;
+                int c0 = v.Count; v.Add(new Vector3(0, y, 0)); uv.Add(new Vector2(0.5f, 0.5f));
+                int r1 = v.Count;
+                for (int j = 0; j <= SEG; j++) { float an = j / (float)SEG * Mathf.PI * 2; v.Add(new Vector3(Mathf.Cos(an) * (r - bev), y, Mathf.Sin(an) * (r - bev))); uv.Add(new Vector2(0.5f + 0.5f * 0.94f * Mathf.Cos(an), 0.5f + 0.5f * 0.94f * Mathf.Sin(an))); }
+                int r2 = v.Count;
+                for (int j = 0; j <= SEG; j++) { float an = j / (float)SEG * Mathf.PI * 2; v.Add(new Vector3(Mathf.Cos(an) * r, yb, Mathf.Sin(an) * r)); uv.Add(new Vector2(0.5f + 0.5f * 0.995f * Mathf.Cos(an), 0.5f + 0.5f * 0.995f * Mathf.Sin(an))); }
+                for (int j = 0; j < SEG; j++)
+                {
+                    if (top) { caps.Add(c0); caps.Add(r1 + j + 1); caps.Add(r1 + j); caps.Add(r1 + j); caps.Add(r1 + j + 1); caps.Add(r2 + j); caps.Add(r2 + j); caps.Add(r1 + j + 1); caps.Add(r2 + j + 1); }
+                    else { caps.Add(c0); caps.Add(r1 + j); caps.Add(r1 + j + 1); caps.Add(r1 + j); caps.Add(r2 + j); caps.Add(r1 + j + 1); caps.Add(r2 + j); caps.Add(r2 + j + 1); caps.Add(r1 + j + 1); }
+                }
+            }
+            // 옆면
+            int s0 = v.Count;
+            for (int j = 0; j <= SEG; j++)
+            {
+                float an = j / (float)SEG * Mathf.PI * 2, u = j / (float)SEG * rep;
+                v.Add(new Vector3(Mathf.Cos(an) * r, bev, Mathf.Sin(an) * r)); uv.Add(new Vector2(u, 0f));
+                v.Add(new Vector3(Mathf.Cos(an) * r, h - bev, Mathf.Sin(an) * r)); uv.Add(new Vector2(u, (h - 2 * bev) / (2 * Mathf.PI * r / rep)));
+            }
+            for (int j = 0; j < SEG; j++) { int a0 = s0 + j * 2; side.Add(a0); side.Add(a0 + 1); side.Add(a0 + 2); side.Add(a0 + 2); side.Add(a0 + 1); side.Add(a0 + 3); }
+            var m = new Mesh { name = "RMF_Cylinder" };
+            m.SetVertices(v); m.SetUVs(0, uv); m.subMeshCount = 2; m.SetTriangles(caps, 0); m.SetTriangles(side, 1);
+            m.RecalculateNormals(); m.RecalculateBounds();
+            return m;
+        }
+    }
+
+    // 읽을 수 없는 메시의 한 부분(서브메시)만 그리기
+    public class RmfSubmeshDrawer : MonoBehaviour
+    {
+        public Mesh mesh; public Material mat; public int sub;
+        void OnEnable() { Camera.onPreCull += Draw; }
+        void OnDisable() { Camera.onPreCull -= Draw; }
+        void Draw(Camera cam)
+        {
+            if (this == null || mesh == null || mat == null || !isActiveAndEnabled) return;
+            if ((cam.cullingMask & (1 << gameObject.layer)) == 0) return;
+            Graphics.DrawMesh(mesh, transform.localToWorldMatrix, mat, gameObject.layer, cam, sub);
         }
     }
 
@@ -2341,13 +2746,51 @@ namespace RaftMoreFoods
         public static readonly List<KeyValuePair<GameObject, string>> Drinks = new List<KeyValuePair<GameObject, string>>();
         public static readonly List<KeyValuePair<GameObject, string>> Plates = new List<KeyValuePair<GameObject, string>>();
         public static readonly Dictionary<string, Color> DrinkColor = new Dictionary<string, Color>();
-        public static string LiquidKeys = "liquid,smoothie,juice,drink,shot,colada,beat,mangonana,pineberry,melon";
+        public static string LiquidKeys = "";
         public static string Info = "";
         static readonly Dictionary<Renderer, Material[]> origMats = new Dictionary<Renderer, Material[]>();
 
         public static Color Hex(string h) { Color col; return ColorUtility.TryParseHtmlString("#" + h, out col) ? col : Color.white; }
 
-        public static void RegisterDrink(GameObject obj, string id) { Drinks.Add(new KeyValuePair<GameObject, string>(obj, id)); ApplyDrink(obj, id); }
+        public static void RegisterDrink(GameObject obj, string id) { Drinks.Add(new KeyValuePair<GameObject, string>(obj, id)); ApplyDrink(obj, id); ApplyGlass(obj, id); }
+        public static readonly Dictionary<string, string> GlassCompose = new Dictionary<string, string>();
+        static readonly Dictionary<MeshFilter, Mesh> gOrig = new Dictionary<MeshFilter, Mesh>();
+        static readonly Dictionary<MeshFilter, Material[]> gOrigMats = new Dictionary<MeshFilter, Material[]>();
+        // 음료 잔: 원래 장식(토핑) 부분을 숨기고, 음료 그림(tex_drink_<id>.png)과 새 장식 조각(glass.<id>)으로 바꿈
+        public static void ApplyGlass(GameObject obj, string id)
+        {
+            string spec; GlassCompose.TryGetValue(id, out spec);
+            var tex = Shapes.Tex("drink_" + id);
+            if (string.IsNullOrEmpty(spec) && tex == null) return;
+            var mf = obj.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => gOrig.ContainsKey(x)) ?? obj.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && !x.name.StartsWith("RMF_")).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            if (mf == null) return;
+            var rend = mf.GetComponent<Renderer>();
+            if (!gOrig.ContainsKey(mf)) { gOrig[mf] = mf.sharedMesh; gOrigMats[mf] = rend.sharedMaterials; }
+            var mesh = gOrig[mf]; var mats = gOrigMats[mf];
+            foreach (Transform ch in mf.transform) if (ch.name.StartsWith("RMF_Glass") || ch.name.StartsWith("RMF_Food")) Object.Destroy(ch.gameObject);
+            rend.enabled = false; mf.sharedMesh = null;
+            foreach (var ic in obj.GetComponentsInChildren<RmfIconCard>(true)) Object.Destroy(ic);
+            for (int i = 0; i < mats.Length; i++)
+            {
+                if (mats[i] == null || mats[i].name.Contains("Topping")) continue;
+                var m = mats[i];
+                if (tex != null && m.HasProperty("_Diffuse")) { m = new Material(m) { name = m.name + "_RMF_" + id }; m.SetTexture("_Diffuse", tex); Main.created.Add(m); }
+                var g = new GameObject("RMF_Glass" + i); g.layer = mf.gameObject.layer; g.transform.SetParent(mf.transform, false);
+                var dr = g.AddComponent<RmfSubmeshDrawer>(); dr.mesh = mesh; dr.mat = m; dr.sub = i;
+            }
+            if (!string.IsNullOrEmpty(spec))
+            {
+                var b = mesh.bounds;
+                var baseMat = PlateRelief.PlateMat ?? mats.FirstOrDefault(x => x != null && x.shader != null && x.shader.name == "Standard") ?? mats[0];
+                Shapes.BuildCompose(mf.transform, spec, new Vector3(b.center.x, b.min.y, b.center.z), mf.gameObject.layer, baseMat);
+            }
+        }
+        public static string GlassInfo(GameObject obj)
+        {
+            var mf = obj.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => gOrig.ContainsKey(x));
+            var mesh = mf != null ? gOrig[mf] : null;
+            return mesh != null ? "bounds " + mesh.bounds.center.ToString("F3") + " / " + mesh.bounds.size.ToString("F3") + " sub " + mesh.subMeshCount : "없음";
+        }
         public static void RegisterPlate(GameObject obj, string id) { Plates.Add(new KeyValuePair<GameObject, string>(obj, id)); if (!PlateRelief.Apply(obj, id)) Models.ApplyFlat(obj, id); }
 
         public static void ApplyDrink(GameObject obj, string id)
@@ -2369,10 +2812,39 @@ namespace RaftMoreFoods
                     sb.Append(" " + r.name + "/" + m.name + (liquid ? "*" : ""));
                     if (!liquid) continue;
                     var mm = new Material(m) { name = m.name + "_RMF_" + id };
-                    // 원래 음료 색을 빼고 밝기 무늬만 남긴 텍스처 위에 새 색을 입힘 (곱하기로 색이 섞이지 않게)
-                    var gt = GrayTex(m.mainTexture);
-                    if (gt != null) mm.mainTexture = gt;
-                    mm.color = new Color(tint.r, tint.g, tint.b, m.color.a);
+                    // 음료 잔 전용 셰이더(DrinkingGlass): 색 속성 이름을 찾아 바꿈. 바꿀 속성은 개발 설정 drinkprops로 조정
+                    var sh = m.shader;
+                    var props = new List<string>();
+                    for (int pi = 0; sh != null && pi < sh.GetPropertyCount(); pi++)
+                    {
+                        var pn = sh.GetPropertyName(pi); var pt = sh.GetPropertyType(pi);
+                        if (pt == UnityEngine.Rendering.ShaderPropertyType.Color)
+                        {
+                            var cv = m.GetColor(pn);
+                            sb.Append(" [" + pn + "=" + ColorUtility.ToHtmlStringRGB(cv) + "]");
+                            var pnl = pn.ToLowerInvariant();
+                            bool hit = DrinkProps.Length > 0 ? DrinkProps.Split(',').Any(x => x.Trim().ToLowerInvariant() == pnl) : (pnl.Contains("liquid") || pnl.Contains("juice") || pnl.Contains("drink") || pnl.Contains("top") || pnl.Contains("side") || pnl == "_color");
+                            if (hit)
+                            {
+                                float hh, ss, vv; Color.RGBToHSV(cv, out hh, out ss, out vv);
+                                float th, ts, tv; Color.RGBToHSV(tint, out th, out ts, out tv);
+                                // 원래 밝기 차이(윗면·옆면)는 살리고 색상·채도는 새 색으로
+                                var nc = Color.HSVToRGB(th, ts, Mathf.Clamp01(tv * (vv / Mathf.Max(0.05f, DrinkRefV(m, pn)))));
+                                nc.a = cv.a;
+                                mm.SetColor(pn, nc); props.Add(pn);
+                            }
+                        }
+                        else if (pt == UnityEngine.Rendering.ShaderPropertyType.Texture) sb.Append(" {" + pn + "}");
+                    }
+                    // 음료 색은 _Diffuse 텍스처에 들어 있음: 밝기 무늬만 남기고 새 색을 구워 넣음
+                    foreach (var tp in new[] { "_Diffuse", "_MainTex" })
+                    {
+                        if (!m.HasProperty(tp)) continue;
+                        var src = m.GetTexture(tp);
+                        var tt = TintTex(src, tint, id);
+                        if (tt != null) { mm.SetTexture(tp, tt); sb.Append(" (" + tp + " 색 바꿈)"); }
+                        break;
+                    }
                     Main.created.Add(mm); nm[i] = mm;
                 }
                 r.sharedMaterials = nm;
@@ -2380,6 +2852,37 @@ namespace RaftMoreFoods
             Info = sb.ToString();
         }
 
+        public static string DrinkProps = "";
+        // 같은 재질의 색 속성 중 가장 밝은 값 (밝기 비율 기준)
+        static float DrinkRefV(Material m, string except)
+        {
+            float best = 0.05f; var sh = m.shader;
+            for (int i = 0; i < sh.GetPropertyCount(); i++)
+                if (sh.GetPropertyType(i) == UnityEngine.Rendering.ShaderPropertyType.Color)
+                {
+                    var pn = sh.GetPropertyName(i).ToLowerInvariant();
+                    bool hit = DrinkProps.Length > 0 ? DrinkProps.Split(',').Any(x => x.Trim().ToLowerInvariant() == pn) : (pn.Contains("liquid") || pn.Contains("juice") || pn.Contains("drink") || pn.Contains("top") || pn.Contains("side") || pn == "_color");
+                    if (!hit) continue;
+                    float h, s, v; Color.RGBToHSV(m.GetColor(sh.GetPropertyName(i)), out h, out s, out v); if (v > best) best = v;
+                }
+            return best;
+        }
+        static readonly Dictionary<string, Texture2D> tintCache = new Dictionary<string, Texture2D>();
+        public static Texture2D TintTex(Texture src, Color tint, string id)
+        {
+            if (src == null) return null;
+            var key = src.name + "|" + ColorUtility.ToHtmlStringRGB(tint);
+            Texture2D t;
+            if (tintCache.TryGetValue(key, out t) && t != null) return t;
+            var g = GrayTex(src);
+            if (g == null) return null;
+            var px = g.GetPixels();
+            for (int i = 0; i < px.Length; i++) { float l = px[i].r; px[i] = new Color(Mathf.Clamp01(tint.r * l), Mathf.Clamp01(tint.g * l), Mathf.Clamp01(tint.b * l), px[i].a); }
+            t = new Texture2D(g.width, g.height, TextureFormat.RGBA32, true);
+            t.SetPixels(px); t.Apply(true); t.name = src.name + "_RMF_" + id;
+            Main.created.Add(t); tintCache[key] = t;
+            return t;
+        }
         static readonly Dictionary<Texture, Texture2D> grayCache = new Dictionary<Texture, Texture2D>();
         public static Texture2D GrayTex(Texture src)
         {
@@ -2408,8 +2911,10 @@ namespace RaftMoreFoods
 
         public static void ReapplyAll()
         {
-            foreach (var kv in Drinks.ToList()) if (kv.Key != null) ApplyDrink(kv.Key, kv.Value);
+            foreach (var kv in Drinks.ToList()) if (kv.Key != null) { ApplyDrink(kv.Key, kv.Value); ApplyGlass(kv.Key, kv.Value); }
             PlateRelief.ClearCache();
+            Models.ClearGlbCache();
+            Shapes.ClearCache();
             foreach (var kv in Plates.ToList()) if (kv.Key != null) { if (!PlateRelief.Apply(kv.Key, kv.Value)) Models.ApplyFlat(kv.Key, kv.Value); }
         }
     }
@@ -2821,6 +3326,14 @@ namespace RaftMoreFoods
                         {
                             var oc = Object.Instantiate(o, o.transform.parent, false);
                             oc.SetActive(false);
+                            // 차가운 요리(김밥)는 김이 나지 않게
+                            if (spec.isDish && PlateRelief.Cold.Contains(spec.item.UniqueName.Substring(4)) && oc.GetComponentInChildren<ParticleSystem>(true) != null)
+                            {
+                                foreach (var ps0 in oc.GetComponentsInChildren<ParticleSystem>(true)) { var em0 = ps0.emission; em0.enabled = false; var mn0 = ps0.main; mn0.playOnAwake = false; ps0.Clear(); }
+                                foreach (var rr0 in oc.GetComponentsInChildren<Renderer>(true)) rr0.enabled = false;
+                                extra.Add(oc);
+                                continue;
+                            }
                             oc.AddComponent<RmfFollow>().src = o.transform;
                             if (spec.isDish && oc.GetComponentInChildren<ParticleSystem>(true) != null)
                                 oc.AddComponent<RmfSteam>();
@@ -2885,7 +3398,7 @@ namespace RaftMoreFoods
                     try
                     {
                         if (Data.DrinkLooks.ContainsKey(did)) Dishes.RegisterDrink(obj, did);
-                        else if (spec.soupId == null) Dishes.RegisterPlate(obj, did);
+                        else if (spec.soupId == null) { PlateRelief.FindPlate(controller); Dishes.RegisterPlate(obj, did); }
                     }
                     catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 요리 모양 실패 " + did + ": " + e.Message); }
                 }
