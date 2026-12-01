@@ -3,7 +3,7 @@
   "slug": "raft-more-foods",
   "author": "ge-onu",
   "description": "요리 40종(한식 위주), 새 재료 10종, 작물 3종과 레시피 종이를 더해요. 레시피 종이는 낚시, 떠다니는 나무통, 장식 소포에서 나와요.",
-  "version": "0.7.0",
+  "version": "0.7.1",
   "license": "MIT",
   "icon": "icon.png",
   "banner": "banner.jpg",

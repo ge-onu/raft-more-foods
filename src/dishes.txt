@@ -24,3 +24,12 @@ compose.tunasteak=hp_tunasteak@0.0000,0.0312,0.0000,0,145,0,0.2,1,1,1
 cold.kimbap=1
 cold.jumeokbap=1
 cold.sukhoe=1
+
+# 음료: 원래 잔을 숨기고(noglass) 카페 잔 3D(hd_<음료>)로 교체. 크기 = 가장 긴 변
+glass.bananamilk=noglass;hd_bananamilk@0,0.0750,0,0,180,0,0.15
+glass.strawmilk=noglass;hd_strawmilk@0,0.0850,0,0,180,0,0.17
+glass.hwachae=noglass;hd_hwachae@0,0.0652,0,0,180,0,0.16
+glass.lassi=noglass;hd_lassi@0,0.0850,0,0,180,0,0.17
+glass.punch=noglass;hd_punch@0,0.0850,0,0,180,0,0.17
+glass.goldenmilk=noglass;hd_goldenmilk@0,0.0480,0,0,180,0,0.15
+glass.berryade=noglass;hd_berryade@0,0.0850,0,0,180,0,0.17

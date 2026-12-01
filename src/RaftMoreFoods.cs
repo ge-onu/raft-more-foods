@@ -1320,7 +1320,7 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, Mesh> meshCache = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
         static readonly string[] ids = { "shrimp", "squid", "octopus", "tuna", "rice", "flour", "garlic", "onion", "cabbage", "seed_garlic", "seed_onion", "seed_cabbage" };
-        public static bool Has(string id) { return ids.Contains(id) || GlbAlias.ContainsKey(id); }
+        public static bool Has(string id) { return ids.Contains(id) || GlbAlias.ContainsKey(id) || Main.DevFile("model_" + id + ".glb") != null || Main.instance.GetEmbeddedFileBytes("model_" + id + ".glb") != null; }
 
         // ---- 메시 조립 ----
         class Builder
@@ -1521,7 +1521,7 @@ namespace RaftMoreFoods
         public static readonly Dictionary<string, Vector3> ExtraRot = new Dictionary<string, Vector3>();
         public static readonly Dictionary<string, float> ExtraScale = new Dictionary<string, float>();
 
-        public static void ClearGlbCache() { glbCache.Clear(); }
+        public static void ClearGlbCache() { glbCache.Clear(); foreach (var k in matCache.Keys.Where(k => k.StartsWith("glb_")).ToList()) matCache.Remove(k); }
 
         // 손에 든 자세: 1인칭(fp)·3인칭(tp)별 위치(원본 기준 m)·회전(도)·크기(배)
         public struct Pose
@@ -2770,7 +2770,9 @@ namespace RaftMoreFoods
             foreach (Transform ch in mf.transform) if (ch.name.StartsWith("RMF_Glass") || ch.name.StartsWith("RMF_Food")) Object.Destroy(ch.gameObject);
             rend.enabled = false; mf.sharedMesh = null;
             foreach (var ic in obj.GetComponentsInChildren<RmfIconCard>(true)) Object.Destroy(ic);
-            for (int i = 0; i < mats.Length; i++)
+            // noglass: 원래 잔을 전부 숨기고 새 잔(GLB)만 보여 줌
+            bool noGlass = !string.IsNullOrEmpty(spec) && spec.Split(';').Any(x => x.Trim() == "noglass");
+            for (int i = 0; i < mats.Length && !noGlass; i++)
             {
                 if (mats[i] == null || mats[i].name.Contains("Topping")) continue;
                 var m = mats[i];
@@ -3385,7 +3387,7 @@ namespace RaftMoreFoods
                 }
 
                 // 김: 원본(은빛 해조류) 모양 대신 검푸른 김 몇 장을 겹친 모양
-                if (spec.item.UniqueName == "RMF_laver")
+                if (spec.item.UniqueName == "RMF_laver" && !Models.Has("laver"))
                 {
                     try { Main.MakeLaverSheets(obj); }
                     catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 김 모양 실패: " + e.Message); }
