@@ -906,6 +906,21 @@ namespace RaftMoreFoods
             m.DisableKeyword("_GLOSSYREFLECTIONS_OFF");
         }
 
+        // 쓰러진 캐릭터를 그 자리에서 일으킴 (인벤토리 유지). 어려움 모드에서 혼자 쓰러졌을 때용
+        [ConsoleCommand("rmf_revive", "Raft More Foods: rmf_revive - 쓰러진 캐릭터를 인벤토리 그대로 그 자리에서 일으켜요")]
+        public static string CmdRevive(string[] args) { return Revive(); }
+        public static string Revive()
+        {
+            var p = RAPI.GetLocalPlayer();
+            if (p == null || p.PlayerScript == null) return "플레이어를 못 찾았어요";
+            p.PlayerScript.RespawnWithoutBed(false);
+            var s = p.Stats;
+            s.stat_health.Value = s.stat_health.Max;
+            s.stat_hunger.Normal.Value = s.stat_hunger.Normal.Max;
+            s.stat_thirst.Normal.Value = s.stat_thirst.Normal.Max;
+            return "다시 일어났어요";
+        }
+
         [ConsoleCommand("rmf_gloss", "Raft More Foods: rmf_gloss <0~1> - 국물 윤기 조정 (개발용)")]
         public static string CmdGloss(string[] args)
         {
@@ -1554,7 +1569,9 @@ namespace RaftMoreFoods
         public static readonly List<KeyValuePair<MeshFilter, string>> applied = new List<KeyValuePair<MeshFilter, string>>();
         static readonly Dictionary<MeshFilter, Mesh> originalMesh = new Dictionary<MeshFilter, Mesh>();
         static readonly Dictionary<MeshFilter, Material[]> originalMats = new Dictionary<MeshFilter, Material[]>();
-        public static readonly Dictionary<string, Vector3> ExtraRot = new Dictionary<string, Vector3>();
+        public static readonly Dictionary<string, Vector3> ExtraRot = new Dictionary<string, Vector3> {
+            // 씨앗 주머니: 묶은 입구가 위로 오게 (청어처럼 손가락으로 집어 늘어뜨림)
+            { "seed_garlic", new Vector3(180, 0, 0) }, { "seed_onion", new Vector3(180, 0, 0) }, { "seed_cabbage", new Vector3(180, 0, 0) }, { "seed_rice", new Vector3(180, 0, 0) } };
         public static readonly Dictionary<string, float> ExtraScale = new Dictionary<string, float>();
 
         public static void ClearGlbCache() { glbCache.Clear(); foreach (var k in matCache.Keys.Where(k => k.StartsWith("glb_")).ToList()) matCache.Remove(k); }
@@ -2264,6 +2281,9 @@ namespace RaftMoreFoods
                             break;
                         case "info":
                             log.AppendLine("INFO " + RmfFollow.LastInfo);
+                            break;
+                        case "revive":
+                            log.AppendLine("REVIVE " + Main.Revive());
                             break;
                         case "restore":
                             if (tps != null) tps.ForceThirdPersonState(false);

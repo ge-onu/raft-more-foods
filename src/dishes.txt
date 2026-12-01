@@ -26,13 +26,13 @@ cold.jumeokbap=1
 cold.sukhoe=1
 
 # 음료: 원래 잔을 숨기고(noglass) 카페 잔 3D(hd_<음료>)로 교체. 크기 = 가장 긴 변
-glass.bananamilk=noglass;hd_bananamilk@0,0.2100,0,0,180,0,0.42
-glass.strawmilk=noglass;hd_strawmilk@0,0.2250,0,0,180,0,0.45
-glass.hwachae=noglass;hd_hwachae@0,0.1711,0,0,180,0,0.42
-glass.lassi=noglass;hd_lassi@0,0.2350,0,0,180,0,0.47
-glass.punch=noglass;hd_punch@0,0.2250,0,0,180,0,0.45
-glass.goldenmilk=noglass;hd_goldenmilk@0,0.1215,0,-25,180,0,0.38
-glass.berryade=noglass;hd_berryade@0,0.2250,0,0,180,0,0.45
+glass.bananamilk=noglass;hd_bananamilk@0,0.1320,0,0,180,0,0.22
+glass.strawmilk=noglass;hd_strawmilk@0,0.0600,0,0,180,0,0.24
+glass.hwachae=noglass;hd_hwachae@0,0.0587,0,0,180,0,0.24
+glass.lassi=noglass;hd_lassi@0,0.1050,0,0,180,0,0.25
+glass.punch=noglass;hd_punch@0,0.0960,0,0,180,0,0.24
+glass.goldenmilk=noglass;hd_goldenmilk@0,0.1551,0,25,0,0,0.36
+glass.berryade=noglass;hd_berryade@0,0.0600,0,0,180,0,0.24
 
 # 국: 국물 원판 자리에 국 내용물 3D(hs_<국>)를 넣음. 단위는 국물 원판 반지름 = 1, keepdisc 를 넣으면 원판도 보임
 soup.maeuntang=hs_maeuntang@0,-0.1776,0,0,180,0,1.9
