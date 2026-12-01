@@ -335,7 +335,7 @@ namespace RaftMoreFoods
         {
             Sprite s;
             if (sprites.TryGetValue(file, out s)) return s;
-            var bytes = GetEmbeddedFileBytes(file + ".png");
+            var bytes = Embedded(file + ".png");
             var tex = new Texture2D(2, 2, TextureFormat.RGBA32, true);
             if (bytes == null || !tex.LoadImage(bytes))
             {
@@ -749,7 +749,7 @@ namespace RaftMoreFoods
         {
             Texture2D t;
             if (soupImages.TryGetValue(id, out t) && t != null) return t;
-            var bytes = DevFile("soup_" + id + ".png") ?? instance.GetEmbeddedFileBytes("soup_" + id + ".png");
+            var bytes = DevFile("soup_" + id + ".png") ?? Embedded("soup_" + id + ".png");
             if (bytes == null) return null;
             t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
             if (!t.LoadImage(bytes)) { Destroy(t); return null; }
@@ -1083,11 +1083,18 @@ namespace RaftMoreFoods
         // 폴더: (Raft 저장 폴더)/RMF_dev  - soup_<id>.png, icon_<id>.png, recipe_<id>.png, settings.txt
         public static string DevDir { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dev"); } }
 
-        // 모드에 들어 있는 모델 파일 목록 (빌드 때 models.txt 로 만듦). 없는 파일을 물어볼 때 오류 로그가 쌓이지 않게 함
-        static HashSet<string> embeddedModels;
-        public static HashSet<string> EmbeddedModels { get {
-            if (embeddedModels == null) { embeddedModels = new HashSet<string>(); try { var b = instance.GetEmbeddedFileBytes("models.txt"); if (b != null) foreach (var l in System.Text.Encoding.UTF8.GetString(b).Split('\n')) if (l.Trim().Length > 0) embeddedModels.Add(l.Trim()); } catch { } }
-            return embeddedModels; } }
+        // 모드에 들어 있는 파일 목록 (빌드 때 files.txt 로 만듦). 없는 파일을 읽으려 하면 모드 로더가 오류로 기록하고
+        // 화면 오른쪽 아래에 "An error occurred!" 알림을 띄우므로, 목록에 있는 파일만 읽음
+        static HashSet<string> embeddedFiles; static bool embeddedListMissing;
+        public static HashSet<string> EmbeddedFiles { get {
+            if (embeddedFiles == null) { embeddedFiles = new HashSet<string>(); try { var b = instance.GetEmbeddedFileBytes("files.txt"); if (b != null) { foreach (var l in System.Text.Encoding.UTF8.GetString(b).Split('\n')) if (l.Trim().Length > 0) embeddedFiles.Add(l.Trim()); } else embeddedListMissing = true; } catch { embeddedListMissing = true; } }
+            return embeddedFiles; } }
+        public static HashSet<string> EmbeddedModels { get { return EmbeddedFiles; } }
+        public static byte[] Embedded(string name)
+        {
+            if (!EmbeddedFiles.Contains(name) && !embeddedListMissing) return null;
+            try { return instance.GetEmbeddedFileBytes(name); } catch { return null; }
+        }
 
         public static byte[] DevFile(string name)
         {
@@ -1102,6 +1109,10 @@ namespace RaftMoreFoods
         public static string DevReload()
         {
             var log = new List<string>();
+            // 예전 모델·그림·재질은 맨 처음에 한 번만 지우고, 아래에서 모두 새로 만듦 (중간에 지우면 방금 만든 것까지 사라짐)
+            PlateRelief.ClearCache();
+            Models.ClearGlbCache();
+            Shapes.ClearCache();
             // 설정
             var st = DevFile("settings.txt");
             Models.LoadDefaultPoses();
@@ -1158,6 +1169,7 @@ namespace RaftMoreFoods
             int soups = 0;
             foreach (var id in discMaterials.Keys.ToList())
             {
+                Texture2D oldT; if (soupImages.TryGetValue(id, out oldT) && oldT != null) { created.Remove(oldT); Destroy(oldT); }
                 soupImages.Remove(id);
                 var t = SoupImage(id);
                 var m = discMaterials[id];
@@ -1183,7 +1195,6 @@ namespace RaftMoreFoods
             }
             if (icons > 0) log.Add("아이콘 " + icons);
             // 재료 모델 다시 적용 (GLB 파일이나 회전·크기 설정이 바뀌었을 수 있음)
-            Models.ClearGlbCache();
             int models = 0;
             foreach (var kv in Models.applied.ToList())
                 if (kv.Key != null) { try { Models.Apply(kv.Key.gameObject, kv.Value); models++; } catch { } }
@@ -1192,6 +1203,9 @@ namespace RaftMoreFoods
             foreach (var kv in Models.SlotModels.ToList()) if (kv.Key != null) { try { Models.ApplySlot(kv.Key, kv.Value); slotN++; } catch { } }
             if (slotN > 0) log.Add("조리대 칸 모양 " + slotN);
             Dishes.ReapplyAll();
+            // 지운 모델·그림이 실제로 메모리에서 빠지도록 정리
+            created.RemoveAll(o => o == null);
+            Resources.UnloadUnusedAssets();
             var msg = "[RaftMoreFoods] 바로 반영: " + (log.Count > 0 ? string.Join(", ", log.ToArray()) : "바뀐 것 없음");
             Debug.Log(msg);
             return msg;
@@ -1600,9 +1614,15 @@ namespace RaftMoreFoods
         // 바로 반영 때 예전 모델·질감·재질을 지워서 메모리가 쌓이지 않게 함
         public static void ClearGlbCache()
         {
+            // 밭에 심긴 작물(plant_*)은 바로 반영 때 다시 만들지 않으므로 그대로 둠
             var seen = new HashSet<GlbModel>();
-            foreach (var g in glbCache.Values) if (g != null && seen.Add(g)) { if (g.mesh != null) Object.Destroy(g.mesh); if (g.tex != null) Object.Destroy(g.tex); }
-            glbCache.Clear();
+            foreach (var kv in glbCache.ToList())
+            {
+                if (kv.Key.StartsWith("plant_")) continue;
+                var g = kv.Value;
+                if (g != null && seen.Add(g)) { if (g.mesh != null) Object.Destroy(g.mesh); if (g.tex != null) Object.Destroy(g.tex); }
+                glbCache.Remove(kv.Key);
+            }
             foreach (var k in matCache.Keys.Where(k => k.StartsWith("glb_")).ToList()) { if (matCache[k] != null) Object.Destroy(matCache[k]); matCache.Remove(k); }
         }
 
@@ -1643,7 +1663,7 @@ namespace RaftMoreFoods
             Poses.Clear(); Snap.Clear();
             try
             {
-                var b = Main.instance.GetEmbeddedFileBytes("poses.txt");
+                var b = Main.Embedded("poses.txt");
                 if (b != null) foreach (var line in System.Text.Encoding.UTF8.GetString(b).Split('\n')) ParsePoseLine(line);
             }
             catch { }
@@ -1677,7 +1697,7 @@ namespace RaftMoreFoods
             if (glbCache.TryGetValue(id, out g)) return g;
             string file; if (!GlbAlias.TryGetValue(id, out file)) file = id;
             if (file != id) { g = LoadGlb(file); glbCache[id] = g; return g; }
-            var bytes = Main.DevFile("model_" + id + ".glb") ?? (Main.EmbeddedModels.Contains("model_" + id + ".glb") ? Main.instance.GetEmbeddedFileBytes("model_" + id + ".glb") : null);
+            var bytes = Main.DevFile("model_" + id + ".glb") ?? Main.Embedded("model_" + id + ".glb");
             g = bytes != null ? Glb.Load(bytes, "RMF_Glb_" + id) : null;
             glbCache[id] = g;
             return g;
@@ -2354,14 +2374,14 @@ namespace RaftMoreFoods
         static readonly Dictionary<MeshFilter, Mesh> origMesh = new Dictionary<MeshFilter, Mesh>();
         static readonly Dictionary<MeshFilter, Material[]> origMats = new Dictionary<MeshFilter, Material[]>();
         static readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
-        public static void ClearCache() { texCache.Clear(); }
+        public static void ClearCache() { foreach (var t in texCache.Values) if (t != null) Object.Destroy(t); texCache.Clear(); }
 
         // 기본 배치(src/dishes.txt): compose.<요리>=..., glass.<음료>=...
         public static void LoadDefaults()
         {
             try
             {
-                var b = Main.instance.GetEmbeddedFileBytes("dishes.txt");
+                var b = Main.Embedded("dishes.txt");
                 if (b == null) return;
                 foreach (var raw in System.Text.Encoding.UTF8.GetString(b).Split('\n'))
                 {
@@ -2392,7 +2412,7 @@ namespace RaftMoreFoods
         {
             Texture2D t;
             if (texCache.TryGetValue(id, out t) && t != null) return t;
-            var bytes = Main.DevFile("food_" + id + ".png") ?? Main.instance.GetEmbeddedFileBytes("food_" + id + ".png");
+            var bytes = Main.DevFile("food_" + id + ".png") ?? Main.Embedded("food_" + id + ".png");
             if (bytes == null) return null;
             t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
             if (!t.LoadImage(bytes)) return null;
@@ -2563,7 +2583,7 @@ namespace RaftMoreFoods
         {
             Texture2D t;
             if (texCache.TryGetValue(name, out t) && t != null) return t;
-            var bytes = Main.DevFile("tex_" + name + ".png") ?? Main.instance.GetEmbeddedFileBytes("tex_" + name + ".png");
+            var bytes = Main.DevFile("tex_" + name + ".png") ?? Main.Embedded("tex_" + name + ".png");
             if (bytes == null) return null;
             t = new Texture2D(2, 2, TextureFormat.RGBA32, true);
             if (!t.LoadImage(bytes)) return null;
@@ -3009,9 +3029,6 @@ namespace RaftMoreFoods
         public static void ReapplyAll()
         {
             foreach (var kv in Drinks.ToList()) if (kv.Key != null) { ApplyDrink(kv.Key, kv.Value); ApplyGlass(kv.Key, kv.Value); }
-            PlateRelief.ClearCache();
-            Models.ClearGlbCache();
-            Shapes.ClearCache();
             foreach (var kv in Plates.ToList()) if (kv.Key != null) { if (!PlateRelief.Apply(kv.Key, kv.Value)) Models.ApplyFlat(kv.Key, kv.Value); }
         }
     }
