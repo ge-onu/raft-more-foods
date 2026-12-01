@@ -130,9 +130,9 @@ namespace RaftMoreFoods
         // 음료 손 모양: 원래 게임의 비슷한 음료 잔(장식 포함)을 빌리고, 음료 색만 바꿈
         public static readonly Dictionary<string, string[]> DrinkLooks = new Dictionary<string, string[]>()
         {
-            { "bananamilk", new[] { "PlasticBottle_Water|DrinkingGlass_Mangonana", "F2E3B0" } },
+            { "bananamilk", new[] { "Claybowl_VegetableSoup|DrinkingGlass_Mangonana", "F2E3B0" } },
             { "strawmilk",  new[] { "PlasticBottle_Water|DrinkingGlass_StrawberryColada", "F3B8C8" } },
-            { "hwachae",    new[] { "PlasticBottle_Water|DrinkingGlass_RedMelon", "E8606A" } },
+            { "hwachae",    new[] { "Claybowl_VegetableSoup|DrinkingGlass_RedMelon", "E8606A" } },
             { "lassi",      new[] { "PlasticBottle_Water|DrinkingGlass_Mangonana", "F2B040" } },
             { "punch",      new[] { "PlasticBottle_Water|DrinkingGlass_SimpleSmoothie", "F5D35A" } },
             { "goldenmilk", new[] { "DrinkingGlass_Mangonana|DrinkingGlass_SimpleSmoothie", "E0A22C" } },
@@ -906,6 +906,29 @@ namespace RaftMoreFoods
             m.DisableKeyword("_GLOSSYREFLECTIONS_OFF");
         }
 
+        // 아이템 보호: 모드가 켜진 채 월드를 열 때마다 마지막 저장본(-Latest)을 RMF_backups 에 따로 복사 (월드별 최근 10개 유지)
+        // 모드 없이(원래 게임으로) 같은 월드를 열고 저장하면 모드 아이템이 빠진 채 저장되므로, 그때 이 백업으로 되돌릴 수 있음
+        public override void WorldEvent_WorldLoaded()
+        {
+            try { BackupWorld(); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 월드 백업 실패: " + e.Message); }
+        }
+        public static string BackupWorld()
+        {
+            var world = SaveAndLoad.CurrentGameFileName;
+            if (string.IsNullOrEmpty(world) || string.IsNullOrEmpty(SaveAndLoad.WorldPath)) return "월드 정보 없음";
+            var wdir = System.IO.Path.Combine(SaveAndLoad.WorldPath, world);
+            if (!System.IO.Directory.Exists(wdir)) return "월드 폴더 없음";
+            var latest = System.IO.Directory.GetDirectories(wdir).Where(d => d.EndsWith("-Latest")).OrderByDescending(d => System.IO.Directory.GetLastWriteTime(d)).FirstOrDefault();
+            if (latest == null) return "최신 저장본 없음";
+            var root = System.IO.Path.Combine(Application.persistentDataPath, "RMF_backups", world);
+            var dst = System.IO.Path.Combine(root, DateTime.Now.ToString("yyyy.MM.dd-HH.mm.ss") + "_" + System.IO.Path.GetFileName(latest));
+            System.IO.Directory.CreateDirectory(dst);
+            foreach (var f in System.IO.Directory.GetFiles(latest)) System.IO.File.Copy(f, System.IO.Path.Combine(dst, System.IO.Path.GetFileName(f)), true);
+            foreach (var old in System.IO.Directory.GetDirectories(root).OrderByDescending(d => d).Skip(10)) { try { System.IO.Directory.Delete(old, true); } catch { } }
+            Debug.Log("[RaftMoreFoods] 월드 백업: " + dst);
+            return dst;
+        }
+
         // 쓰러진 캐릭터를 그 자리에서 일으킴 (인벤토리 유지). 어려움 모드에서 혼자 쓰러졌을 때용
         [ConsoleCommand("rmf_revive", "Raft More Foods: rmf_revive - 쓰러진 캐릭터를 인벤토리 그대로 그 자리에서 일으켜요")]
         public static string CmdRevive(string[] args) { return Revive(); }
@@ -1571,7 +1594,7 @@ namespace RaftMoreFoods
         static readonly Dictionary<MeshFilter, Material[]> originalMats = new Dictionary<MeshFilter, Material[]>();
         public static readonly Dictionary<string, Vector3> ExtraRot = new Dictionary<string, Vector3> {
             // 씨앗 주머니: 묶은 입구가 위로 오게 (청어처럼 손가락으로 집어 늘어뜨림)
-            { "seed_garlic", new Vector3(180, 0, 0) }, { "seed_onion", new Vector3(180, 0, 0) }, { "seed_cabbage", new Vector3(180, 0, 0) }, { "seed_rice", new Vector3(180, 0, 0) } };
+            { "seed_garlic", new Vector3(180, -90, 0) }, { "seed_onion", new Vector3(180, -90, 0) }, { "seed_cabbage", new Vector3(180, -90, 0) }, { "seed_rice", new Vector3(180, -90, 0) } };
         public static readonly Dictionary<string, float> ExtraScale = new Dictionary<string, float>();
 
         public static void ClearGlbCache() { glbCache.Clear(); foreach (var k in matCache.Keys.Where(k => k.StartsWith("glb_")).ToList()) matCache.Remove(k); }

@@ -30,6 +30,13 @@ A mod for **Raft** (Steam) that adds 40 new dishes, mostly Korean home cooking, 
 
 In multiplayer, **every player needs the same version** of the mod.
 
+## Protecting your items (please read)
+
+- If you open a world that used this mod **without the mod (plain Raft) and it saves**, the base game does not know the mod's items (new ingredients, dishes, recipe papers) and saves the world without them. This is how the base game behaves with every Raft mod.
+- Always launch the game through the mod loader (RML), and only one copy. Launching Raft directly from Steam does not load mods.
+- To help, this mod copies the latest save to `%USERPROFILE%\AppData\LocalLow\Redbeet Interactive\Raft\RMF_backups\<world name>\` every time a world is opened (last 10 per world). If items went missing, close the game and copy a backup back over the world's `-Latest` save folder.
+- Knocked out alone on Hard? Type `rmf_revive` in the F10 console to get back up with your inventory.
+
 ## Console commands (F10)
 
 These are for testing.

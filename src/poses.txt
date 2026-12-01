@@ -25,7 +25,7 @@ tp.grilled_tuna=0,0,0,0,0,0,0.3
 fp.grilled_shrimp=0,0,0,0,0,0,0.6
 tp.grilled_shrimp=0,0,0,0,0,0,0.7
 # 씨앗 주머니: 손가락으로 끈을 집어 늘어뜨림
-fp.seed_garlic=-0.05,0.07,0,0,0,0,0.5
-fp.seed_onion=-0.05,0.07,0,0,0,0,0.5
-fp.seed_cabbage=-0.05,0.07,0,0,0,0,0.5
-fp.seed_rice=-0.05,0.07,0,0,0,0,0.5
+fp.seed_garlic=0.0,0.04,0,0,0,0,0.5
+fp.seed_onion=0.0,0.04,0,0,0,0,0.5
+fp.seed_cabbage=0.0,0.04,0,0,0,0,0.5
+fp.seed_rice=0.0,0.04,0,0,0,0,0.5
