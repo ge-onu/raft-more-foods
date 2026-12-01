@@ -61,6 +61,7 @@ namespace RaftMoreFoods
             new IngDef(23110, "seed_garlic",  "마늘 씨앗", "밭에 심으면 마늘이 자라요.", "Raw_Beet", "Raw_Beet", false),
             new IngDef(23111, "seed_onion",   "양파 씨앗", "밭에 심으면 양파가 자라요.", "Raw_Beet", "Raw_Beet", false),
             new IngDef(23112, "seed_cabbage", "배추 씨앗", "밭에 심으면 배추가 자라요.", "Raw_Beet", "Raw_Beet", false),
+            new IngDef(23117, "seed_rice",    "볍씨",      "밭에 심으면 벼가 자라 쌀을 거둘 수 있어요.", "Raw_Beet", "Raw_Beet", false),
         };
 
         // 석쇠 구이: 날 해산물 -> 구운 해산물 (원본 날생선의 구이 결과를 바탕으로)
@@ -77,6 +78,7 @@ namespace RaftMoreFoods
             new CropDef("seed_garlic", "garlic", "Plant_Beet"),
             new CropDef("seed_onion", "onion", "Plant_Beet"),
             new CropDef("seed_cabbage", "cabbage", "Plant_Beet"),
+            new CropDef("seed_rice", "rice", "Plant_Beet"),
         };
 
         static string[] C(string items, int n) { return new[] { items, n.ToString() }; }
@@ -462,7 +464,7 @@ namespace RaftMoreFoods
                 Grill.Pairs.Add(new KeyValuePair<Item_Base, Item_Base>(rawTpl, raw));
             }
             // 채소·곡물은 원본(감자·사탕무)의 구이 결과를 지움 (석쇠에 못 올림)
-            foreach (var id in new[] { "rice", "flour", "garlic", "onion", "cabbage", "seed_garlic", "seed_onion", "seed_cabbage", "laver" })
+            foreach (var id in new[] { "rice", "flour", "garlic", "onion", "cabbage", "seed_garlic", "seed_onion", "seed_cabbage", "seed_rice", "laver" })
             {
                 Item_Base it;
                 if (newItems.TryGetValue(id, out it) && it != null) Traverse.Create(it.settings_cookable).Field("cookingResult").SetValue(new Cost(null, 0));
@@ -807,11 +809,18 @@ namespace RaftMoreFoods
             disc.localRotation = Quaternion.Euler(0f, DiscRotation, 0f);
         }
 
+        // 국 건더기 3D: soup.<요리>=조각@x,y,z,rx,ry,rz,크기;... (국물 원판 기준 단위, 반지름 1). keepdisc 가 있으면 국물 원판도 그대로 보임
+        public static readonly Dictionary<string, string> SoupCompose = new Dictionary<string, string>();
+        public static readonly List<KeyValuePair<GameObject, KeyValuePair<string, UseItemController>>> Bowls = new List<KeyValuePair<GameObject, KeyValuePair<string, UseItemController>>>();
+        public static void ReapplyBowls() { Bowls.RemoveAll(x => x.Key == null); foreach (var kv in Bowls.ToList()) { try { ApplyBowlLook(kv.Key, kv.Value.Key, kv.Value.Value); } catch { } } }
+
         public static void ApplyBowlLook(GameObject obj, string id, UseItemController controller)
         {
             var mf = obj.GetComponentInChildren<MeshFilter>(true);
             var rend = mf != null ? mf.GetComponent<Renderer>() : null;
             if (mf == null || rend == null || mf.sharedMesh == null) return;
+            if (!Bowls.Any(x => x.Key == obj)) Bowls.Add(new KeyValuePair<GameObject, KeyValuePair<string, UseItemController>>(obj, new KeyValuePair<string, UseItemController>(id, controller)));
+            foreach (Transform ch in mf.transform.Cast<Transform>().ToList()) if (ch.name == "RMF_SoupDisc") { discs.RemoveAll(x => x.Key == ch); Object.DestroyImmediate(ch.gameObject); }
             var mats = rend.sharedMaterials;
             Material bowlMat = null;
             // 빈 그릇 모델로 바꿔서, 원본 국물 면의 볼록한 덩어리가 아예 없게 함
@@ -856,6 +865,12 @@ namespace RaftMoreFoods
             var b = mf.sharedMesh.bounds;
             PlaceDisc(go.transform, b);
             discs.Add(new KeyValuePair<Transform, Bounds>(go.transform, b));
+            string sspec;
+            if (SoupCompose.TryGetValue(id, out sspec) && !string.IsNullOrEmpty(sspec))
+            {
+                Shapes.BuildCompose(go.transform, sspec, Vector3.zero, go.layer, bowlMat);
+                if (!sspec.Split(';').Any(x => x.Trim() == "keepdisc")) r.enabled = false;
+            }
         }
 
         static MeshFilter EmptyBowlModel(UseItemController controller)
@@ -1023,6 +1038,12 @@ namespace RaftMoreFoods
         // 폴더: (Raft 저장 폴더)/RMF_dev  - soup_<id>.png, icon_<id>.png, recipe_<id>.png, settings.txt
         public static string DevDir { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dev"); } }
 
+        // 모드에 들어 있는 모델 파일 목록 (빌드 때 models.txt 로 만듦). 없는 파일을 물어볼 때 오류 로그가 쌓이지 않게 함
+        static HashSet<string> embeddedModels;
+        public static HashSet<string> EmbeddedModels { get {
+            if (embeddedModels == null) { embeddedModels = new HashSet<string>(); try { var b = instance.GetEmbeddedFileBytes("models.txt"); if (b != null) foreach (var l in System.Text.Encoding.UTF8.GetString(b).Split('\n')) if (l.Trim().Length > 0) embeddedModels.Add(l.Trim()); } catch { } }
+            return embeddedModels; } }
+
         public static byte[] DevFile(string name)
         {
             try
@@ -1058,6 +1079,7 @@ namespace RaftMoreFoods
                     else if (k == "drinkprops") Dishes.DrinkProps = v;
                     else if (k.StartsWith("compose.")) PlateRelief.Compose[k.Substring(8)] = v;
                     else if (k.StartsWith("glass.")) Dishes.GlassCompose[k.Substring(6)] = v;
+                    else if (k.StartsWith("soup.")) SoupCompose[k.Substring(5)] = v;
                     else if (k.StartsWith("cold.")) { if (v == "1") PlateRelief.Cold.Add(k.Substring(5)); else PlateRelief.Cold.Remove(k.Substring(5)); }
                     else if (k.StartsWith("heap.")) { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) PlateRelief.Heap[k.Substring(5)] = hv; }
                     else if (k == "foodr" || k == "basey" || k == "lift") { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) { if (k == "foodr") PlateRelief.FoodR = hv; else if (k == "basey") PlateRelief.BaseY = hv; else PlateRelief.Lift = hv; } }
@@ -1086,6 +1108,7 @@ namespace RaftMoreFoods
                 log.Add("설정");
             }
             foreach (var kv in discs) if (kv.Key != null) PlaceDisc(kv.Key, kv.Value);
+            try { ReapplyBowls(); } catch { }
             // 국물 그림 (밝기 설정이 바뀌었을 수 있으니 모두 다시)
             int soups = 0;
             foreach (var id in discMaterials.Keys.ToList())
@@ -1320,7 +1343,13 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, Mesh> meshCache = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
         static readonly string[] ids = { "shrimp", "squid", "octopus", "tuna", "rice", "flour", "garlic", "onion", "cabbage", "seed_garlic", "seed_onion", "seed_cabbage" };
-        public static bool Has(string id) { return ids.Contains(id) || GlbAlias.ContainsKey(id) || Main.DevFile("model_" + id + ".glb") != null || Main.instance.GetEmbeddedFileBytes("model_" + id + ".glb") != null; }
+        static readonly Dictionary<string, bool> hasCache = new Dictionary<string, bool>();
+        public static bool Has(string id)
+        {
+            if (ids.Contains(id) || GlbAlias.ContainsKey(id) || Main.DevFile("model_" + id + ".glb") != null) return true;
+            bool b; if (!hasCache.TryGetValue(id, out b)) { b = Main.EmbeddedModels.Contains("model_" + id + ".glb"); hasCache[id] = b; }
+            return b;
+        }
 
         // ---- 메시 조립 ----
         class Builder
@@ -1583,10 +1612,10 @@ namespace RaftMoreFoods
         }
 
         // 구운 해산물은 날 모델을 쓰고 색만 굽힌 색으로
-        public static readonly Dictionary<string, string> GlbAlias = new Dictionary<string, string> { { "grilled_squid", "squid" }, { "grilled_shrimp", "shrimp" }, { "grilled_octopus", "octopus" }, { "grilled_tuna", "tuna" } };
+        // 구운 해산물은 이제 전용 GLB(grilled_*.glb)가 있어 별칭을 쓰지 않음
+        public static readonly Dictionary<string, string> GlbAlias = new Dictionary<string, string>();
         public static readonly Dictionary<string, Color> Tint = new Dictionary<string, Color> {
-            { "grilled_squid", new Color(1.0f, 0.78f, 0.55f) }, { "grilled_shrimp", new Color(1.0f, 0.62f, 0.45f) },
-            { "grilled_octopus", new Color(0.85f, 0.55f, 0.42f) }, { "grilled_tuna", new Color(0.78f, 0.6f, 0.45f) } };
+            { "cabbage", new Color(0.86f, 0.9f, 0.82f) } };
 
         public static GlbModel LoadGlb(string id)
         {
@@ -1594,7 +1623,7 @@ namespace RaftMoreFoods
             if (glbCache.TryGetValue(id, out g)) return g;
             string file; if (!GlbAlias.TryGetValue(id, out file)) file = id;
             if (file != id) { g = LoadGlb(file); glbCache[id] = g; return g; }
-            var bytes = Main.DevFile("model_" + id + ".glb") ?? Main.instance.GetEmbeddedFileBytes("model_" + id + ".glb");
+            var bytes = Main.DevFile("model_" + id + ".glb") ?? (Main.EmbeddedModels.Contains("model_" + id + ".glb") ? Main.instance.GetEmbeddedFileBytes("model_" + id + ".glb") : null);
             g = bytes != null ? Glb.Load(bytes, "RMF_Glb_" + id) : null;
             glbCache[id] = g;
             return g;
@@ -2282,6 +2311,7 @@ namespace RaftMoreFoods
                     var k = line.Substring(0, line.IndexOf('=')).Trim(); var v = line.Substring(line.IndexOf('=') + 1).Trim();
                     if (k.StartsWith("compose.")) Compose[k.Substring(8)] = v;
                     else if (k.StartsWith("glass.")) Dishes.GlassCompose[k.Substring(6)] = v;
+                    else if (k.StartsWith("soup.")) Main.SoupCompose[k.Substring(5)] = v;
                 }
             }
             catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] dishes.txt 읽기 실패: " + e.Message); }
@@ -2762,7 +2792,7 @@ namespace RaftMoreFoods
             string spec; GlassCompose.TryGetValue(id, out spec);
             var tex = Shapes.Tex("drink_" + id);
             if (string.IsNullOrEmpty(spec) && tex == null) return;
-            var mf = obj.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => gOrig.ContainsKey(x)) ?? obj.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && !x.name.StartsWith("RMF_")).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            var mf = obj.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => gOrig.ContainsKey(x)) ?? obj.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && !x.name.StartsWith("RMF_Glass") && !x.name.StartsWith("RMF_Food") && !x.name.StartsWith("RMF_Icon")).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
             if (mf == null) return;
             var rend = mf.GetComponent<Renderer>();
             if (!gOrig.ContainsKey(mf)) { gOrig[mf] = mf.sharedMesh; gOrigMats[mf] = rend.sharedMaterials; }
@@ -3465,6 +3495,7 @@ namespace RaftMoreFoods
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_garlic", Random.Range(1, 3));
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_onion", Random.Range(1, 3));
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_cabbage", Random.Range(1, 3));
+            if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_rice", Random.Range(1, 3));
         }
     }
 
