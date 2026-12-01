@@ -58,10 +58,10 @@ namespace RaftMoreFoods
             new IngDef(23107, "garlic",  "마늘",    "밭에서 기른 마늘.", "Raw_Potato", "Raw_Potato", false),
             new IngDef(23108, "onion",   "양파",    "밭에서 기른 양파.", "Raw_Beet", "Raw_Beet", false),
             new IngDef(23109, "cabbage", "배추",    "밭에서 기른 배추. 김치찌개 재료.", "Raw_Beet", "Raw_Beet", false),
-            new IngDef(23110, "seed_garlic",  "마늘 씨앗", "밭에 심으면 마늘이 자라요.", "Raw_Beet", "Raw_Beet", false),
-            new IngDef(23111, "seed_onion",   "양파 씨앗", "밭에 심으면 양파가 자라요.", "Raw_Beet", "Raw_Beet", false),
-            new IngDef(23112, "seed_cabbage", "배추 씨앗", "밭에 심으면 배추가 자라요.", "Raw_Beet", "Raw_Beet", false),
-            new IngDef(23117, "seed_rice",    "볍씨",      "밭에 심으면 벼가 자라 쌀을 거둘 수 있어요.", "Raw_Beet", "Raw_Beet", false),
+            new IngDef(23110, "seed_garlic",  "마늘 씨앗", "밭에 심으면 마늘이 자라요.", "Raw_Beet", "Raw_Herring", false),
+            new IngDef(23111, "seed_onion",   "양파 씨앗", "밭에 심으면 양파가 자라요.", "Raw_Beet", "Raw_Herring", false),
+            new IngDef(23112, "seed_cabbage", "배추 씨앗", "밭에 심으면 배추가 자라요.", "Raw_Beet", "Raw_Herring", false),
+            new IngDef(23117, "seed_rice",    "볍씨",      "밭에 심으면 벼가 자라 쌀을 거둘 수 있어요.", "Raw_Beet", "Raw_Herring", false),
         };
 
         // 석쇠 구이: 날 해산물 -> 구운 해산물 (원본 날생선의 구이 결과를 바탕으로)
@@ -130,13 +130,13 @@ namespace RaftMoreFoods
         // 음료 손 모양: 원래 게임의 비슷한 음료 잔(장식 포함)을 빌리고, 음료 색만 바꿈
         public static readonly Dictionary<string, string[]> DrinkLooks = new Dictionary<string, string[]>()
         {
-            { "bananamilk", new[] { "DrinkingGlass_Mangonana|DrinkingGlass_SimpleSmoothie", "F2E3B0" } },
-            { "strawmilk",  new[] { "DrinkingGlass_StrawberryColada|DrinkingGlass_SimpleSmoothie", "F3B8C8" } },
-            { "hwachae",    new[] { "DrinkingGlass_RedMelon|DrinkingGlass_StrawberryColada", "E8606A" } },
-            { "lassi",      new[] { "DrinkingGlass_Mangonana|DrinkingGlass_SimpleSmoothie", "F2B040" } },
-            { "punch",      new[] { "DrinkingGlass_SimpleSmoothie|DrinkingGlass_Mangonana", "F5D35A" } },
+            { "bananamilk", new[] { "PlasticBottle_Water|DrinkingGlass_Mangonana", "F2E3B0" } },
+            { "strawmilk",  new[] { "PlasticBottle_Water|DrinkingGlass_StrawberryColada", "F3B8C8" } },
+            { "hwachae",    new[] { "PlasticBottle_Water|DrinkingGlass_RedMelon", "E8606A" } },
+            { "lassi",      new[] { "PlasticBottle_Water|DrinkingGlass_Mangonana", "F2B040" } },
+            { "punch",      new[] { "PlasticBottle_Water|DrinkingGlass_SimpleSmoothie", "F5D35A" } },
             { "goldenmilk", new[] { "DrinkingGlass_Mangonana|DrinkingGlass_SimpleSmoothie", "E0A22C" } },
-            { "berryade",   new[] { "DrinkingGlass_RedbeetShot|DrinkingGlass_StrawberryColada", "C8304E" } },
+            { "berryade",   new[] { "PlasticBottle_Water|DrinkingGlass_RedbeetShot", "C8304E" } },
         };
 
         // 그릇 종류별 원본 요리 (아이템 설정과 손에 든 모습을 빌려 옴)
@@ -508,6 +508,13 @@ namespace RaftMoreFoods
                 string[] dl;
                 if (Data.DrinkLooks.TryGetValue(d.id, out dl))
                     foreach (var tn in dl[0].Split('|')) { var hv = ItemManager.GetItemByName(tn) ?? ItemManager.GetAllItems().FirstOrDefault(x => x != null && string.Equals(x.UniqueName, tn, StringComparison.OrdinalIgnoreCase)); if (hv != null) { heldTpl = hv; break; } }
+                if (heldTpl != null && heldTpl != tpl && !heldTpl.UniqueName.StartsWith("DrinkingGlass"))
+                {
+                    // 손잡이 없는 카페 잔: 원래 유리컵(손잡이 쥐기) 대신 물병을 쥐는 손 모양
+                    var tu = Traverse.Create(item.settings_usable);
+                    tu.Field("animationOnSelect").SetValue(heldTpl.settings_usable.AnimationOnSelect);
+                    tu.Field("forceAnimationIndex").SetValue(heldTpl.settings_usable.ForceAnimationIndex);
+                }
                 heldSpecs.Add(new HeldSpec() { item = item, template = heldTpl, buffSource = buffSrc, soupId = d.container == "bowl" ? d.id : null, isDish = true });
                 RAPI.RegisterItem(item);
 
@@ -1563,7 +1570,7 @@ namespace RaftMoreFoods
         public static readonly HashSet<string> DefaultSnap = new HashSet<string>();
         // 들기 동작을 빌려 올 아이템: 감자·비트·해조류는 3인칭에서 물체 자체를 이름으로 움직여서, 복제본이 손에 안 붙음.
         // 생선 들기 동작은 손이 물체 쪽으로 오므로 복제본도 손에 붙음.
-        public static readonly Dictionary<string, string> AnimFrom = new Dictionary<string, string>();
+        public static readonly Dictionary<string, string> AnimFrom = new Dictionary<string, string> { { "seed_garlic", "Raw_Herring" }, { "seed_onion", "Raw_Herring" }, { "seed_cabbage", "Raw_Herring" }, { "seed_rice", "Raw_Herring" } };
 
         public static void ApplyAnim(string id, string fromName)
         {
@@ -2802,6 +2809,7 @@ namespace RaftMoreFoods
             foreach (var ic in obj.GetComponentsInChildren<RmfIconCard>(true)) Object.Destroy(ic);
             // noglass: 원래 잔을 전부 숨기고 새 잔(GLB)만 보여 줌
             bool noGlass = !string.IsNullOrEmpty(spec) && spec.Split(';').Any(x => x.Trim() == "noglass");
+            if (noGlass) foreach (var r0 in obj.GetComponentsInChildren<Renderer>(true)) if (!(r0 is ParticleSystemRenderer) && !r0.name.StartsWith("RMF_Food") && !r0.name.StartsWith("RMF_Glass")) r0.enabled = false;
             for (int i = 0; i < mats.Length && !noGlass; i++)
             {
                 if (mats[i] == null || mats[i].name.Contains("Topping")) continue;
