@@ -1597,7 +1597,14 @@ namespace RaftMoreFoods
             { "seed_garlic", new Vector3(180, -90, 0) }, { "seed_onion", new Vector3(180, -90, 0) }, { "seed_cabbage", new Vector3(180, -90, 0) }, { "seed_rice", new Vector3(180, -90, 0) } };
         public static readonly Dictionary<string, float> ExtraScale = new Dictionary<string, float>();
 
-        public static void ClearGlbCache() { glbCache.Clear(); foreach (var k in matCache.Keys.Where(k => k.StartsWith("glb_")).ToList()) matCache.Remove(k); }
+        // 바로 반영 때 예전 모델·질감·재질을 지워서 메모리가 쌓이지 않게 함
+        public static void ClearGlbCache()
+        {
+            var seen = new HashSet<GlbModel>();
+            foreach (var g in glbCache.Values) if (g != null && seen.Add(g)) { if (g.mesh != null) Object.Destroy(g.mesh); if (g.tex != null) Object.Destroy(g.tex); }
+            glbCache.Clear();
+            foreach (var k in matCache.Keys.Where(k => k.StartsWith("glb_")).ToList()) { if (matCache[k] != null) Object.Destroy(matCache[k]); matCache.Remove(k); }
+        }
 
         // 손에 든 자세: 1인칭(fp)·3인칭(tp)별 위치(원본 기준 m)·회전(도)·크기(배)
         public struct Pose
@@ -1806,6 +1813,7 @@ namespace RaftMoreFoods
                 Main.created.Add(m);
                 foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is ParticleSystemRenderer) && r != rend) r.enabled = false;
                 foreach (Transform ch in mf.transform) if (ch.name.StartsWith("RMF_Model_")) Object.Destroy(ch.gameObject);
+                if (mf.sharedMesh != null && mf.sharedMesh.name.EndsWith("_fit")) { Main.created.Remove(mf.sharedMesh); Object.Destroy(mf.sharedMesh); }
                 mf.sharedMesh = m;
                 rend.enabled = true;
                 var key = "glb_" + id;
@@ -2543,7 +2551,13 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, Texture2D> texCache = new Dictionary<string, Texture2D>();
         static readonly Dictionary<string, Mesh> meshCache = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> matCache = new Dictionary<string, Material>();
-        public static void ClearCache() { texCache.Clear(); meshCache.Clear(); matCache.Clear(); }
+        public static void ClearCache()
+        {
+            foreach (var t in texCache.Values) if (t != null) Object.Destroy(t);
+            foreach (var m in meshCache.Values) if (m != null) Object.Destroy(m);
+            foreach (var m in matCache.Values) if (m != null) Object.Destroy(m);
+            texCache.Clear(); meshCache.Clear(); matCache.Clear();
+        }
 
         public static Texture2D Tex(string name)
         {
