@@ -251,6 +251,7 @@ namespace RaftMoreFoods
         public void Start()
         {
             instance = this;
+            try { StartCoroutine(AutoUpdate.Run(version)); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 업데이트 확인 시작 실패: " + e.Message); }
             prefabHolder = new GameObject("RaftMoreFoods_Prefabs").transform;
             prefabHolder.gameObject.SetActive(false);
             DontDestroyOnLoad(prefabHolder.gameObject);
@@ -3498,6 +3499,13 @@ namespace RaftMoreFoods
                     else
                         Object.DestroyImmediate(pc);
                 }
+                // 씨앗인데 심기 기능이 없으면(청어처럼 집어 드는 손 모양을 빌려 와서 사탕무의 심기 기능이 없어진 경우) 직접 붙임
+                if (spec.crop != null && obj.GetComponentInChildren<PlantComponent>(true) == null)
+                {
+                    var npc = obj.AddComponent<PlantComponent>();
+                    Traverse.Create(npc).Field("plantPrefab").SetValue(spec.crop.plant);
+                    Traverse.Create(npc).Field("plantManager").SetValue(__instance.PlantManager);
+                }
 
                 // 버프 요리: 원본 버프 요리의 버프를 복사
                 if (spec.buffSource != null)
@@ -3631,4 +3639,63 @@ namespace RaftMoreFoods
         }
     }
 
+
+    // 자동 업데이트: 게임을 켤 때 GitHub에 올린 최신 버전을 확인하고, 새 버전이면 mods 폴더의 모드 파일을 바꿔 둠
+    // (모드 로더는 모드 파일을 메모리로 읽어 두므로 켜진 상태에서도 파일을 바꿀 수 있고, 다음 실행 때 적용됨)
+    // 오류는 경고(LogWarning)로만 남김: 오류(LogError)로 남기면 모드 로더가 오른쪽 아래에 오류 알림을 띄움
+    public static class AutoUpdate
+    {
+        public const string VersionUrl = "https://raw.githubusercontent.com/ge-onu/raft-more-foods/main/version.txt";
+        public const string FileUrl = "https://github.com/ge-onu/raft-more-foods/releases/latest/download/RaftMoreFoods.rmod";
+        public static string Status = "";
+
+        static bool Newer(string local, string remote)
+        {
+            try { return new Version(remote.Trim()) > new Version(local.Trim()); } catch { return false; }
+        }
+
+        static void Notify(string text, bool spinning = false, int close = 12)
+        {
+            try { if (HNotify.instance != null) HNotify.instance.AddNotification(spinning ? HNotify.NotificationType.spinning : HNotify.NotificationType.normal, text, close); } catch { }
+            Debug.Log("[RaftMoreFoods] " + text);
+        }
+
+        public static System.Collections.IEnumerator Run(string localVersion)
+        {
+            yield return new WaitForSecondsRealtime(4f);
+            string remote = null;
+            using (var req = UnityEngine.Networking.UnityWebRequest.Get(VersionUrl + "?t=" + DateTime.UtcNow.Ticks))
+            {
+                req.timeout = 15;
+                yield return req.SendWebRequest();
+                if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { Status = "확인 실패: " + req.error; Debug.LogWarning("[RaftMoreFoods] 업데이트 확인 실패: " + req.error); yield break; }
+                remote = req.downloadHandler.text.Trim();
+            }
+            if (!Newer(localVersion, remote)) { Status = "최신 버전 (" + localVersion + ")"; Debug.Log("[RaftMoreFoods] 업데이트 확인: 최신 버전 " + localVersion + " (서버 " + remote + ")"); yield break; }
+
+            Notify("Raft More Foods 새 버전 " + remote + " 을 받는 중이에요...", true, 0);
+            var mods = HLib.path_modsFolder;
+            var tmp = System.IO.Path.Combine(mods, "RaftMoreFoods.rmod.download");
+            using (var req = new UnityEngine.Networking.UnityWebRequest(FileUrl, "GET"))
+            {
+                req.downloadHandler = new UnityEngine.Networking.DownloadHandlerFile(tmp) { removeFileOnAbort = true };
+                req.timeout = 600;
+                yield return req.SendWebRequest();
+                if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { Status = "받기 실패: " + req.error; Debug.LogWarning("[RaftMoreFoods] 새 버전 받기 실패: " + req.error); Notify("Raft More Foods 새 버전을 받지 못했어요. 다음에 게임을 켤 때 다시 시도해요."); yield break; }
+            }
+            try
+            {
+                var info = new System.IO.FileInfo(tmp);
+                bool ok = info.Exists && info.Length > 1000000;
+                if (ok) using (var fsr = System.IO.File.OpenRead(tmp)) { ok = fsr.ReadByte() == 'P' && fsr.ReadByte() == 'K'; }
+                if (!ok) { System.IO.File.Delete(tmp); throw new Exception("받은 파일이 올바르지 않아요"); }
+                var target = System.IO.Directory.GetFiles(mods, "*.rmod").FirstOrDefault(p => System.IO.Path.GetFileName(p).ToLowerInvariant().Contains("raftmorefoods")) ?? System.IO.Path.Combine(mods, "RaftMoreFoods.rmod");
+                System.IO.File.Copy(tmp, target, true);
+                System.IO.File.Delete(tmp);
+                Status = "새 버전 " + remote + " 받음";
+                Notify("Raft More Foods 를 " + remote + " 버전으로 바꿨어요. 게임을 껐다 켜면 적용돼요. (같이 하는 사람도 게임을 다시 켜야 버전이 맞아요)", false, 0);
+            }
+            catch (Exception e) { Status = "바꾸기 실패: " + e.Message; Debug.LogWarning("[RaftMoreFoods] 새 버전으로 바꾸지 못함: " + e.Message); }
+        }
+    }
 }
