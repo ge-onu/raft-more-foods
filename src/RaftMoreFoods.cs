@@ -357,6 +357,15 @@ namespace RaftMoreFoods
             var item = ScriptableObject.CreateInstance<Item_Base>();
             item.Initialize(uniqueIndex, uniqueName, source.MaxUses);
             item.name = uniqueName;
+            // 남은 사용 횟수 막대 색상: 복사하지 않으면 여러 번 먹는 아이템을 칸에 넣을 때 오류(NullReference)가 나서
+            // 모드 로더의 "An error occurred!" 알림이 뜸
+            var grad = source.BarGradient;
+            if (grad == null)
+            {
+                grad = new Gradient();
+                grad.SetKeys(new[] { new GradientColorKey(new Color(0.85f, 0.25f, 0.2f), 0f), new GradientColorKey(new Color(0.55f, 0.8f, 0.3f), 1f) }, new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(1f, 1f) });
+            }
+            Traverse.Create(item).Field("barGradient").SetValue(grad);
             item.settings_buildable = source.settings_buildable.Clone();
             item.settings_consumeable = source.settings_consumeable.Clone();
             item.settings_cookable = source.settings_cookable.Clone();
