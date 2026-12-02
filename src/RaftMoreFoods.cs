@@ -2343,6 +2343,14 @@ namespace RaftMoreFoods
                         case "info":
                             log.AppendLine("INFO " + RmfFollow.LastInfo);
                             break;
+                        case "selfupdate":
+                            // 자동 업데이트 시험: 내 버전을 a[1](기본 0.0.1)로 보고 최신 버전을 받아 봄
+                            Main.instance.StartCoroutine(AutoUpdate.Run(a.Length > 1 ? a[1] : "0.0.1"));
+                            log.AppendLine("SELFUPDATE 시작");
+                            break;
+                        case "updatestatus":
+                            log.AppendLine("UPDATE " + AutoUpdate.Status);
+                            break;
                         case "revive":
                             log.AppendLine("REVIVE " + Main.Revive());
                             break;
