@@ -2061,7 +2061,7 @@ namespace RaftMoreFoods
         Transform hand, handMid;
         bool searched;
 
-        public static string HandBoneName = "";
+        public static string HandBoneName = "DEF-hand_R"; // 3인칭에서 손에 든 재료를 붙일 오른손 뼈
         public static float PalmLerp = 0.6f;
         public static string LastInfo = "";
         string usedBoneName;
@@ -2543,13 +2543,16 @@ namespace RaftMoreFoods
                 if (at.Length > 1) { var ps = at[1].Split(','); for (int i = 0; i < ps.Length && i < 10; i++) float.TryParse(ps[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f[i]); }
                 GameObject g;
                 var nm = at[0].Trim();
+                // 이름!비율 : 모델의 위쪽 비율만 남기고 아래는 평평하게 깎음 (국 건더기를 얇게 써서 원기둥 옆면이 안 보이게). 깎인 바닥이 y=0
+                float cut = 0f; int bang = nm.IndexOf('!');
+                if (bang > 0) { float.TryParse(nm.Substring(bang + 1), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out cut); nm = nm.Substring(0, bang); }
                 if (nm.Contains("(")) g = Piece(nm, baseMat);
                 else
                 {
                     var glb = Models.LoadGlb(nm);
                     if (glb == null) continue;
                     g = new GameObject("RMF_Glb");
-                    g.AddComponent<MeshFilter>().sharedMesh = glb.mesh;
+                    g.AddComponent<MeshFilter>().sharedMesh = cut > 0f && cut < 1f ? CutMesh(nm, glb, cut) : glb.mesh;
                     Color tint; if (!Models.Tint.TryGetValue(nm, out tint)) tint = Color.white;
                     var key = "glb:" + nm;
                     Material pm;
@@ -2586,6 +2589,27 @@ namespace RaftMoreFoods
             foreach (var m in meshCache.Values) if (m != null) Object.Destroy(m);
             foreach (var m in matCache.Values) if (m != null) Object.Destroy(m);
             texCache.Clear(); meshCache.Clear(); matCache.Clear();
+        }
+
+        // 모델 아래쪽을 평평하게 깎은 메시 (위쪽 cut 비율만 남김, 바닥면이 y=0)
+        static Mesh CutMesh(string nm, Models.GlbModel glb, float cut)
+        {
+            var key = nm + "!" + cut.ToString("F3", System.Globalization.CultureInfo.InvariantCulture);
+            Mesh m;
+            if (meshCache.TryGetValue(key, out m) && m != null) return m;
+            var src = glb.mesh; var vs = src.vertices; var ns = src.normals;
+            var b = src.bounds; float plane = b.max.y - b.size.y * cut;
+            for (int i = 0; i < vs.Length; i++)
+            {
+                if (vs[i].y < plane) { vs[i].y = plane; if (ns.Length == vs.Length) ns[i] = Vector3.down; }
+                vs[i].y -= plane;
+            }
+            m = new Mesh { name = src.name + "_cut" };
+            if (vs.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.vertices = vs; m.uv = src.uv; if (ns.Length == vs.Length) m.normals = ns; m.triangles = src.triangles; m.RecalculateBounds();
+            if (ns.Length != vs.Length) m.RecalculateNormals();
+            meshCache[key] = m; Main.created.Add(m);
+            return m;
         }
 
         public static Texture2D Tex(string name)
