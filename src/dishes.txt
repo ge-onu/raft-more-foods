@@ -26,7 +26,7 @@ cold.jumeokbap=1
 cold.sukhoe=1
 
 # 음료: 원래 잔을 숨기고(noglass) 카페 잔 3D(hd_<음료>)로 교체. 크기 = 가장 긴 변
-glass.bananamilk=noglass;hd_bananamilk@0,-0.0010,0,0,180,0,0.17
+glass.bananamilk=noglass;hd_bananamilk@0,0.1400,0,0,180,0,0.16
 glass.strawmilk=noglass;hd_strawmilk@0,0.1050,0,0,180,0,0.21
 glass.hwachae=noglass;hd_hwachae@0.03,0.1059,0,0,180,0,0.26
 glass.lassi=noglass;hd_lassi@0,0.0900,0,0,180,0,0.18
