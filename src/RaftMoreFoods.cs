@@ -130,7 +130,7 @@ namespace RaftMoreFoods
         // 음료 손 모양: 원래 게임의 비슷한 음료 잔(장식 포함)을 빌리고, 음료 색만 바꿈
         public static readonly Dictionary<string, string[]> DrinkLooks = new Dictionary<string, string[]>()
         {
-            { "bananamilk", new[] { "Claybowl_VegetableSoup|DrinkingGlass_Mangonana", "F2E3B0" } },
+            { "bananamilk", new[] { "PlasticBottle_Water|DrinkingGlass_Mangonana", "F2E3B0" } },
             { "strawmilk",  new[] { "PlasticBottle_Water|DrinkingGlass_StrawberryColada", "F3B8C8" } },
             { "hwachae",    new[] { "Claybowl_VegetableSoup|DrinkingGlass_RedMelon", "E8606A" } },
             { "lassi",      new[] { "PlasticBottle_Water|DrinkingGlass_Mangonana", "F2B040" } },
