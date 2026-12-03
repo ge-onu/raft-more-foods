@@ -267,11 +267,15 @@ namespace RaftMoreFoods
                 PlateRelief.LoadDefaults();
                 CollectNeededIngredients();
                 (harmony = new Harmony("com.geonu.raftmorefoods")).PatchAll();
-                var watcher = new GameObject("RMF_DevWatcher");
-                DontDestroyOnLoad(watcher);
-                watcher.AddComponent<RmfDevWatcher>();
-            watcher.AddComponent<RmfDevCmd>();
-                created.Add(watcher);
+                // 0.7.19: 개발용 감시(설정 바로 반영·명령 파일)는 개발 폴더(RMF_dev)가 있는 PC에서만 켬. 일반 사용자에게는 돌지 않음
+                if (System.IO.Directory.Exists(DevDir))
+                {
+                    var watcher = new GameObject("RMF_DevWatcher");
+                    DontDestroyOnLoad(watcher);
+                    watcher.AddComponent<RmfDevWatcher>();
+                    watcher.AddComponent<RmfDevCmd>();
+                    created.Add(watcher);
+                }
                 // 개발 폴더에 설정이 있으면 시작할 때도 반영
                 try { if (System.IO.Directory.Exists(DevDir)) DevReload(); } catch { }
                 Patch_CookingRecipes.Inject();
@@ -1141,6 +1145,40 @@ namespace RaftMoreFoods
             catch { return null; }
         }
 
+        // 0.7.19: tpl. 설정이 바뀌면 손에 드는 물체를 새 원래 아이템에서 다시 복제 (게임을 다시 켜지 않고 시험)
+        static readonly Dictionary<HeldSpec, Item_Base> origTpl = new Dictionary<HeldSpec, Item_Base>();
+        public static int RebuildHeldAll()
+        {
+            var player = RAPI.GetLocalPlayer();
+            if (player == null) return 0;
+            var controller = player.PlayerItemManager.useItemController;
+            var dict = Traverse.Create(controller).Field("connectionDictionary").GetValue<Dictionary<string, ItemConnection>>();
+            int n = 0;
+            foreach (var spec in heldSpecs.ToList())
+            {
+                if (spec.item == null || spec.template == null || !spec.item.UniqueName.StartsWith("RMF_")) continue;
+                var id = spec.item.UniqueName.Substring(4);
+                Item_Base orig; if (!origTpl.TryGetValue(spec, out orig)) orig = spec.template;
+                string tn; var target = Models.TplOverride.TryGetValue(id, out tn) ? (V(tn) ?? orig) : orig;
+                if (target == spec.template) continue;
+                if (!origTpl.ContainsKey(spec)) origTpl[spec] = spec.template;
+                spec.template = target;
+                string af; Models.ApplyAnim(id, target == orig && Models.AnimFrom.TryGetValue(id, out af) ? af : target.UniqueName);
+                try { Traverse.Create(player.PlayerItemManager).Method("SelectUsable", new[] { typeof(Item_Base) }, new object[] { null }).GetValue(); } catch { }
+                var old = controller.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == spec.item.UniqueIndex);
+                if (old != null)
+                {
+                    if (old.obj != null) Destroy(old.obj);
+                    if (old.objs != null) foreach (var o in old.objs) if (o != null) Destroy(o);
+                    controller.allConnections.Remove(old);
+                    if (dict != null) dict.Remove(spec.item.UniqueName);
+                }
+                n++;
+            }
+            if (n > 0) Patch_HeldItems.Prefix(player);
+            return n;
+        }
+
         public static string DevReload()
         {
             var log = new List<string>();
@@ -1178,6 +1216,7 @@ namespace RaftMoreFoods
                     else if (k == "platesub") { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) PlateRelief.PlateSub = (int)hv; }
                     else if (k.StartsWith("flat.")) { float fv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fv)) Models.FlatScale[k.Substring(5)] = fv; }
                     else if (k.StartsWith("anim.")) Models.ApplyAnim(k.Substring(5), v);
+                    else if (Models.ParseExtra(k, v)) { }
                     else if (k == "palmlerp") { float pl; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out pl)) RmfFollow.PalmLerp = pl; }
                     else if (k.StartsWith("rot."))
                     {
@@ -1200,6 +1239,7 @@ namespace RaftMoreFoods
                 log.Add("설정");
             }
             foreach (var kv in discs) if (kv.Key != null) PlaceDisc(kv.Key, kv.Value);
+            try { int rb = RebuildHeldAll(); if (rb > 0) log.Add("손 모양 바꿈 " + rb); } catch (Exception e) { log.Add("손 모양 바꾸기 실패: " + e.Message); }
             try { ReapplyBowls(); } catch { }
             // 국물 그림 (밝기 설정이 바뀌었을 수 있으니 모두 다시)
             int soups = 0;
@@ -1673,6 +1713,22 @@ namespace RaftMoreFoods
         public static readonly HashSet<string> DefaultSnap = new HashSet<string>();
         // 들기 동작을 빌려 올 아이템: 감자·비트·해조류는 3인칭에서 물체 자체를 이름으로 움직여서, 복제본이 손에 안 붙음.
         // 생선 들기 동작은 손이 물체 쪽으로 오므로 복제본도 손에 붙음.
+        // 0.7.19: 손에 드는 모양을 빌려 올 원래 아이템 바꾸기(tpl.<재료>=원래아이템) / 손가락 더 굽히기(curl.<재료>=축x,y,z;엄지,검지,중지,약지,새끼 각도)
+        public static readonly Dictionary<string, string> TplOverride = new Dictionary<string, string>();
+        public static readonly Dictionary<string, float[]> Curl = new Dictionary<string, float[]>();
+        public static bool ParseExtra(string k, string v)
+        {
+            if (k.StartsWith("tpl.")) { TplOverride[k.Substring(4)] = v; return true; }
+            if (k.StartsWith("curl."))
+            {
+                var parts = v.Split(';'); var ax = parts[0].Split(','); var dg = parts.Length > 1 ? parts[1].Split(',') : new string[0];
+                var f = new float[8];
+                for (int i = 0; i < 3 && i < ax.Length; i++) float.TryParse(ax[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f[i]);
+                for (int i = 0; i < 5 && i < dg.Length; i++) float.TryParse(dg[i].Trim(), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out f[3 + i]);
+                Curl[k.Substring(5)] = f; return true;
+            }
+            return false;
+        }
         public static readonly Dictionary<string, string> AnimFrom = new Dictionary<string, string> { { "seed_garlic", "Raw_Herring" }, { "seed_onion", "Raw_Herring" }, { "seed_cabbage", "Raw_Herring" }, { "seed_rice", "Raw_Herring" } };
 
         public static void ApplyAnim(string id, string fromName)
@@ -2127,6 +2183,54 @@ namespace RaftMoreFoods
             catch { }
         }
 
+        // 0.7.19: 손가락 더 굽히기. 애니메이션이 정한 손가락 각도에 curl 각도를 더함(매 프레임, 애니메이션이 안 건드린 뼈는 처음 각도 기준)
+        static readonly string[] fingerKeys = { "thumb", "index", "middle", "ring", "pinky" };
+        List<Transform>[] fingers;
+        readonly Dictionary<Transform, Quaternion> curlBase = new Dictionary<Transform, Quaternion>(), curlSet = new Dictionary<Transform, Quaternion>();
+        void ApplyCurl()
+        {
+            float[] c;
+            if (!Models.Curl.TryGetValue(id, out c)) return;
+            if (player == null) return;
+            if (fingers == null)
+            {
+                fingers = new List<Transform>[5];
+                for (int i = 0; i < 5; i++) fingers[i] = new List<Transform>();
+                foreach (var t in player.GetComponentsInChildren<Transform>(true))
+                {
+                    var n = t.name.ToLowerInvariant();
+                    // 손가락은 ORG- 뼈가 애니메이션으로 움직이고 DEF- 뼈(이름 끝 _R_01 등)는 그 자식으로 따라감 -> ORG- 뼈를 굽힘
+                    if (!n.StartsWith("org-") || !(n.EndsWith("_r") || n.EndsWith(".r"))) continue;
+                    for (int i = 0; i < 5; i++) if (n.Contains(fingerKeys[i])) { fingers[i].Add(t); break; }
+                }
+            }
+            var axis = new Vector3(c[0], c[1], c[2]);
+            if (axis.sqrMagnitude < 0.0001f) return;
+            for (int i = 0; i < 5; i++)
+            {
+                if (c[3 + i] == 0f) continue;
+                foreach (var t in fingers[i])
+                {
+                    Quaternion last;
+                    var cur = t.localRotation;
+                    var bas = curlSet.TryGetValue(t, out last) && Quaternion.Angle(last, cur) < 0.01f ? curlBase[t] : cur;
+                    curlBase[t] = bas;
+                    t.localRotation = bas * Quaternion.AngleAxis(c[3 + i], axis);
+                    curlSet[t] = t.localRotation;
+                }
+            }
+        }
+        public static string FingerInfo(Network_Player player)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var t in player.GetComponentsInChildren<Transform>(true))
+            {
+                var n = t.name.ToLowerInvariant();
+                if (fingerKeys.Any(k => n.Contains(k))) sb.AppendLine(t.name + " <- " + (t.parent != null ? t.parent.name : "-") + " rot=" + t.localEulerAngles.ToString("F0"));
+            }
+            return sb.ToString();
+        }
+
         // 원본 물체는 애니메이션이 이름으로 움직이므로, 복제본을 든 동안 원본을 '보이지 않게 켜 두고' 그 움직임을 그대로 따라감
         readonly List<Renderer> hiddenSrc = new List<Renderer>();
         bool activatedSrc;
@@ -2154,6 +2258,7 @@ namespace RaftMoreFoods
             if (player == null) player = GetComponentInParent<Network_Player>();
             bool tp = player != null && (!player.IsLocalPlayer || (player.currentModel != null && player.currentModel.thirdPersonSettings != null && player.currentModel.thirdPersonSettings.ThirdPersonModel));
             var pose = id != null ? Models.GetPose(id, tp) : Models.Pose.Identity;
+            if (id != null) { try { ApplyCurl(); } catch { } }
             bool doSnap = tp && (id != null ? Models.GetSnap(id, snap) : snap) && player != null;
             transform.localRotation = src.localRotation;
             transform.localScale = src.localScale;
@@ -2247,6 +2352,9 @@ namespace RaftMoreFoods
                             wait = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); break;
                         case "reload":
                             log.AppendLine(Main.DevReload()); wait = 0.5f; break;
+                        case "fingers":
+                            log.AppendLine(RmfFollow.FingerInfo(player));
+                            break;
                         case "bones":
                             {
                                 var root = player.currentModel != null ? player.currentModel.transform : player.transform;
@@ -2455,12 +2563,14 @@ namespace RaftMoreFoods
         {
             try
             {
+                Models.TplOverride.Clear(); Models.Curl.Clear();
                 var b = Main.Embedded("dishes.txt");
                 if (b == null) return;
                 foreach (var raw in System.Text.Encoding.UTF8.GetString(b).Split('\n'))
                 {
                     var line = raw.Trim(); if (line.Length == 0 || line.StartsWith("#") || !line.Contains("=")) continue;
                     var k = line.Substring(0, line.IndexOf('=')).Trim(); var v = line.Substring(line.IndexOf('=') + 1).Trim();
+                    if (Models.ParseExtra(k, v)) continue;
                     if (k.StartsWith("compose.")) Compose[k.Substring(8)] = v;
                     else if (k.StartsWith("glass.")) Dishes.GlassCompose[k.Substring(6)] = v;
                     else if (k.StartsWith("soup.")) Main.SoupCompose[k.Substring(5)] = v;
@@ -3384,6 +3494,8 @@ namespace RaftMoreFoods
         SpriteRenderer sr;
         Vector3 baseScale;
         float lastScale = -1f;
+        bool lastIcon = false;
+        readonly HashSet<Renderer> hidden = new HashSet<Renderer>();
         int frame;
         static readonly Vector3[] upDir = new[] { Vector3.up, Vector3.forward };
         static readonly Color[] shOut = new Color[2];
@@ -3399,9 +3511,15 @@ namespace RaftMoreFoods
         {
             bool icon = Main.IconStyle;
             if (sr.enabled != icon) sr.enabled = icon;
-            if (models != null)
-                foreach (var r in models)
-                    if (r != null && r.enabled == icon) r.enabled = !icon;
+            // 0.7.19: 아이콘 모드가 바뀔 때만 모델을 켜고 끔. 예전에는 매 프레임 모델을 다시 켜서,
+            // 일부러 숨긴 흙 그릇(nobowl)·국물 원판이 게임을 새로 켠 뒤 다시 보였음(화채 그릇 겹침)
+            if (icon != lastIcon)
+            {
+                if (models != null)
+                    foreach (var r in models)
+                        if (r != null) { if (icon) { if (r.enabled) { r.enabled = false; hidden.Add(r); } } else if (hidden.Remove(r)) r.enabled = true; }
+                lastIcon = icon;
+            }
             if (!icon) return;
             if (lastScale != Main.IconScale && lastScale > 0f)
             {
@@ -3547,12 +3665,23 @@ namespace RaftMoreFoods
     [HarmonyPatch(typeof(Network_Player), "Start")]
     static class Patch_HeldItems
     {
-        static void Prefix(Network_Player __instance)
+        internal static void Prefix(Network_Player __instance)
         {
             var controller = __instance.PlayerItemManager.useItemController;
+            // 0.7.19: dishes.txt 의 tpl.<재료>=원래아이템 으로 손 모양(빌려 올 원래 아이템)을 바꿈
+            foreach (var sp in Main.heldSpecs)
+            {
+                string tn;
+                if (sp.item == null || !sp.item.UniqueName.StartsWith("RMF_") || !Models.TplOverride.TryGetValue(sp.item.UniqueName.Substring(4), out tn)) continue;
+                var t = Main.V(tn);
+                if (t != null && sp.template != t) { sp.template = t; Models.ApplyAnim(sp.item.UniqueName.Substring(4), tn); }
+            }
             var dict = Traverse.Create(controller).Field("connectionDictionary").GetValue<Dictionary<string, ItemConnection>>();
             foreach (var spec in Main.heldSpecs)
             {
+              // 0.7.19: 아이템 하나에서 오류가 나도 플레이어 생성 전체가 깨지지 않게 하나씩 감쌈
+              try
+              {
                 if (spec.item == null || spec.template == null) continue;
                 if (controller.allConnections.Any(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == spec.item.UniqueIndex)) continue;
                 var src = controller.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == spec.template.UniqueIndex);
@@ -3667,6 +3796,8 @@ namespace RaftMoreFoods
                 controller.allConnections.Add(conn);
                 if (dict != null && !dict.ContainsKey(spec.item.UniqueName))
                     dict.Add(spec.item.UniqueName, conn);
+              }
+              catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 손에 드는 모습 만들기 실패 " + (spec.item != null ? spec.item.UniqueName : "?") + ": " + e.Message); }
             }
         }
     }
