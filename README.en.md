@@ -25,6 +25,9 @@ A mod for **Raft** (Steam) that adds 40 new dishes, mostly Korean home cooking, 
 
 When playing together, **every player needs the same version** of the mod.
 
+> **Playing with other mods:** Raft More Foods works on its own and does not need any other mod. But if the host also runs a mod marked "required by all players" (for example [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc), which lets you plant chili, turmeric, juniper, cave mushrooms and more), guests must install that mod too, in the same version. Every ingredient this mod uses can be found in the base game, so a farming mod is only a convenience.
+
+
 ## Automatic updates
 
 - When the game starts, the mod checks GitHub for the latest version.
