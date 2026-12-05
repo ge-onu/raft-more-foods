@@ -93,10 +93,10 @@ namespace RaftMoreFoods
             new IngDef(23103, "tuna",    "참치",    "금속 낚싯대로만 드물게 잡히는 참치.", "Raw_Salmon", "Raw_Salmon", true),
             new IngDef(23104, "rice",    "쌀",      "떠다니는 나무통에서 나오는 쌀 한 자루.", "Raw_Potato", "Raw_Potato", false),
             new IngDef(23105, "flour",   "밀가루",  "나무통에서 나오는 밀가루. 파전과 수제비 재료.", "Raw_Potato", "Raw_Potato", false),
-            new IngDef(23106, "laver",   "김",      "바다덩굴을 말려 만든 김. 김밥과 주먹밥 재료.", "SilverAlgae", "SilverAlgae", false),
+            new IngDef(23106, "laver",   "김",      "바다덩굴을 말려 만든 김. 김밥과 주먹밥 재료.", "SilverAlgae", "SilverAlgae", true),
             new IngDef(23107, "garlic",  "마늘",    "밭에서 기른 마늘.", "Raw_Potato", "Raw_Potato", false),
             new IngDef(23108, "onion",   "양파",    "밭에서 기른 양파.", "Raw_Beet", "Raw_Beet", false),
-            new IngDef(23109, "cabbage", "배추",    "밭에서 기른 배추. 김치찌개 재료.", "Raw_Beet", "Raw_Beet", false),
+            new IngDef(23109, "cabbage", "배추",    "밭에서 기른 배추. 김치찌개 재료.", "Raw_Beet", "Raw_Beet", true),
             new IngDef(23110, "seed_garlic",  "마늘 씨앗", "밭에 심으면 마늘이 자라요.", "Raw_Beet", "Raw_Herring", false),
             new IngDef(23111, "seed_onion",   "양파 씨앗", "밭에 심으면 양파가 자라요.", "Raw_Beet", "Raw_Herring", false),
             new IngDef(23112, "seed_cabbage", "배추 씨앗", "밭에 심으면 배추가 자라요.", "Raw_Beet", "Raw_Herring", false),
@@ -104,6 +104,10 @@ namespace RaftMoreFoods
         };
 
         // 석쇠 구이: 날 해산물 -> 구운 해산물 (원본 날생선의 구이 결과를 바탕으로)
+        // 0.7.35: 석쇠에서 굽지 못하게 한 날 재료(참치: 큰 생선 구이 모양 품질 문제로 사용자 결정 12/05)
+        public static readonly HashSet<string> NoGrill = new HashSet<string> { "tuna" };
+        // 0.7.35: 월드에서 걷어 내는 아이템(정의는 남겨 저장 파일은 그대로 열림). 월드를 열 때 내 가방과(방장이면) 상자에서 지움
+        public static readonly HashSet<string> Retired = new HashSet<string> { "grilled_tuna" };
         public static readonly string[][] Grilled = new string[][]
         {
             new[] { "23113", "grilled_squid",   "squid",   "오징어구이", "석쇠에 노릇하게 구운 오징어." },
@@ -629,10 +633,12 @@ namespace RaftMoreFoods
                 newItems[g[1]] = item;
                 heldSpecs.Add(new HeldSpec() { item = item, template = cookedTpl });
                 RAPI.RegisterItem(item);
-                // 날 해산물을 석쇠에 올리면 이 구이가 나오게
+                // 날 해산물을 석쇠에 올리면 이 구이가 나오게 (NoGrill 재료는 굽기 막음)
+                if (Data.NoGrill.Contains(g[2])) { Traverse.Create(raw.settings_cookable).Field("cookingResult").SetValue(new Cost(null, 0)); continue; }
                 Traverse.Create(raw.settings_cookable).Field("cookingResult").SetValue(new Cost(item, 1));
                 Grill.Pairs.Add(new KeyValuePair<Item_Base, Item_Base>(rawTpl, raw));
             }
+            foreach (var fk in Models.FoodOverride.Keys.ToList()) Models.ApplyFood(fk);
             // 채소·곡물은 원본(감자·사탕무)의 구이 결과를 지움 (석쇠에 못 올림)
             foreach (var id in new[] { "rice", "flour", "garlic", "onion", "cabbage", "seed_garlic", "seed_onion", "seed_cabbage", "seed_rice", "laver" })
             {
@@ -715,7 +721,8 @@ namespace RaftMoreFoods
                 rt.Field("recipeIndex").SetValue(Data.RecipeIndexBase + (uint)(d.index - 23120));
                 rt.Field("result").SetValue(item);
                 rt.Field("isBuff").SetValue(d.buff != null);
-                rt.Field("portions").SetValue(vanilla != null ? vanilla.Portions : 1u);
+                // 0.7.35: 모드 요리는 2인분 (그릇·잔으로 두 번 떠야 없어짐)
+                rt.Field("portions").SetValue(2u);
                 rt.Field("cookTime").SetValue(vanilla != null ? vanilla.CookTime : 60f);
                 rt.Field("recipeCost").SetValue(costs.ToArray());
                 created.Add(recipe);
@@ -1096,6 +1103,30 @@ namespace RaftMoreFoods
         public override void WorldEvent_WorldLoaded()
         {
             try { BackupWorld(); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 월드 백업 실패: " + e.Message); }
+            try { StartCoroutine(RetireLater()); } catch (Exception e) { RmfSafe.Report("RetireLater", e); }
+        }
+        // 0.7.35: 없앤 아이템(Data.Retired)을 월드를 연 뒤 걷어 냄. 가방은 사람마다 자기 것, 상자는 방장만
+        static IEnumerator RetireLater()
+        {
+            yield return new WaitForSeconds(8f);
+            try
+            {
+                int n = 0;
+                var me = RAPI.GetLocalPlayer();
+                foreach (var id in Data.Retired)
+                {
+                    Item_Base it; if (!newItems.TryGetValue(id, out it) || it == null) continue;
+                    if (me != null && me.Inventory != null) { int c = me.Inventory.GetItemCount(it); if (c > 0) { me.Inventory.RemoveItem(it.UniqueName, c); n += c; } }
+                    if (Raft_Network.IsHost)
+                        foreach (var s in StorageManager.allStorages)
+                        {
+                            if (s == null) continue; var si = s.GetInventoryReference(); if (si == null) continue;
+                            int c = si.GetItemCount(it); if (c > 0) { si.RemoveItem(it.UniqueName, c); n += c; }
+                        }
+                }
+                if (n > 0) Debug.Log("[RaftMoreFoods] 없앤 아이템 걷어 냄: " + n + "개");
+            }
+            catch (Exception e) { RmfSafe.Report("RetireLater", e); }
         }
         public static string BackupWorld()
         {
@@ -1449,6 +1480,7 @@ namespace RaftMoreFoods
             if (models > 0) log.Add("재료 모델 " + models);
             int slotN = 0;
             foreach (var kv in Models.SlotModels.ToList()) if (kv.Key != null) { try { Models.ApplySlot(kv.Key, kv.Value); slotN++; } catch { } }
+            foreach (var kv in Models.GrillModels.ToList()) if (kv.Key != null) { try { Models.ApplyGrill(kv.Key, kv.Value); slotN++; } catch { } }
             if (slotN > 0) log.Add("조리대 칸 모양 " + slotN);
             Dishes.ReapplyAll();
             // 지운 모델·그림이 실제로 메모리에서 빠지도록 정리
@@ -1657,7 +1689,7 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, bool> hasCache = new Dictionary<string, bool>();
         public static bool Has(string id)
         {
-            if (ids.Contains(id) || GlbAlias.ContainsKey(id) || Main.DevFile("model_" + id + ".glb") != null) return true;
+            if (ids.Contains(id) || GlbAlias.ContainsKey(id) || TexFx.ContainsKey(id) || Main.DevFile("model_" + id + ".glb") != null) return true;
             bool b; if (!hasCache.TryGetValue(id, out b)) { b = Main.EmbeddedModels.Contains("model_" + id + ".glb"); hasCache[id] = b; }
             return b;
         }
@@ -1867,12 +1899,12 @@ namespace RaftMoreFoods
         public static void ClearGlbCache()
         {
             // 밭에 심긴 작물(plant_*)은 바로 반영 때 다시 만들지 않으므로 그대로 둠
-            var seen = new HashSet<GlbModel>();
+            var seen = new HashSet<Object>();
             foreach (var kv in glbCache.ToList())
             {
                 if (kv.Key.StartsWith("plant_")) continue;
                 var g = kv.Value;
-                if (g != null && seen.Add(g)) { if (g.mesh != null) Object.Destroy(g.mesh); if (g.tex != null) Object.Destroy(g.tex); }
+                if (g != null) { if (g.mesh != null && seen.Add(g.mesh)) Object.Destroy(g.mesh); if (g.tex != null && seen.Add(g.tex)) Object.Destroy(g.tex); }
                 glbCache.Remove(kv.Key);
             }
             foreach (var k in matCache.Keys.Where(k => k.StartsWith("glb_")).ToList()) { if (matCache[k] != null) Object.Destroy(matCache[k]); matCache.Remove(k); }
@@ -1895,6 +1927,52 @@ namespace RaftMoreFoods
         public static bool ParseExtra(string k, string v)
         {
             if (k.StartsWith("tpl.")) { TplOverride[k.Substring(4)] = v; return true; }
+            if (k.StartsWith("grillyaw.")) { float yv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out yv)) GrillYaw[k.Substring(9)] = yv; return true; }
+            if (k.StartsWith("food."))
+            {
+                // 0.7.35: food.<재료>=허기,보너스허기,갈증,보너스갈증 (요리 안 하고 먹는 재료·구이의 배부름)
+                var fp = v.Split(','); var fv4 = new float[4]; int okn = 0;
+                for (int fi = 0; fi < 4 && fi < fp.Length; fi++) if (float.TryParse(fp[fi], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fv4[fi])) okn++;
+                if (okn >= 1) { FoodOverride[k.Substring(5)] = fv4; ApplyFood(k.Substring(5)); }
+                return true;
+            }
+            if (k.StartsWith("texfx."))
+            {
+                var tp = v.Split(';'); var ic = System.Globalization.CultureInfo.InvariantCulture; var ns = System.Globalization.NumberStyles.Float;
+                var fd = new TexFxDef { src = tp[0].Trim(), col = new Color(0.55f, 0.27f, 0.12f), mix = 0.6f, chr = 0.25f, bright = 1f };
+                Color hc; if (tp.Length > 1 && ColorUtility.TryParseHtmlString(tp[1].Trim(), out hc)) fd.col = hc;
+                float fv; if (tp.Length > 2 && float.TryParse(tp[2], ns, ic, out fv)) fd.mix = fv;
+                if (tp.Length > 3 && float.TryParse(tp[3], ns, ic, out fv)) fd.chr = fv;
+                if (tp.Length > 4 && float.TryParse(tp[4], ns, ic, out fv)) fd.bright = fv;
+                if (tp.Length > 5 && float.TryParse(tp[5], ns, ic, out fv)) fd.marks = fv;
+                if (tp.Length > 6 && float.TryParse(tp[6], ns, ic, out fv)) fd.markW = fv;
+                TexFx[k.Substring(6)] = fd; return true;
+            }
+            if (k.StartsWith("slotpos.") || k.StartsWith("grillpos."))
+            {
+                var pp = v.Split(','); float px = 0, py = 0, pz = 0;
+                if (pp.Length == 3 && float.TryParse(pp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out px) && float.TryParse(pp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out py) && float.TryParse(pp[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out pz))
+                    (k.StartsWith("slotpos.") ? SlotPos : GrillPos)[k.Substring(k.IndexOf('.') + 1)] = new Vector3(px, py, pz);
+                return true;
+            }
+            if (k.StartsWith("grill.")) { float gv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gv)) GrillScale[k.Substring(6)] = gv; return true; }
+            if (k.StartsWith("grilllift.")) { float gv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gv)) GrillLift[k.Substring(10)] = gv; return true; }
+            if (k.StartsWith("grillrot."))
+            {
+                var gp = v.Split(','); float gx = 0, gy = 0, gz = 0;
+                if (gp.Length == 3 && float.TryParse(gp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gx) && float.TryParse(gp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gy) && float.TryParse(gp[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gz))
+                    GrillRot[k.Substring(9)] = new Vector3(gx, gy, gz);
+                return true;
+            }
+            if (k == "slotfacing") { float sf; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sf)) SlotFacing = sf; return true; }
+            if (k.StartsWith("slotlift.")) { float lf; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out lf)) SlotLift[k.Substring(9)] = lf; return true; }
+            if (k.StartsWith("slotrot."))
+            {
+                var p = v.Split(','); float x = 0, y = 0, z = 0;
+                if (p.Length == 3 && float.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out x) && float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out y) && float.TryParse(p[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out z))
+                    SlotRot[k.Substring(8)] = new Vector3(x, y, z);
+                return true;
+            }
             if (k.StartsWith("curl."))
             {
                 var parts = v.Split(';'); var ax = parts[0].Split(','); var dg = parts.Length > 1 ? parts[1].Split(',') : new string[0];
@@ -1959,10 +2037,103 @@ namespace RaftMoreFoods
         public static readonly Dictionary<string, Color> Tint = new Dictionary<string, Color> {
             { "cabbage", new Color(0.86f, 0.9f, 0.82f) } };
 
+        // 0.7.35: texfx.<id>=<원본 모델>;#RRGGBB;섞기;그을림;밝기  예) 구운 문어 = 날 문어 모델 + 구운 색
+        public static readonly Dictionary<string, float[]> FoodOverride = new Dictionary<string, float[]>();
+        public static void ApplyFood(string id)
+        {
+            float[] fv; Item_Base it;
+            if (!FoodOverride.TryGetValue(id, out fv) || !Main.newItems.TryGetValue(id, out it) || it == null) return;
+            var t = Traverse.Create(it.settings_consumeable);
+            t.Field("hungerYield").SetValue(fv[0]); t.Field("bonusHungerYield").SetValue(fv[1]);
+            t.Field("thirstYield").SetValue(fv[2]); t.Field("bonusThirstYield").SetValue(fv[3]);
+        }
+        public class TexFxDef { public string src; public Color col; public float mix, chr, bright, marks, markW = 0.12f; }
+        public static readonly Dictionary<string, TexFxDef> TexFx = new Dictionary<string, TexFxDef>();
+        static Texture2D FxTex(Texture2D t, TexFxDef fx, string id, Mesh mesh = null)
+        {
+            if (t == null) return null;
+            Color32[] px; try { px = t.GetPixels32(); } catch { return t; }
+            int w = t.width, h = t.height;
+            // 0.7.35: 석쇠 자국·그을림을 그림 파일 위치가 아니라 모델 몸 위치로 계산(조각난 질감에서도 몸을 가로지르는 사선)
+            float[] mk = null, bn = null;
+            if (mesh != null)
+            {
+                var verts = mesh.vertices; var uvs = mesh.uv; var tris = mesh.triangles;
+                if (uvs != null && uvs.Length == verts.Length)
+                {
+                    var bnd = mesh.bounds; var sz = bnd.size;
+                    int a0 = sz.x >= sz.y && sz.x >= sz.z ? 0 : (sz.y >= sz.z ? 1 : 2);
+                    int a2 = sz.x <= sz.y && sz.x <= sz.z ? 0 : (sz.y <= sz.z ? 1 : 2);
+                    int a1 = 3 - a0 - a2;
+                    float L = Mathf.Max(sz[a0], 0.0001f);
+                    mk = new float[w * h]; bn = new float[w * h];
+                    for (int i = 0; i < mk.Length; i++) { mk[i] = -1f; bn[i] = -1f; }
+                    for (int ti = 0; ti + 2 < tris.Length; ti += 3)
+                    {
+                        int i0 = tris[ti], i1 = tris[ti + 1], i2 = tris[ti + 2];
+                        Vector2 p0 = new Vector2(uvs[i0].x * w, uvs[i0].y * h), p1 = new Vector2(uvs[i1].x * w, uvs[i1].y * h), p2 = new Vector2(uvs[i2].x * w, uvs[i2].y * h);
+                        int x0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(p0.x, Mathf.Min(p1.x, p2.x))) - 1), x1 = Mathf.Min(w - 1, Mathf.CeilToInt(Mathf.Max(p0.x, Mathf.Max(p1.x, p2.x))) + 1);
+                        int y0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(p0.y, Mathf.Min(p1.y, p2.y))) - 1), y1 = Mathf.Min(h - 1, Mathf.CeilToInt(Mathf.Max(p0.y, Mathf.Max(p1.y, p2.y))) + 1);
+                        float den = (p1.y - p2.y) * (p0.x - p2.x) + (p2.x - p1.x) * (p0.y - p2.y);
+                        if (Mathf.Abs(den) < 1e-6f) continue;
+                        for (int yy = y0; yy <= y1; yy++) for (int xx = x0; xx <= x1; xx++)
+                        {
+                            float cx = xx + 0.5f, cy = yy + 0.5f;
+                            float l0 = ((p1.y - p2.y) * (cx - p2.x) + (p2.x - p1.x) * (cy - p2.y)) / den;
+                            float l1 = ((p2.y - p0.y) * (cx - p2.x) + (p0.x - p2.x) * (cy - p2.y)) / den;
+                            float l2 = 1f - l0 - l1;
+                            if (l0 < -0.08f || l1 < -0.08f || l2 < -0.08f) continue;
+                            var p = verts[i0] * l0 + verts[i1] * l1 + verts[i2] * l2;
+                            float s0 = (p[a0] - bnd.min[a0]) / L, s1 = (p[a1] - bnd.min[a1]) / L, s2 = (p[a2] - bnd.min[a2]) / L;
+                            int idx = yy * w + xx;
+                            if (fx.marks > 0f)
+                            {
+                                float u1 = Mathf.Repeat((s0 + s1) * fx.marks, 1f), u2 = Mathf.Repeat((s0 - s1) * fx.marks, 1f);
+                                float m1 = Mathf.Clamp01(1f - Mathf.Abs(u1 - 0.5f) / (fx.markW * 0.5f)), m2 = Mathf.Clamp01(1f - Mathf.Abs(u2 - 0.5f) / (fx.markW * 0.5f));
+                                mk[idx] = Mathf.Max(mk[idx], Mathf.Max(m1, m2));
+                            }
+                            bn[idx] = Mathf.PerlinNoise(s0 * 7f + 3.1f, s1 * 7f + s2 * 3f) * 0.65f + Mathf.PerlinNoise(s0 * 26f + 9f, s1 * 26f + s2 * 13f) * 0.35f;
+                        }
+                    }
+                }
+            }
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x; var c = (Color)px[i];
+                float l = 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
+                var baked = new Color(fx.col.r * (0.45f + 0.9f * l), fx.col.g * (0.45f + 0.9f * l), fx.col.b * (0.45f + 0.9f * l));
+                var o = Color.Lerp(c, baked, fx.mix);
+                float n = bn != null && bn[i] >= 0f ? bn[i] : Mathf.PerlinNoise(x * 0.045f + 3.1f, y * 0.045f + 7.7f) * 0.7f + Mathf.PerlinNoise(x * 0.18f, y * 0.18f) * 0.3f;
+                float burn = Mathf.Clamp01((n - (1f - fx.chr)) / Mathf.Max(0.05f, fx.chr)) * 0.75f;
+                o = Color.Lerp(o, new Color(0.35f, 0.12f, 0.04f), burn);
+                if (mk != null && mk[i] > 0f) o = Color.Lerp(o, new Color(0.2f, 0.07f, 0.03f), Mathf.Clamp01(mk[i] * 1.5f) * 0.85f);
+                else if (mk == null && fx.marks > 0f)
+                {
+                    float sp = Mathf.Max(4f, w / fx.marks);
+                    float u1 = Mathf.Repeat(x + y, sp) / sp, u2 = Mathf.Repeat(x - y, sp) / sp;
+                    float mm = Mathf.Max(Mathf.Clamp01(1f - Mathf.Abs(u1 - 0.5f) / (fx.markW * 0.5f)), Mathf.Clamp01(1f - Mathf.Abs(u2 - 0.5f) / (fx.markW * 0.5f)));
+                    o = Color.Lerp(o, new Color(0.16f, 0.06f, 0.03f), Mathf.Clamp01(mm * 1.4f) * 0.8f);
+                }
+                o *= fx.bright;
+                px[i] = new Color(Mathf.Clamp01(o.r), Mathf.Clamp01(o.g), Mathf.Clamp01(o.b), c.a);
+            }
+            var nt = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "RMF_Fx_" + id };
+            nt.SetPixels32(px); nt.Apply(true);
+            Main.created.Add(nt);
+            return nt;
+        }
+
         public static GlbModel LoadGlb(string id)
         {
             GlbModel g;
             if (glbCache.TryGetValue(id, out g)) return g;
+            TexFxDef fx;
+            if (TexFx.TryGetValue(id, out fx) && fx.src != id)
+            {
+                var s0 = LoadGlb(fx.src);
+                g = s0 == null ? null : new GlbModel { mesh = s0.mesh, tex = FxTex(s0.tex, fx, id, s0.mesh), size = s0.size };
+                glbCache[id] = g; return g;
+            }
             string file; if (!GlbAlias.TryGetValue(id, out file)) file = id;
             if (file != id) { g = LoadGlb(file); glbCache[id] = g; return g; }
             var bytes = Main.DevFile("model_" + id + ".glb") ?? Main.Embedded("model_" + id + ".glb");
@@ -2064,18 +2235,65 @@ namespace RaftMoreFoods
         public static readonly Dictionary<string, float> SlotScale = new Dictionary<string, float> {
             { "tuna", 0.45f }, { "octopus", 0.45f }, { "squid", 0.85f }, { "rice", 1.6f }, { "flour", 1.6f }, { "garlic", 1.3f }, { "onion", 0.9f }, { "cabbage", 0.8f } };
         public static readonly List<KeyValuePair<GameObject, string>> SlotModels = new List<KeyValuePair<GameObject, string>>();
+        // 0.7.35: 조리대 칸 위 재료 방향 따로 맞추기 (slotrot.<재료>=x,y,z 도). 손에 든 방향(rot.)과 칸 위 방향이 다른 재료(문어 등)용
+        public static readonly Dictionary<string, Vector3> SlotRot = new Dictionary<string, Vector3>();
+        public static readonly Dictionary<string, float> SlotLift = new Dictionary<string, float>();
+        public static float SlotFacing = 1f; // slotfacing=1|-1 : 조리대 앞쪽 방향 부호
+        // 0.7.35: 석쇠 위 모습 (grill.<재료>=크기, grillrot.<재료>=세상 기준 각도, grilllift.<재료>=더 올리기). 재료 id는 날 것(squid)과 구이(grilled_squid) 따로
+        public static readonly Dictionary<string, float> GrillScale = new Dictionary<string, float>(), GrillLift = new Dictionary<string, float>();
+        public static readonly Dictionary<string, float> GrillYaw = new Dictionary<string, float>();
+        public static readonly Dictionary<string, Vector3> GrillRot = new Dictionary<string, Vector3>(), GrillPos = new Dictionary<string, Vector3>(), SlotPos = new Dictionary<string, Vector3>();
+        public static readonly List<KeyValuePair<GameObject, string>> GrillModels = new List<KeyValuePair<GameObject, string>>();
+        public static void ApplyGrill(GameObject root, string id)
+        {
+            float m; if (!GrillScale.TryGetValue(id, out m)) m = 1f;
+            Vector3 r; GrillRot.TryGetValue(id, out r);
+            float lift; GrillLift.TryGetValue(id, out lift);
+            Vector3 gpos; GrillPos.TryGetValue(id, out gpos);
+            Apply(root, id, m, r, true, gpos);
+            Ground(root, lift);
+            if (!GrillModels.Any(x => x.Key == root)) GrillModels.Add(new KeyValuePair<GameObject, string>(root, id));
+        } // slotlift.<재료>=m (바닥 맞춘 뒤 더 올리기)
         public static void ApplySlot(GameObject root, string id)
         {
             float m; if (!SlotScale.TryGetValue(id, out m)) m = 1f;
-            Apply(root, id, m);
+            Vector3 sr; SlotRot.TryGetValue(id, out sr);
+            Vector3 spos; SlotPos.TryGetValue(id, out spos);
+            Apply(root, id, m, sr, true, spos);
+            float lift0; if (!SlotLift.TryGetValue(id, out lift0)) lift0 = 0f;
+            Ground(root, lift0);
             if (!SlotModels.Any(x => x.Key == root)) SlotModels.Add(new KeyValuePair<GameObject, string>(root, id));
         }
 
         public static void Apply(GameObject root, string id) { Apply(root, id, 1f); }
 
-        public static void Apply(GameObject root, string id, float mul)
+
+        // 0.7.35: 모델 바닥을 원래 재료 바닥 높이에 맞춤 (돌려 세우면 조리대·석쇠를 뚫고 들어가던 문제)
+        static void Ground(GameObject root, float lift)
         {
-            var mf = root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            try
+            {
+                var mf = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => x.sharedMesh != null && x.sharedMesh.name.EndsWith("_fit"));
+                if (mf == null || !originalMesh.ContainsKey(mf)) return;
+                var up = mf.transform.InverseTransformDirection(Vector3.up).normalized;
+                var ob = originalMesh[mf].bounds; float want = float.MaxValue;
+                for (int cx = 0; cx < 2; cx++) for (int cy = 0; cy < 2; cy++) for (int cz = 0; cz < 2; cz++)
+                    want = Mathf.Min(want, Vector3.Dot(new Vector3(cx == 0 ? ob.min.x : ob.max.x, cy == 0 ? ob.min.y : ob.max.y, cz == 0 ? ob.min.z : ob.max.z), up));
+                float have = float.MaxValue; foreach (var v in mf.sharedMesh.vertices) have = Mathf.Min(have, Vector3.Dot(v, up));
+                if (float.IsNaN(want) || float.IsInfinity(want) || have == float.MaxValue) return;
+                var d = up * (want - have + lift / Mathf.Max(0.0001f, mf.transform.lossyScale.y));
+                var vs = mf.sharedMesh.vertices; for (int i = 0; i < vs.Length; i++) vs[i] += d;
+                mf.sharedMesh.vertices = vs; mf.sharedMesh.RecalculateBounds();
+            }
+            catch { }
+        }
+        public static void Apply(GameObject root, string id, float mul) { Apply(root, id, mul, Vector3.zero, false); }
+        public static void Apply(GameObject root, string id, float mul, Vector3 slotRot, bool slotMode, Vector3 slotPos = default(Vector3))
+        {
+            Quaternion slotFrame = Quaternion.identity;
+            // 0.7.35: 한 번 바꾼 메시는 원래 메시 크기로 다시 고름(바로 반영 때 다른 부품을 기준으로 잡아 자리가 바뀌던 문제)
+            var mfs = root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null).ToList();
+            var mf = mfs.FirstOrDefault(x => originalMesh.ContainsKey(x)) ?? mfs.OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
             if (mf == null) return;
             var rend = mf.GetComponent<Renderer>();
             if (!originalMesh.ContainsKey(mf)) { originalMesh[mf] = mf.sharedMesh; originalMats[mf] = rend.sharedMaterials; }
@@ -2090,10 +2308,41 @@ namespace RaftMoreFoods
                 Vector3 er; ExtraRot.TryGetValue(id, out er);
                 float es; if (!ExtraScale.TryGetValue(id, out es)) es = 1f;
                 var rot = Quaternion.FromToRotation(gaxis, taxis) * Quaternion.Euler(er);
+                if (slotMode)
+                {
+                    // 0.7.35: 조리대 칸은 칸마다 원래 재료 모델이 다른 각도로 놓여 있어서, 원래 모델 방향을 따르지 않고
+                    // 모델 본래의 위쪽을 세상 위쪽에 맞춰 세운 뒤(칸 방향으로 돌림) slotrot.<재료>(세상 기준 각도)를 더함
+                    // 칸마다 원래 모델 방향이 달라서, 조리대(냄비·주서기) 앞쪽을 기준으로 모두 같은 쪽(앞)을 보게 함
+                    Component table = mf.GetComponentInParent<CookingTable>(); if (table == null) table = mf.GetComponentInParent<Block>();
+                    var fwd = table != null ? Vector3.ProjectOnPlane(table.transform.forward * SlotFacing, Vector3.up) : Vector3.ProjectOnPlane(mf.transform.forward, Vector3.up);
+                    if (table != null && !(table is CookingTable))
+                    {
+                        // 0.7.35: 석쇠는 종류마다 앞뒤·좌우 축이 달라서, 같은 칸의 원래 생선이 누운 길이 방향을 좌우로 삼고
+                        // 그에 수직을 앞으로 삼음. 석쇠 종류별 차이는 grillyaw.<석쇠 이름>=각도 하나로만 보정
+                        var la = Vector3.ProjectOnPlane(mf.transform.TransformDirection(taxis), Vector3.up);
+                        if (la.sqrMagnitude < 0.0001f) la = Vector3.ProjectOnPlane(table.transform.right, Vector3.up);
+                        la.Normalize();
+                        float gy; GrillYaw.TryGetValue(table.name.Replace("(Clone)", "").Trim().ToLowerInvariant(), out gy);
+                        fwd = Quaternion.AngleAxis(gy, Vector3.up) * Vector3.Cross(la, Vector3.up);
+                    }
+                    if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.ProjectOnPlane(mf.transform.up, Vector3.up);
+                    if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward;
+                    slotFrame = Quaternion.LookRotation(fwd.normalized, Vector3.up);
+                    var world = slotFrame * Quaternion.Euler(slotRot);
+                    rot = Quaternion.Inverse(mf.transform.rotation) * world;
+                    // 크기는 칸 쪽 단위로: 원래 메시 가장 긴 변(세상 길이)에 맞춤
+                    var ls = mf.transform.lossyScale; float lsc = Mathf.Max(0.0001f, (Mathf.Abs(ls.x) + Mathf.Abs(ls.y) + Mathf.Abs(ls.z)) / 3f);
+                    var wsize = Vector3.Scale(tsize, new Vector3(Mathf.Abs(ls.x), Mathf.Abs(ls.y), Mathf.Abs(ls.z)));
+                    tl = Mathf.Max(wsize.x, Mathf.Max(wsize.y, wsize.z)) / lsc;
+                }
                 float s = gl > 0 ? tl / gl * es * mul : 1f;
                 var src = glb.mesh;
                 var vs = src.vertices; var ns = src.normals;
-                for (int i = 0; i < vs.Length; i++) { vs[i] = b.center + rot * (vs[i] * s); if (ns.Length == vs.Length) ns[i] = rot * ns[i]; }
+                // 0.7.35: 칸·석쇠는 모델 원점이 아니라 모델 가운데를 원래 자리 가운데에 맞춤(원점이 한쪽에 있으면 옆으로 쏠렸음)
+                var gc = slotMode ? src.bounds.center : Vector3.zero;
+                var shift = Vector3.zero;
+                if (slotMode && slotPos != Vector3.zero) shift = mf.transform.InverseTransformVector(slotFrame * slotPos);
+                for (int i = 0; i < vs.Length; i++) { vs[i] = b.center + shift + rot * ((vs[i] - gc) * s); if (ns.Length == vs.Length) ns[i] = rot * ns[i]; }
                 var m = new Mesh { name = src.name + "_fit" };
                 if (vs.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
                 m.vertices = vs; m.uv = src.uv; if (ns.Length == vs.Length) m.normals = ns;
@@ -2113,7 +2362,7 @@ namespace RaftMoreFoods
                     foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" })
                         if (gm.HasProperty(p)) gm.SetTexture(p, null);
                     gm.DisableKeyword("_METALLICGLOSSMAP"); gm.DisableKeyword("_EMISSION"); gm.DisableKeyword("_NORMALMAP");
-                    if (gm.HasProperty("_Glossiness")) gm.SetFloat("_Glossiness", id == "shrimp" || id == "squid" || id == "octopus" || id == "tuna" ? 0.45f : 0.12f);
+                    if (gm.HasProperty("_Glossiness")) gm.SetFloat("_Glossiness", id == "shrimp" || id == "squid" || id == "octopus" || id == "tuna" || id.StartsWith("grilled_") ? 0.45f : 0.12f);
                     if (gm.HasProperty("_Metallic")) gm.SetFloat("_Metallic", 0f);
                     Main.created.Add(gm); matCache[key] = gm;
                 }
@@ -2607,6 +2856,26 @@ namespace RaftMoreFoods
                             break;
                         case "plants":
                             {
+                                if (a.Length > 1 && a[1] == "all")
+                                {
+                                    // 0.7.35: 모든 원래 게임 작물의 수확 구조 기록 (농사 확장 설계용)
+                                    foreach (var pl in Resources.FindObjectsOfTypeAll<Plant>().GroupBy(x => x.name).Select(g => g.First()))
+                                    {
+                                        var yh = pl.GetComponentInChildren<YieldHandler>(true);
+                                        var ys = yh != null && yh.yieldAsset != null ? string.Join(", ", yh.yieldAsset.yieldAssets.Where(x => x != null && x.item != null).Select(x => x.item.UniqueName + " x" + x.amount).ToArray()) : "-";
+                                        var drops = new List<string>();
+                                        foreach (var pi in pl.GetComponentsInChildren<PickupItem>(true))
+                                        {
+                                            if (pi.dropper == null) continue;
+                                            var so = Traverse.Create(pi.dropper).Field("randomDropperAsset").GetValue<SO_RandomDropper>();
+                                            var iv = Traverse.Create(pi.dropper).Field("amountOfItems").GetValue<Interval_Int>();
+                                            var items = so != null && so.randomizer != null && so.randomizer.items != null ? string.Join("/", so.randomizer.items.Select(r => (r.obj != null ? r.obj.name : "빈칸") + ":" + r.weight).ToArray()) : "-";
+                                            drops.Add("drop(" + (iv != null ? iv.minValue + "~" + iv.maxValue : "?") + ")[" + items + "]");
+                                        }
+                                        log.AppendLine("PLANT " + pl.name + " | item=" + (pl.item != null ? pl.item.UniqueName : "-") + " | grow=" + pl.growTime + "분 | yield=[" + ys + "] | " + string.Join(" ", drops.ToArray()));
+                                    }
+                                    break;
+                                }
                                 foreach (var pn in new[] { "Plant_Beet", "Plant_Potato" })
                                 {
                                     var pl = Main.GetPrefabByName<Plant>(pn);
@@ -2679,6 +2948,143 @@ namespace RaftMoreFoods
                             }
                         case "names":
                             foreach (var nm1 in a.Skip(1)) { var it1 = Main.V(nm1); log.AppendLine("NAME " + nm1 + " = " + (it1 != null ? it1.settings_Inventory.DisplayName + " / " + it1.settings_Inventory.Description : "없음")); }
+                            break;
+                        case "slotcam":
+                            {
+                                // 0.7.35: 가장 가까운 냄비·주서기 칸을 따로 둔 카메라로 찍음: slotcam 파일이름 [거리] [높이]
+                                CookingTable best = null; float bd = 1e9f;
+                                foreach (var ct in Object.FindObjectsOfType<CookingTable>()) { var dd = (ct.transform.position - player.transform.position).sqrMagnitude; if (dd < bd) { bd = dd; best = ct; } }
+                                if (best == null) { log.AppendLine("조리대 없음"); break; }
+                                var slots = Traverse.Create(best).Field("slots").GetValue<CookingTable_Slot[]>();
+                                var cen = Vector3.zero; int cn0 = 0;
+                                foreach (var sl in slots) if (sl != null) { cen += sl.transform.position; cn0++; }
+                                if (cn0 > 0) cen /= cn0;
+                                float dist = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 0.9f;
+                                float hgt = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 0.7f;
+                                var fwd = player.Camera != null ? player.Camera.transform.forward : player.transform.forward; fwd.y = 0; fwd.Normalize();
+                                var go = new GameObject("RMF_SlotCam"); var cam = go.AddComponent<Camera>();
+                                cam.transform.position = cen - fwd * dist + Vector3.up * hgt; cam.transform.LookAt(cen);
+                                cam.fieldOfView = 40f; cam.nearClipPlane = 0.02f; cam.cullingMask = ~(1 << 5);
+                                var rt = new RenderTexture(1280, 720, 24); cam.targetTexture = rt; cam.Render();
+                                var prevRt = RenderTexture.active; RenderTexture.active = rt;
+                                var tx = new Texture2D(1280, 720, TextureFormat.RGB24, false); tx.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tx.Apply();
+                                RenderTexture.active = prevRt; cam.targetTexture = null;
+                                System.IO.Directory.CreateDirectory(ShotDir);
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(ShotDir, a[1] + ".png"), tx.EncodeToPNG());
+                                Object.Destroy(tx); Object.Destroy(rt); Object.Destroy(go);
+                                log.AppendLine("SLOTCAM " + best.name + " " + Mathf.Sqrt(bd).ToString("0.0") + "m");
+                                break;
+                            }
+                        case "showgrill":
+                        case "grillcam":
+                            {
+                                // 0.7.35: 가장 가까운 석쇠 칸들: showgrill squid,shrimp [cooked] / grillcam 파일이름 [거리] [높이]
+                                var gslots = Object.FindObjectsOfType<CookingSlot>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
+                                if (gslots.Count == 0) { log.AppendLine("석쇠 없음"); break; }
+                                var first = gslots[0]; var group = gslots.Where(x => (x.transform.position - first.transform.position).magnitude < 1.2f).ToList();
+                                if (a[0] == "showgrill")
+                                {
+                                    var names = a.Length > 1 ? a[1].Split(',') : new string[0]; bool cooked = a.Length > 2 && a[2] == "cooked";
+                                    for (int gi = 0; gi < group.Count; gi++)
+                                    {
+                                        var conns = Traverse.Create(group[gi]).Field("itemConnections").GetValue<List<CookItemConnection>>();
+                                        if (conns == null) continue;
+                                        foreach (var c in conns) { if (c.rawItem != null) c.rawItem.SetActive(false); if (c.cookedItem != null) c.cookedItem.SetActive(false); }
+                                        if (gi >= names.Length) continue;
+                                        var want = Main.V("RMF_" + names[gi]) ?? Main.V(names[gi]); var cc = conns.FirstOrDefault(c => c.cookableItem == want);
+                                        if (cc != null) { var o = cooked ? cc.cookedItem : cc.rawItem; if (o != null) o.SetActive(true); log.AppendLine("석쇠" + gi + " " + names[gi] + (o != null ? " 켬" : " 모델 없음")); }
+                                        else log.AppendLine("석쇠" + gi + " " + names[gi] + " 연결 없음");
+                                    }
+                                    break;
+                                }
+                                var gcen = Vector3.zero; foreach (var g in group) gcen += g.transform.position; gcen /= group.Count;
+                                float gd = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 0.8f;
+                                float gh = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 0.6f;
+                                var gf = player.Camera != null ? player.Camera.transform.forward : player.transform.forward; gf.y = 0; gf.Normalize();
+                                var ggo = new GameObject("RMF_GrillCam"); var gcam = ggo.AddComponent<Camera>();
+                                gcam.transform.position = gcen - gf * gd + Vector3.up * gh; gcam.transform.LookAt(gcen);
+                                gcam.fieldOfView = 40f; gcam.nearClipPlane = 0.02f; gcam.cullingMask = ~(1 << 5);
+                                var grt = new RenderTexture(1280, 720, 24); gcam.targetTexture = grt; gcam.Render();
+                                var gprev = RenderTexture.active; RenderTexture.active = grt;
+                                var gtx = new Texture2D(1280, 720, TextureFormat.RGB24, false); gtx.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); gtx.Apply();
+                                RenderTexture.active = gprev; gcam.targetTexture = null;
+                                System.IO.Directory.CreateDirectory(ShotDir);
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(ShotDir, a[1] + ".png"), gtx.EncodeToPNG());
+                                Object.Destroy(gtx); Object.Destroy(grt); Object.Destroy(ggo);
+                                log.AppendLine("GRILLCAM 칸 " + group.Count);
+                                break;
+                            }
+                        case "stats":
+                            {
+                                // 0.7.35: 내 허기·갈증 숫자 (먹은 뒤 20초 동안 천천히 오르므로 20초 뒤 다시 보기)
+                                var ps = player.Stats;
+                                log.AppendLine("STATS 허기 " + ps.stat_hunger.Normal.Value.ToString("0.0") + "/" + ps.stat_hunger.Normal.Max + " 보너스허기 " + ps.stat_hunger.Bonus.Value.ToString("0.0") + "/" + ps.stat_hunger.Bonus.Max
+                                    + " | 갈증 " + ps.stat_thirst.Normal.Value.ToString("0.0") + "/" + ps.stat_thirst.Normal.Max + " 보너스갈증 " + ps.stat_thirst.Bonus.Value.ToString("0.0") + "/" + ps.stat_thirst.Bonus.Max);
+                                if (a.Length > 1 && a[1] == "set") { float hv = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 20f; ps.stat_hunger.Normal.Value = hv; ps.stat_hunger.Bonus.Value = 0; log.AppendLine("STATS 허기를 " + hv + "로 맞춤"); }
+                                break;
+                            }
+                        case "give":
+                            {
+                                // 0.7.35: give 문어,판자 [개수] - 점검용으로 플레이어에게 재료 넣기 (모드 이름 또는 원래 게임 이름)
+                                int gn = 1; if (a.Length > 2) int.TryParse(a[2], out gn);
+                                foreach (var gid in (a.Length > 1 ? a[1] : "").Split(','))
+                                {
+                                    var git = Main.V("RMF_" + gid) ?? Main.V(gid);
+                                    if (git == null) { log.AppendLine("GIVE " + gid + " 없음"); continue; }
+                                    player.Inventory.AddItem(git.UniqueName, Math.Max(1, gn)); log.AppendLine("GIVE " + git.UniqueName + " x" + Math.Max(1, gn));
+                                }
+                                break;
+                            }
+                        case "foodinfo":
+                            {
+                                // 0.7.35: 먹을 수 있는 재료·구이와 원래 게임 생선·고기의 배부름 비교
+                                var fl = new List<string>();
+                                foreach (var d in Data.Ingredients) fl.Add("RMF_" + d.id);
+                                foreach (var g in Data.Grilled) fl.Add("RMF_" + g[1]);
+                                fl.AddRange(new[] { "Raw_Herring", "Cooked_Herring", "Raw_Pomfret", "Cooked_Pomfret", "Raw_Mackerel", "Cooked_Mackerel", "Raw_Tilapia", "Cooked_Tilapia", "Raw_Catfish", "Cooked_Catfish", "Raw_Salmon", "Cooked_Salmon", "Raw_Meat", "Cooked_Meat", "Raw_Sharkmeat", "Cooked_Sharkmeat", "Raw_Drumstick", "Cooked_Drumstick", "Raw_Potato", "Cooked_Potato", "Raw_Beet", "Cooked_Beet", "Banana", "Coconut", "SilverAlgae", "Turmeric", "Chili" });
+                                foreach (var nm in fl)
+                                {
+                                    var it = Main.V(nm); if (it == null) { log.AppendLine("FOOD " + nm + " 없음"); continue; }
+                                    var c = it.settings_consumeable;
+                                    log.AppendLine("FOOD " + nm + " 허기=" + c.HungerYield + " 보너스=" + c.BonusHungerYield + " 갈증=" + c.ThirstYield + " 보너스갈증=" + c.BonusThirstYield + " 횟수=" + it.MaxUses + " 날것=" + c.IsRaw + " 종류=" + c.FoodType + " 남는것=" + (c.ItemAfterUse != null && c.ItemAfterUse.item != null ? c.ItemAfterUse.item.UniqueName : "-"));
+                                }
+                                break;
+                            }
+                        case "placecheck":
+                            {
+                                // 0.7.35: 가까운 냄비·주서기·석쇠가 재료를 실제로 받아 주는지 게임 판정 그대로 검사
+                                var items = new List<Item_Base>();
+                                foreach (var d in Data.Ingredients) { Item_Base it; if (Main.newItems.TryGetValue(d.id, out it) && it != null) items.Add(it); }
+                                foreach (var vn in new[] { "Raw_Catfish", "Raw_Salmon", "Raw_Mackerel", "Raw_Herring", "Raw_Potato", "Turmeric" }) { var v = Main.V(vn); if (v != null) items.Add(v); }
+                                foreach (var tb in Object.FindObjectsOfType<CookingTable>().GroupBy(x => x.cookingType).Select(g => g.OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).First()))
+                                {
+                                    var tslots = Traverse.Create(tb).Field("slots").GetValue<CookingTable_Slot[]>();
+                                    if (tslots == null || tslots.Length == 0) { log.AppendLine("[" + tb.cookingType + "] 칸 없음"); continue; }
+                                    var ok = new List<string>(); var no = new List<string>();
+                                    foreach (var it in items)
+                                    {
+                                        int acc = 0;
+                                        foreach (var ts in tslots) { var en = Traverse.Create(ts).Field("objectEnabler").GetValue<ItemObjectEnabler>(); if (en != null && en.DoesAcceptItem(it)) acc++; }
+                                        (acc == tslots.Length ? ok : no).Add(it.UniqueName.Replace("RMF_", "") + (acc > 0 && acc < tslots.Length ? "(" + acc + "/" + tslots.Length + ")" : ""));
+                                    }
+                                    log.AppendLine("[" + tb.cookingType + " " + Mathf.Round((tb.transform.position - player.transform.position).magnitude) + "m] 받음: " + string.Join(", ", ok));
+                                    log.AppendLine("[" + tb.cookingType + "] 안 받음: " + string.Join(", ", no));
+                                }
+                                foreach (var st in Object.FindObjectsOfType<Block_CookingStand>().Where(x => !(x is Block_CookingStand_Purifier)).OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).Take(2))
+                                {
+                                    var cols = Traverse.Create(st).Field("cookingSlotCollections").GetValue<Block_CookingStand.CookingSlotCollection[]>();
+                                    log.AppendLine("[석쇠 " + st.name + " " + Mathf.Round((st.transform.position - player.transform.position).magnitude) + "m] 칸 " + (st.cookingSlots == null ? -1 : st.cookingSlots.Length) + ", 묶음 " + (cols == null ? "없음" : string.Join("/", cols.Select(c => c.cookingSlots == null ? "null" : c.cookingSlots.Length.ToString()))));
+                                    if (st.cookingSlots != null) for (int si = 0; si < st.cookingSlots.Length; si++) { var cs = st.cookingSlots[si]; log.AppendLine("  칸" + si + " 사용중 " + cs.IsBusy + " 물건 " + (cs.CurrentItem != null ? cs.CurrentItem.UniqueName : "-") + " 연결칸 " + (cs.connectedSlot != null) + " | " + string.Join(",", items.Where(i => cs.CanCookItem(i)).Select(i => i.UniqueName.Replace("RMF_", "")))); }
+                                    if (cols != null) foreach (var c in cols) if (c.cookingSlots != null) log.AppendLine("  묶음(" + c.cookingSlots.Length + ") 들어감: " + string.Join(",", items.Where(i => c.CanCookItem(i)).Select(i => i.UniqueName.Replace("RMF_", ""))) + " | 묶음 칸이 본 칸과 같음 " + c.cookingSlots.All(x => st.cookingSlots != null && st.cookingSlots.Contains(x)));
+                                    var put = new List<string>(); foreach (var it in items) { var arr = st.GetCookingSlotsForItem(it); put.Add(it.UniqueName.Replace("RMF_", "") + (arr != null ? "=O" : "=X") + "(" + it.settings_cookable.CookingSlotsRequired + ")"); }
+                                    log.AppendLine("  놓기 판정: " + string.Join(", ", put));
+                                }
+                                break;
+                            }
+                        case "recipes":
+                            // 0.7.35: 원래 게임 레시피의 인분·조리 시간 기록
+                            foreach (var r in Resources.LoadAll<SO_CookingTable_Recipe>("SO_CookingRecipes"))
+                                if (r != null) log.AppendLine("RECIPE " + r.name + " #" + r.RecipeIndex + " type=" + r.RecipeType + " portions=" + r.Portions + " time=" + r.CookTime + " result=" + (r.Result != null ? r.Result.UniqueName : "-"));
                             break;
                         case "comps":
                             // 0.7.34: 손에 드는 물체에 붙은 기능(버프·하트·심기 등) 확인
@@ -2771,7 +3177,7 @@ namespace RaftMoreFoods
         {
             try
             {
-                Models.TplOverride.Clear(); Models.Curl.Clear();
+                Models.TplOverride.Clear(); Models.Curl.Clear(); Models.SlotRot.Clear(); Models.SlotLift.Clear(); Models.GrillScale.Clear(); Models.GrillRot.Clear(); Models.GrillLift.Clear(); Models.GrillPos.Clear(); Models.SlotPos.Clear(); Models.TexFx.Clear(); Models.GrillYaw.Clear();
                 var b = Main.Embedded("dishes.txt");
                 if (b == null) return;
                 foreach (var raw in System.Text.Encoding.UTF8.GetString(b).Split('\n'))
@@ -2788,6 +3194,7 @@ namespace RaftMoreFoods
                     // 재료를 손에 든 방향(rot.)·크기(scale.) 기본값
                     else if (k.StartsWith("rot.")) { var ps = v.Split(','); float rx, ry, rz; if (ps.Length == 3 && float.TryParse(ps[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rx) && float.TryParse(ps[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ry) && float.TryParse(ps[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out rz)) Models.ExtraRot[k.Substring(4)] = new Vector3(rx, ry, rz); }
                     else if (k.StartsWith("scale.")) { float sv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sv)) Models.ExtraScale[k.Substring(6)] = sv; }
+                    else if (k.StartsWith("slot.")) { float sv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sv)) Models.SlotScale[k.Substring(5)] = sv; }
                 }
             }
             catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] dishes.txt 읽기 실패: " + e.Message); }
@@ -3508,8 +3915,8 @@ namespace RaftMoreFoods
                 if (src == null) continue;
                 var rawId = pair.Value.UniqueName.Substring(4);
                 GameObject raw = null, cooked = null;
-                if (src.rawItem != null) { raw = Object.Instantiate(src.rawItem, src.rawItem.transform.parent, false); raw.name = "RMF_" + rawId + "_raw"; try { Models.Apply(raw, rawId); } catch { } }
-                if (src.cookedItem != null) { cooked = Object.Instantiate(src.cookedItem, src.cookedItem.transform.parent, false); cooked.name = "RMF_" + rawId + "_cooked"; try { Models.Apply(cooked, "grilled_" + rawId); } catch { } }
+                if (src.rawItem != null) { raw = Object.Instantiate(src.rawItem, src.rawItem.transform.parent, false); raw.name = "RMF_" + rawId + "_raw"; try { Models.ApplyGrill(raw, rawId); } catch { } }
+                if (src.cookedItem != null) { cooked = Object.Instantiate(src.cookedItem, src.cookedItem.transform.parent, false); cooked.name = "RMF_" + rawId + "_cooked"; try { Models.ApplyGrill(cooked, "grilled_" + rawId); } catch { } }
                 ___itemConnections.Add(new CookItemConnection() { name = pair.Value.UniqueName, cookableItem = pair.Value, rawItem = raw, cookedItem = cooked });
                 Grill.Added++;
             }
