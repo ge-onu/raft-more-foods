@@ -431,6 +431,7 @@ namespace RaftMoreFoods
             Step("ingredients", CreateIngredients);
             Step("dishes", CreateDishes);
             Step("recipe papers", CreateRecipePapers);
+            Step("trap", CreateTrap);
             Step("descriptions", ApplyDescriptions);
             Step("crops", CreateCrops);
             Step("defaults", PlateRelief.LoadDefaults);
@@ -884,6 +885,74 @@ namespace RaftMoreFoods
                 heldSpecs.Add(new HeldSpec() { item = item, template = tpl });
                 RAPI.RegisterItem(item);
             }
+        }
+
+        // ---------------- 0.10 통발 (개발 중: RMF_dev/feature_v010) ----------------
+        // 작은 저장소 블록을 복제: 저장·함께 플레이 동기화·부수면 내용물 돌려받기는 원래 상자 규칙 그대로
+        void CreateTrap()
+        {
+            if (!(Feature("v010") || Feature("v011"))) return;
+            var tpl = V("Placeable_Storage_Small");
+            if (tpl == null) { RmfSafe.Missing("Placeable_Storage_Small", "trap"); return; }
+            var item = CloneItem(tpl, RmfTrap.ItemIndex, "RMF_trap");
+            SetName(item, "통발", "Fish Trap",
+                "뗏목 가장자리(바다 쪽)에 놓으면 바다에 매달려요. 미끼를 넣어 두면 3분마다 미끼 1개로 물고기를 잡아요. 미끼는 한 종류만 최대 10개, 잡은 것은 15마리까지 모여요.",
+                "Place it at the raft edge facing the sea and it hangs in the water. With bait inside it catches fish every 3 minutes using 1 bait. One bait type, up to 10; holds up to 15 catches.");
+            var ic = Icon("trap"); if (ic != null) item.settings_Inventory.Sprite = ic;
+            var r = Traverse.Create(item.settings_recipe);
+            r.Field("craftingCategory").SetValue(CraftingCategory.Other);
+            r.Field("amountToCraft").SetValue(1);
+            r.Field("learnedFromBeginning").SetValue(true);
+            var costs = new List<CostMultiple>();
+            foreach (var c in new[] { "Plank:6", "Rope:4", "Scrap:2", "Nail:4" })
+            {
+                var ci = V(c.Split(':')[0]); if (ci != null) costs.Add(new CostMultiple(new[] { ci }, int.Parse(c.Split(':')[1])));
+            }
+            item.settings_recipe.NewCost = costs.ToArray();
+            var oldBlocks = Traverse.Create(tpl.settings_buildable).Field("blockPrefabs").GetValue<Block[]>();
+            var floor = oldBlocks == null ? null : (oldBlocks.FirstOrDefault(b => b != null && b.name.EndsWith("_Floor")) ?? oldBlocks.FirstOrDefault(b => b != null));
+            if (floor == null) { RmfSafe.Missing("Placeable_Storage_Small_Floor", "trap"); return; }
+            var nb = Instantiate(floor, prefabHolder, false);
+            nb.name = "RMF_trap_Floor";
+            foreach (var bb in nb.GetComponentsInChildren<Block>(true)) { bb.buildableItem = item; bb.itemToReturnOnDestroy = item; }
+            var st = nb.GetComponent<Storage_Small>();
+            if (st != null) Traverse.Create(st).Field("storageFillers").SetValue(new Storage_Small.StorageFill[0]);
+            Material baseMat = null;
+            var mb = nb.transform.Find("Model_Bottom"); if (mb != null && mb.GetComponent<Renderer>() != null) baseMat = mb.GetComponent<Renderer>().sharedMaterial;
+            foreach (var rr in nb.GetComponentsInChildren<Renderer>(true)) rr.enabled = false;
+            // 상자 재질은 블록 칠하기 전용 셰이더(BlockPaint)라 GLB 그림이 깨짐 -> 일반(Standard) 재질을 바탕으로
+            var stdMat = Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(x => x != null && x.shader != null && x.shader.name == "Standard" && x.HasProperty("_MainTex") && !x.name.StartsWith("RMF_"));
+            if (stdMat != null) { Debug.Log("[RaftMoreFoods] 통발 바탕 재질 " + stdMat.name + " 키워드=" + string.Join(" ", stdMat.shaderKeywords) + " 색=" + stdMat.color); baseMat = stdMat; }
+            RmfTrap.BaseMat = baseMat;
+            var glb = Models.LoadGlb("trap");
+            if (glb != null && baseMat != null)
+            {
+                // 통발 모델: 가로 긴 쪽 0.7m, 바닥을 블록 바닥에, 가운데 맞춤
+                var src = glb.mesh; var vs = src.vertices; var bnd = src.bounds;
+                float s = 0.7f / Mathf.Max(0.001f, Mathf.Max(bnd.size.x, bnd.size.z));
+                for (int i = 0; i < vs.Length; i++) vs[i] = new Vector3((vs[i].x - bnd.center.x) * s, (vs[i].y - bnd.min.y) * s, (vs[i].z - bnd.center.z) * s);
+                var m = new Mesh { name = "RMF_TrapMesh" };
+                if (vs.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+                m.vertices = vs; m.uv = src.uv; m.triangles = src.triangles; m.RecalculateNormals(); m.RecalculateBounds();
+                try { var tx = glb.tex; Color avg = Color.black; int cnt = 0; if (tx != null && tx.isReadable) { for (int yy = 0; yy < tx.height; yy += 64) for (int xx = 0; xx < tx.width; xx += 64) { avg += tx.GetPixel(xx, yy); cnt++; } avg /= Mathf.Max(1, cnt); }
+                    var uvs = src.uv; Vector2 umin = Vector2.one * 9, umax = -Vector2.one * 9; foreach (var u in uvs) { umin = Vector2.Min(umin, u); umax = Vector2.Max(umax, u); }
+                    Debug.Log("[RaftMoreFoods] 통발 모델 점=" + vs.Length + " uv=" + uvs.Length + " uv범위=" + umin + "~" + umax + " 법선=" + src.normals.Length + " 부분=" + src.subMeshCount + " 그림평균=" + avg + " 읽기=" + (tx != null && tx.isReadable)); } catch { }
+                var go = new GameObject("RMF_TrapModel"); go.transform.SetParent(nb.transform, false);
+                go.AddComponent<MeshFilter>().sharedMesh = m;
+                var mat = RmfTrap.CleanMat(baseMat, "RMF_TrapMat", Color.white, glb.tex);
+                go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+                created.Add(m); created.Add(mat);
+                RmfTrap.ModelHeight = m.bounds.size.y;
+            }
+            nb.gameObject.AddComponent<RmfTrap>();
+            created.Add(nb.gameObject);
+            Traverse.Create(item.settings_buildable).Field("blockPrefabs").SetValue(new Block[] { nb });
+            foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockQuadType>())
+                if (q.AcceptsBlock(tpl)) Traverse.Create(q).Field("acceptableBlockTypes").GetValue<List<Item_Base>>().Add(item);
+            foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockCollisionMask>())
+                if (q.IgnoresBlock(tpl)) Traverse.Create(q).Field("blockTypesToIgnore").GetValue<List<Item_Base>>().Add(item);
+            newItems["trap"] = item;
+            RAPI.RegisterItem(item);
         }
 
         // ---------------- 작물 ----------------
@@ -2032,7 +2101,7 @@ namespace RaftMoreFoods
             var seen = new HashSet<Object>();
             foreach (var kv in glbCache.ToList())
             {
-                if (kv.Key.StartsWith("plant_")) continue;
+                if (kv.Key.StartsWith("plant_") || kv.Key == "trap") continue; // 통발은 시작 때 한 번 만든 블록 모델이 그림을 계속 씀
                 var g = kv.Value;
                 if (g != null) { if (g.mesh != null && seen.Add(g.mesh)) Object.Destroy(g.mesh); if (g.tex != null && seen.Add(g.tex)) Object.Destroy(g.tex); }
                 glbCache.Remove(kv.Key);
@@ -3304,6 +3373,128 @@ namespace RaftMoreFoods
                                 Dex.Ensure();
                                 log.AppendLine("DEX 열림=" + RmfDexUI.open + " 앎=" + Dex.Known.Count + " 맛봄=" + Dex.TastedCount() + "/" + Data.Dishes.Length + " 본재료=" + Dex.Seen.Count + " 만든=" + string.Join(",", Dex.Cooked.Select(kv => kv.Key + ":" + kv.Value).ToArray()) + " 보상=" + string.Join(",", Dex.Rewards.ToArray()));
                                 wait = 0.6f; break;
+                            }
+                        case "baitinfo":
+                            {
+                                // 낚시 미끼별 잡히는 표(원래 게임 값)
+                                var fb = player.GetComponentInChildren<FishingBaitHandler>(true);
+                                if (fb == null) { log.AppendLine("BAIT 처리기 없음"); break; }
+                                System.Action<string, RandomDropper> dump = (nm, rd) =>
+                                {
+                                    if (rd == null) { log.AppendLine("BAIT " + nm + " 표 없음"); return; }
+                                    var asset = Traverse.Create(rd).Field("randomDropperAsset").GetValue<SO_RandomDropper>();
+                                    var amt = Traverse.Create(rd).Field("amountOfItems").GetValue<Interval_Int>();
+                                    var its = asset != null && asset.randomizer != null && asset.randomizer.items != null ? asset.randomizer.items : new RandomItem[0];
+                                    log.AppendLine("BAIT " + nm + " 개수=" + (amt != null ? amt.minValue + "~" + amt.maxValue : "?") + " : " + string.Join(", ", its.Select(x => (x.obj != null ? x.obj.name : "빈칸") + "=" + x.weight).ToArray()));
+                                };
+                                dump("기본", Traverse.Create(fb).Field("defaultDropper").GetValue<RandomDropper>());
+                                dump("금속", Traverse.Create(fb).Field("metalRodDropper").GetValue<RandomDropper>());
+                                foreach (var bc in fb.baitConnections) dump(bc.bait != null ? bc.bait.UniqueName : "?", bc.dropper);
+                                break;
+                            }
+                        case "storageinfo":
+                            {
+                                foreach (var nm in new[] { "Placeable_Storage_Small", "Placeable_Storage_Medium" })
+                                {
+                                    var it = Main.V(nm); if (it == null) continue;
+                                    var bl = Traverse.Create(it.settings_buildable).Field("blockPrefabs").GetValue<Block[]>();
+                                    if (bl == null) continue;
+                                    foreach (var b in bl)
+                                    {
+                                        if (b == null) continue;
+                                        var ss = b.GetComponent<Storage_Small>();
+                                        int slots = ss != null && ss.inventoryPrefab != null ? ss.inventoryPrefab.GetComponentsInChildren<Slot>(true).Length : -1;
+                                        var rends = b.GetComponentsInChildren<Renderer>(true); var cols = b.GetComponentsInChildren<Collider>(true);
+                                        Bounds bb = new Bounds(b.transform.position, Vector3.zero); foreach (var r in rends) bb.Encapsulate(r.bounds);
+                                        log.AppendLine("STORAGE " + nm + " 블록=" + b.name + " 칸=" + slots + " 그림=" + rends.Length + " 충돌=" + cols.Length + " 크기=" + bb.size.ToString("F2") + " 가운데=" + (bb.center - b.transform.position).ToString("F2") + " 구성=" + string.Join(",", b.GetComponents<Component>().Select(c => c.GetType().Name).ToArray()));
+                                        foreach (Transform ch in b.transform) log.AppendLine("  - " + ch.name + " " + string.Join(",", ch.GetComponents<Component>().Select(c => c.GetType().Name).ToArray()));
+                                    }
+                                }
+                                break;
+                            }
+                        case "placetrap":
+                            {
+                                // placetrap : 플레이어와 가까운 바다 쪽 가장자리 파운데이션 위에 통발을 놓음(방장만, 점검용)
+                                Item_Base ti; if (!Main.newItems.TryGetValue("trap", out ti)) { log.AppendLine("TRAP 아이템 없음(feature_v010 꺼짐?)"); break; }
+                                var wy0 = RmfTrap.WaterY(player.transform.position);
+                                var founds = Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName.StartsWith("Block_Foundation")).ToList();
+                                Block best = null; Vector3 bestDir = Vector3.zero; float bestD = float.MaxValue;
+                                foreach (var fb in founds)
+                                {
+                                    var fc = fb.GetComponentInChildren<Collider>(); if (fc == null) continue;
+                                    var top = fc.bounds.center; top.y = fc.bounds.max.y;
+                                    if (top.y - wy0 > 1.5f) continue;
+                                    foreach (var d in new[] { fb.transform.forward, -fb.transform.forward, fb.transform.right, -fb.transform.right })
+                                    {
+                                        var dir = Vector3.ProjectOnPlane(d, Vector3.up).normalized; var p = top + dir * 1.6f;
+                                        bool blocked = Physics.RaycastAll(p + Vector3.up * 2f, Vector3.down, 4f).Any(h => h.collider != null && !h.collider.isTrigger && h.collider.GetComponentInParent<Block>() != null);
+                                        if (blocked) continue;
+                                        float dd = (top - player.transform.position).sqrMagnitude;
+                                        if (dd < bestD) { bestD = dd; best = fb; bestDir = dir; }
+                                    }
+                                }
+                                if (best == null) { log.AppendLine("TRAP 가장자리 파운데이션 없음"); break; }
+                                var bc0 = best.GetComponentInChildren<Collider>(); var tp = bc0.bounds.center; tp.y = bc0.bounds.max.y; tp += bestDir * 0.45f;
+                                var piv = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                                var wrot = Quaternion.LookRotation(-bestDir, Vector3.up);
+                                var nbk = player.BlockCreator.CreateBlockCheat(ti, piv.InverseTransformPoint(tp), (Quaternion.Inverse(piv.rotation) * wrot).eulerAngles, DPS.Default, -1);
+                                log.AppendLine("TRAP 놓음 " + (nbk != null ? nbk.name + " " + nbk.transform.position.ToString("F2") + " 물높이=" + wy0.ToString("F2") : "실패"));
+                                wait = 1f; break;
+                            }
+                        case "traptest":
+                            {
+                                // traptest [미끼이름] [횟수] [주기초] : 가장 가까운 통발에 미끼를 넣고 잡기를 바로 돌려 봄
+                                var tr0 = Object.FindObjectsOfType<RmfTrap>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                if (tr0 == null) { log.AppendLine("TRAP 없음"); break; }
+                                var tinv = tr0.GetComponent<Storage_Small>().GetInventoryReference();
+                                string bn = a.Length > 1 ? a[1] : "FishingBait_Simple"; int times = a.Length > 2 ? int.Parse(a[2]) : 1;
+                                if (a.Length > 3) RmfTrap.Period = float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture);
+                                if (bn != "none" && tinv.GetItemCount(bn) == 0) tinv.AddItem(bn, 5);
+                                for (int k = 0; k < times; k++) { bool mx; int bcc; var bb2 = RmfTrap.SingleBait(tinv, out mx, out bcc); if (bb2 != null && !mx) tr0.TryCatch(tinv, bb2); }
+                                log.AppendLine("TRAP 상태: " + tr0.Status());
+                                log.AppendLine("TRAP 칸: " + string.Join(", ", tinv.allSlots.Where(s => s != null && !s.IsEmpty && s.itemInstance != null).Select(s => s.itemInstance.baseItem.UniqueName + "x" + s.itemInstance.Amount).ToArray()));
+                                break;
+                            }
+                        case "trapcam":
+                            {
+                                // trapcam 파일 [거리] [높이(수면 기준)] [옆으로 돌리기 도] [up] : 바다 쪽에서 통발 찍기
+                                var tc = Object.FindObjectsOfType<RmfTrap>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                if (tc == null) { log.AppendLine("TRAP 없음"); break; }
+                                float cd = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 3f;
+                                float ch = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 1.2f;
+                                float cy2 = a.Length > 4 ? float.Parse(a[4], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+                                var hd = tc.InWater ? tc.HangDir : tc.transform.forward;
+                                var look = tc.transform.position + hd * 0.7f; float wyc = RmfTrap.WaterY(look); look.y = Mathf.Min(look.y, wyc + 0.2f);
+                                if (ch < 0) look.y = wyc - 0.7f;
+                                var cdir = Quaternion.Euler(0, cy2, 0) * hd;
+                                var cgo = new GameObject("RMF_TrapCam"); var ccam = cgo.AddComponent<Camera>();
+                                ccam.transform.position = look + cdir * cd + Vector3.up * (wyc + ch - look.y); ccam.transform.LookAt(look);
+                                ccam.fieldOfView = 50f; ccam.nearClipPlane = 0.02f; ccam.cullingMask = ~(1 << 5);
+                                var crt = new RenderTexture(1280, 720, 24); ccam.targetTexture = crt; ccam.Render();
+                                var cprev = RenderTexture.active; RenderTexture.active = crt;
+                                var ctx = new Texture2D(1280, 720, TextureFormat.RGB24, false); ctx.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); ctx.Apply();
+                                RenderTexture.active = cprev; ccam.targetTexture = null;
+                                System.IO.Directory.CreateDirectory(ShotDir);
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(ShotDir, a[1] + ".png"), ctx.EncodeToPNG());
+                                Object.Destroy(ctx); Object.Destroy(crt); Object.Destroy(cgo);
+                                log.AppendLine("TRAPCAM 물속=" + tc.InWater + " 방향=" + hd.ToString("F2") + " 물높이=" + wyc.ToString("F2"));
+                                break;
+                            }
+                        case "trapup": RmfTrap.ForceUp = a.Length < 2 || a[1] != "off"; log.AppendLine("TRAP 끌어올림=" + RmfTrap.ForceUp); break;
+                        case "removetrap":
+                            {
+                                // removetrap : 점검용 통발을 모두 거둠(내용물은 플레이어에게) 
+                                var rp = player.GetComponentInChildren<RemovePlaceables>(true);
+                                int rn = 0;
+                                foreach (var t in Object.FindObjectsOfType<RmfTrap>().ToList()) { var bk = t.GetComponent<Block>(); if (bk == null || rp == null) continue; try { Traverse.Create(rp).Method("PickupBlock", bk).GetValue(); rn++; } catch (Exception re) { log.AppendLine("TRAP 거두기 오류 " + re.Message); } }
+                                log.AppendLine("TRAP 거둠 " + rn);
+                                wait = 1f; break;
+                            }
+                        case "itemfind":
+                            {
+                                foreach (var it in ItemManager.GetAllItems().Where(x => x != null && x.UniqueName.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).Take(60))
+                                    log.AppendLine("ITEM " + it.UniqueIndex + " " + it.UniqueName + " / " + it.settings_Inventory.DisplayName + " 쌓기=" + it.settings_Inventory.StackSize + (it.settings_buildable != null && it.settings_buildable.Placeable ? " 설치" : ""));
+                                break;
                             }
                         case "cooktest":
                             {
@@ -4948,6 +5139,287 @@ namespace RaftMoreFoods
             GUI.Box(new Rect(Screen.width - size.x - 30, 20, size.x + 16, size.y + 10), text, style);
             }
             catch (Exception e) { if (!rmfErr) { rmfErr = true; RmfSafe.Report("RmfTuner.OnGUI", e); } }
+        }
+    }
+
+    // ------------------------------------------------------------------
+    // 0.10 통발: 뗏목 가장자리에서 바다에 매달려 3분마다 미끼 1개로 물고기를 잡음 (판정은 방장 컴퓨터에서만)
+    // ------------------------------------------------------------------
+    public class RmfTrap : MonoBehaviour
+    {
+        public const int ItemIndex = 23310;
+        public static float Period = 180f;
+        public const int MaxBait = 10, MaxCatch = 15;
+        public static Material BaseMat; public static float ModelHeight = 0.45f;
+        public static readonly string[] Baits = { "FishingBait_Simple", "FishingBait_Advanced", "FishingBait_Expert" };
+        static readonly string[] Fish = { "Raw_Herring", "Raw_Pomfret", "Raw_Mackerel", "Raw_Tilapia", "Raw_Salmon", "Raw_Catfish", "RMF_shrimp", "RMF_squid", "RMF_octopus", "RMF_tuna" };
+        // 미끼 등급별 무게(비율). 높은 미끼일수록 큰 생선·해산물이 잘 잡힘
+        static readonly float[][] Weights = { new[] { 8f, 8f, 6f, 6f, 1f, 1f, 4f, 2f, 0.5f, 0f }, new[] { 5f, 5f, 7f, 7f, 3f, 3f, 4f, 4f, 1.5f, 0.3f }, new[] { 3f, 3f, 6f, 6f, 5f, 5f, 3f, 4f, 3f, 1f } };
+        // 트로피 물고기 확률 (낚싯대는 미끼를 쓰면 항상 트로피라서 통발은 훨씬 낮게)
+        static readonly float[] TrophyChance = { 0.05f, 0.07f, 0.10f };
+        public static readonly HashSet<string> CatchNames = new HashSet<string>(Fish);
+
+        Storage_Small st; Block block; Transform model, buoy; LineRenderer rope;
+        Vector3 baseLocal, hangDir; bool inWater; float nextWaterCheck, timer = -1f, dipUntil, nextPoll, lift = 1f;
+        int lastCatch = -1;
+        static WaterPointGetter wpg;
+        static Material ropeMat, whiteMat, redMat;
+        public float TimeLeft { get { return timer; } }
+        public Vector3 HangDir { get { return hangDir; } } public bool InWater { get { return inWater; } }
+        public static bool ForceUp;
+
+        void Start()
+        {
+            st = GetComponent<Storage_Small>(); block = GetComponent<Block>();
+            model = transform.Find("RMF_TrapModel");
+            if (model != null) baseLocal = model.localPosition;
+            timer = Period;
+        }
+
+        bool Placed { get { return block != null && block.hasBeenPlaced && st != null && st.GetInventoryReference() != null; } }
+
+        public static float WaterY(Vector3 p)
+        {
+            try
+            {
+                if (wpg == null) { wpg = Object.FindObjectOfType<WaterPointGetter>(); if (wpg == null) { var g = new GameObject("RMF_WaterPoint"); wpg = g.AddComponent<WaterPointGetter>(); } }
+                return wpg.GetWaterPoint(p);
+            }
+            catch { return 0f; }
+        }
+
+        void FindWater()
+        {
+            inWater = false;
+            float wy = WaterY(transform.position);
+            if (transform.position.y - wy > 4.5f) return; // 너무 높은 층
+            foreach (var d in new[] { -transform.forward, transform.forward, transform.right, -transform.right })
+            {
+                var dir = Vector3.ProjectOnPlane(d, Vector3.up).normalized;
+                var p = transform.position + dir * 1.1f;
+                bool blocked = false;
+                foreach (var h in Physics.RaycastAll(p + Vector3.up * 2f, Vector3.down, 2f + (transform.position.y - wy) + 1.5f))
+                {
+                    if (h.collider == null || h.collider.isTrigger) continue;
+                    var hb = h.collider.GetComponentInParent<Block>();
+                    if (hb != null && hb != block) { blocked = true; break; }
+                }
+                if (!blocked) { hangDir = dir; inWater = true; return; }
+            }
+        }
+
+        // 상자 재질은 무늬·요철 지도가 함께 붙어 있어 그대로 쓰면 통발 그림이 얼룩져 보임 -> 기본 그림만 남김
+        public static Material CleanMat(Material baseMat, string n, Color c, Texture tex)
+        {
+            var sh = baseMat != null ? baseMat.shader : null;
+            if (sh == null || sh.name != "Standard") { var s2 = Shader.Find("Standard"); if (s2 != null) sh = s2; }
+            var m = sh != null && sh.name == "Standard" ? new Material(sh) { name = n, color = c } : new Material(baseMat) { name = n, color = c };
+            foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap", "_DetailNormalMap", "_ParallaxMap", "_DetailMask", "_SpecGlossMap" }) if (m.HasProperty(p)) m.SetTexture(p, null);
+            m.DisableKeyword("_METALLICGLOSSMAP"); m.DisableKeyword("_EMISSION"); m.DisableKeyword("_NORMALMAP"); m.DisableKeyword("_DETAIL_MULX2"); m.DisableKeyword("_PARALLAXMAP");
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
+            m.mainTexture = tex; m.mainTextureScale = Vector2.one; m.mainTextureOffset = Vector2.zero;
+            Main.created.Add(m);
+            Debug.Log("[RaftMoreFoods] 통발 재질 " + n + " 그림=" + (tex != null ? tex.name + " " + tex.width + "x" + tex.height : "없음") + " 키워드=" + string.Join(" ", m.shaderKeywords) + " 셰이더=" + (m.shader != null ? m.shader.name : "?") + " 속성=" + string.Join(",", new[] { "_MainTex", "_BumpMap", "_MetallicGlossMap", "_DetailAlbedoMap", "_Color" }.Where(m.HasProperty).ToArray()));
+            return m;
+        }
+        static Material SolidMat(Color c, string n) { return CleanMat(BaseMat, n, c, null); }
+
+        void BuildExtras()
+        {
+            if (BaseMat == null) return;
+            if (ropeMat == null) { ropeMat = SolidMat(new Color(0.72f, 0.58f, 0.36f), "RMF_TrapRope"); whiteMat = SolidMat(new Color(0.93f, 0.92f, 0.88f), "RMF_TrapBuoyW"); redMat = SolidMat(new Color(0.8f, 0.18f, 0.15f), "RMF_TrapBuoyR"); }
+            var rg = new GameObject("RMF_TrapRope"); rg.transform.SetParent(transform, false);
+            rope = rg.AddComponent<LineRenderer>(); rope.sharedMaterial = ropeMat; rope.widthMultiplier = 0.022f; rope.positionCount = 3; rope.useWorldSpace = true;
+            rope.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // 부표: 흰 원통 + 빨간 띠
+            var b = new GameObject("RMF_TrapBuoy"); b.transform.SetParent(transform, false); buoy = b.transform;
+            foreach (var part in new[] { new object[] { whiteMat, 0f, 0.11f }, new object[] { redMat, 0.0f, 0.045f } })
+            {
+                var cy = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                Object.Destroy(cy.GetComponent<Collider>());
+                cy.transform.SetParent(buoy, false);
+                float hgt = (float)part[2];
+                bool isRed = ReferenceEquals(part[0], redMat);
+                cy.transform.localScale = new Vector3(isRed ? 0.142f : 0.14f, hgt * 0.5f, isRed ? 0.142f : 0.14f);
+                cy.GetComponent<Renderer>().sharedMaterial = (Material)part[0];
+            }
+        }
+
+        public static string SingleBait(Inventory inv, out bool mixed, out int count)
+        {
+            mixed = false; count = 0; string found = null;
+            foreach (var bn in Baits)
+            {
+                int c = inv.GetItemCount(bn);
+                if (c <= 0) continue;
+                if (found != null) mixed = true; else { found = bn; count = c; }
+            }
+            return found;
+        }
+        public static int CatchCount(Inventory inv)
+        {
+            int n = 0;
+            foreach (var s in inv.allSlots)
+            {
+                if (s == null || s.IsEmpty || s.itemInstance == null || s.itemInstance.baseItem == null) continue;
+                var nm = s.itemInstance.baseItem.UniqueName;
+                if (CatchNames.Contains(nm) || nm.StartsWith("TrophyFish_")) n += s.itemInstance.Amount;
+            }
+            return n;
+        }
+
+        void Update()
+        {
+            try
+            {
+                if (model == null || !Placed) return;
+                if (rope == null) BuildExtras();
+                if (Time.time > nextWaterCheck) { nextWaterCheck = Time.time + 5f; FindWater(); }
+                bool open = st.IsOpen;
+                lift = Mathf.MoveTowards(lift, (open || !inWater || ForceUp) ? 1f : 0f, Time.deltaTime * 1.2f);
+                var hangPt = transform.position + hangDir * 1.1f;
+                float wy = WaterY(hangPt);
+                float bob = Mathf.Sin(Time.time * 1.3f + transform.position.x) * 0.025f;
+                if (Time.time < dipUntil) bob -= Mathf.Abs(Mathf.Sin((dipUntil - Time.time) * 9f)) * 0.07f;
+                var hangPos = new Vector3(hangPt.x, wy - 0.5f - ModelHeight, hangPt.z);
+                var deckPos = transform.TransformPoint(baseLocal);
+                // 끌어올릴 때: 물속 -> 수면 위로 올라온 뒤 갑판 가장자리로
+                Vector3 pos;
+                if (lift < 0.5f) pos = Vector3.Lerp(hangPos, new Vector3(hangPt.x, wy + 0.1f, hangPt.z), lift * 2f);
+                else pos = Vector3.Lerp(new Vector3(hangPt.x, wy + 0.1f, hangPt.z), deckPos, (lift - 0.5f) * 2f);
+                model.position = pos;
+                bool showLine = inWater && lift < 0.999f;
+                if (buoy != null)
+                {
+                    buoy.gameObject.SetActive(inWater && lift < 0.5f);
+                    buoy.position = new Vector3(hangPt.x + hangDir.z * 0.15f, wy + bob, hangPt.z - hangDir.x * 0.15f);
+                }
+                if (rope != null)
+                {
+                    rope.enabled = showLine;
+                    var tie = transform.position + Vector3.up * 0.15f;
+                    var top = pos + Vector3.up * ModelHeight;
+                    rope.SetPosition(0, tie);
+                    rope.SetPosition(1, buoy != null && buoy.gameObject.activeSelf ? buoy.position : Vector3.Lerp(tie, top, 0.5f));
+                    rope.SetPosition(2, top);
+                }
+                // 잡힌 순간 표시(모든 사람): 잡은 수가 늘면 물보라 + 참방 한 번 + 부표 톡톡
+                if (Time.time > nextPoll)
+                {
+                    nextPoll = Time.time + 1f;
+                    int cc = CatchCount(st.GetInventoryReference());
+                    if (lastCatch >= 0 && cc > lastCatch && !open && inWater) Splash(buoy != null ? buoy.position : hangPt);
+                    lastCatch = cc;
+                }
+                if (Raft_Network.IsHost && inWater && !open && Main.Feature("v010") | Main.Feature("v011"))
+                {
+                    var inv = st.GetInventoryReference();
+                    bool mixed; int bc; var bait = SingleBait(inv, out mixed, out bc);
+                    bool can = bait != null && !mixed && bc <= MaxBait && CatchCount(inv) < MaxCatch;
+                    if (can)
+                    {
+                        timer -= Time.deltaTime;
+                        if (timer <= 0f) { timer = Period; TryCatch(inv, bait); }
+                    }
+                }
+            }
+            catch (Exception e) { RmfSafe.Report("RmfTrap.Update", e); enabled = false; }
+        }
+
+        public void TryCatch(Inventory inv, string bait)
+        {
+            int tier = Array.IndexOf(Baits, bait); if (tier < 0) return;
+            int n = tier == 0 ? 1 : tier == 1 ? UnityEngine.Random.Range(1, 3) : UnityEngine.Random.Range(2, 4);
+            n = Mathf.Min(n, MaxCatch - CatchCount(inv));
+            int got = 0;
+            for (int i = 0; i < n; i++)
+            {
+                var it = Roll(tier, bait);
+                if (it == null) continue;
+                if (inv.AddItem(it.UniqueName, 1) == 0) got++;
+            }
+            if (got > 0) { inv.RemoveItem(bait, 1); Sync(); }
+            Debug.Log("[RaftMoreFoods] 통발 " + bait + " -> " + got + "마리");
+        }
+
+        static Item_Base Roll(int tier, string bait)
+        {
+            if (UnityEngine.Random.value < TrophyChance[tier])
+            {
+                try
+                {
+                    var me = RAPI.GetLocalPlayer(); var fb = me != null ? me.GetComponentInChildren<FishingBaitHandler>(true) : null;
+                    var bc = fb != null ? fb.baitConnections.FirstOrDefault(x => x.bait != null && x.bait.UniqueName == bait) : null;
+                    var t = bc != null && bc.dropper != null ? bc.dropper.GetRandomItem() : null;
+                    if (t != null) return t;
+                }
+                catch { }
+            }
+            var w = Weights[tier]; float total = w.Sum(), r = UnityEngine.Random.value * total;
+            for (int i = 0; i < Fish.Length; i++) { r -= w[i]; if (r <= 0f && w[i] > 0f) return Main.V(Fish[i]); }
+            return Main.V(Fish[0]);
+        }
+
+        // 방장이 넣은 물고기를 손님에게 보냄: 원래 상자 '닫기' 메시지를 그대로 써서 칸 내용만 맞춤(열려 있지 않으면 닫기 동작은 없음)
+        void Sync()
+        {
+            try
+            {
+                var hp = RAPI.GetLocalPlayer(); if (hp == null || hp.StorageManager == null) return;
+                var msg = new Message_Storage_Close(Messages.StorageManager_Close, hp.StorageManager, st);
+                hp.Network.RPC(msg, Target.Other, Steamworks.EP2PSend.k_EP2PSendReliable, NetworkChannel.Channel_Game);
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 통발 동기화 실패: " + e.Message); }
+        }
+
+        void Splash(Vector3 at)
+        {
+            dipUntil = Time.time + 1.6f;
+            try
+            {
+                var ws = Resources.FindObjectsOfTypeAll<WaterSplash>().FirstOrDefault(x => Traverse.Create(x).Field("particleSystem").GetValue<ParticleSystem>() != null);
+                if (ws == null) return;
+                var ps = Traverse.Create(ws).Field("particleSystem").GetValue<ParticleSystem>();
+                var go = Object.Instantiate(ps.gameObject, at, Quaternion.identity);
+                go.SetActive(true); var p2 = go.GetComponent<ParticleSystem>(); if (p2 != null) p2.Play(true);
+                Object.Destroy(go, 4f);
+                FMODUnity.RuntimeManager.PlayOneShot(ws.field_downSound, at);
+            }
+            catch { }
+        }
+
+        public string Status()
+        {
+            if (!Placed) return "";
+            var inv = st.GetInventoryReference();
+            bool mixed; int bc; var bait = SingleBait(inv, out mixed, out bc);
+            int cc = CatchCount(inv);
+            var sb = new StringBuilder();
+            sb.Append(Main.Lang("통발: 잡은 것 ", "Trap: caught ") + cc + "/" + MaxCatch);
+            if (!inWater) return sb.Append(Main.Lang("  ·  바다 쪽 가장자리에 놓아야 잡혀요", "  ·  place it at the edge facing the sea")).ToString();
+            if (bait == null) return sb.Append(Main.Lang("  ·  미끼를 넣어 주세요", "  ·  add bait")).ToString();
+            if (mixed) return sb.Append(Main.Lang("  ·  같은 미끼만 넣을 수 있어요", "  ·  use only one kind of bait")).ToString();
+            if (bc > MaxBait) return sb.Append(Main.Lang("  ·  미끼는 10개까지만 넣어 주세요", "  ·  up to 10 bait")).ToString();
+            if (cc >= MaxCatch) return sb.Append(Main.Lang("  ·  가득 찼어요", "  ·  full")).ToString();
+            sb.Append(Main.Lang("  ·  미끼 ", "  ·  bait ") + bc);
+            if (Raft_Network.IsHost && timer > 0) sb.Append(Main.Lang("  ·  다음 확인 ", "  ·  next check ") + Mathf.FloorToInt(timer / 60) + ":" + Mathf.FloorToInt(timer % 60).ToString("00"));
+            return sb.ToString();
+        }
+    }
+
+    [HarmonyPatch(typeof(Storage_Small), "OnIsRayed")]
+    static class Patch_TrapRay
+    {
+        static void Postfix(Storage_Small __instance)
+        {
+            try
+            {
+                var t = __instance.GetComponent<RmfTrap>(); if (t == null || __instance.IsOpen || CanvasHelper.ActiveMenu != MenuType.None) return;
+                var canvas = ComponentManager<CanvasHelper>.Value; if (canvas == null || canvas.displayTextManager == null) return;
+                canvas.displayTextManager.ShowText(t.Status(), 1, false);
+            }
+            catch { }
         }
     }
 
