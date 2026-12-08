@@ -190,3 +190,10 @@ grillheadi.octopus.placeable_cookingstand_food_two=315
 grillheadi.octopus.placeable_cookingstand_food_electric=225
 grillheadi.grilled_octopus.placeable_cookingstand_food_two=315
 grillheadi.grilled_octopus.placeable_cookingstand_food_electric=225
+
+# 2026-12-09 고추 식물: 질감의 빨간 조각은 잎색으로 지우고 코드로 만든 고추 7개(4개 중 1개는 풋고추)를 바깥쪽에 매닮. 크기는 식물 높이 대비
+plantpods.plant_chili=7
+# 다른 모드(Advanced Basic Cultivation)가 심는 고추도 이 모양으로 (보이는 것만). 끄려면 이 줄 지움
+plantlook.chili=plant_chili
+podlen=0.17
+podrad=0.026

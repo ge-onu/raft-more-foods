@@ -1018,24 +1018,143 @@ namespace RaftMoreFoods
             }
             catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 다이아 아이콘 실패: " + e.Message); return null; }
         }
-        // 손에 든 낚싯대 모양을 청록 광택으로 (복제본 재질만 바꿈, 원래 금속 낚싯대는 그대로)
+        // 다이아 낚싯대 G안(사용자 선택): 몸통만 하늘색 유리 느낌, 손잡이는 원래 색 + 원석이 감겨 붙고, 손잡이 끝에 큰 원석. 크레딧 없이 코드로
+        // 낚싯대 모델: 길이 방향이 메시 y, 손잡이 0~28%, 릴 28~32%, 몸통 32%~끝 (금속 낚싯대 메시 굵기 측정, 2026-12-09)
+        public static float RodShaftFrom = 0.315f, RodHandleTo = 0.275f, RodCrystalLen = 0.02f, RodCrystalWid = 0.0125f, RodButtLen = 0.04f; public static int RodCrystalN = 9, RodFacetCells = 40, RodSparkN = 12; public static float RodGlow = 0.28f;
+        static readonly Dictionary<string, Texture2D> rodTexCache = new Dictionary<string, Texture2D>(), rodGlowCache = new Dictionary<string, Texture2D>();
+        static Mesh crystalMesh;
+        // 금속 낚싯대 질감(64x64 칸)에서 몸통만 해당하는 칸 (FishingRod_Metal.obj UV로 미리 계산, 손잡이와 겹치는 칸은 뺌)
+        const string RodShaftMask = "000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000000e300000000000010e30000000e100000e30000000c100000e300000000002000e300ffffffbff300e300fffffffff300e300fffffffff300e300fffffffff300e700fffffffff300ef00fffffffff300ef00fffffffff300e700fffffffff300ef00ffffffff1000ef00ffffffff1000e700ffffffff10000000ffffffff10000000ffffffff10000000ffffffff10000000ffffffff10000000ffffffff10000000ffffffff10000000ffffffff10000000ffffffff100000000000030000000000000183000000000060810700ff10000060810700ff10000060000300df100000ef100700df1000000000070030000000f301070000000000fff7000000000000fff7000000000000";
         public static void DiamondTint(GameObject o)
         {
             if (o == null) return;
             foreach (var r in o.GetComponentsInChildren<Renderer>(true))
             {
                 if (r is LineRenderer || r is ParticleSystemRenderer || r is TrailRenderer) continue;
-                var ms = r.materials;
-                foreach (var m in ms)
-                {
-                    if (m == null) continue;
-                    if (m.HasProperty("_Color")) m.color = Color.Lerp(m.color, DiamondColor, 0.75f);
-                    if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.9f);
-                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.6f);
-                    if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.04f, 0.16f, 0.2f)); }
-                }
-                r.materials = ms;
+                if (r.name.StartsWith("RMF_Crystal")) continue;
+                Mesh mesh = null; var sk = r as SkinnedMeshRenderer; if (sk != null) mesh = sk.sharedMesh; else { var mf0 = r.GetComponent<MeshFilter>(); if (mf0 != null) mesh = mf0.sharedMesh; }
+                if (mesh == null) continue;
+                var b = mesh.bounds; float lng = Mathf.Max(b.size.x, Mathf.Max(b.size.y, b.size.z)); float thn = Mathf.Min(b.size.x, Mathf.Min(b.size.y, b.size.z));
+                Debug.Log("[RaftMoreFoods] 다이아 검사 " + r.name + " 크기=" + b.size.ToString("F3") + " 휨=" + (sk != null));
+                if (!(lng > 1.2f && lng > thn * 15f)) continue; // 낚싯대 본체만 (찌·바늘·릴은 그대로)
+                try { RodShaft(r, mesh); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 다이아 몸통 색 실패: " + e.Message); }
+                try { RodCrystals(r, b); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 다이아 원석 실패: " + e.Message); }
             }
+        }
+        static void RodShaft(Renderer r, Mesh mesh)
+        {
+            var mat0 = r.sharedMaterial; var tex0 = mat0 != null ? mat0.mainTexture as Texture2D : null;
+            if (tex0 == null) { Debug.Log("[RaftMoreFoods] 다이아: 질감 없음"); return; }
+            Texture2D nt;
+            if (!rodTexCache.TryGetValue(mesh.name, out nt) || nt == null)
+            {
+                var rt = RenderTexture.GetTemporary(tex0.width, tex0.height, 0, RenderTextureFormat.ARGB32); Graphics.Blit(tex0, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
+                nt = new Texture2D(tex0.width, tex0.height, TextureFormat.RGBA32, true); nt.ReadPixels(new Rect(0, 0, tex0.width, tex0.height), 0, 0); nt.Apply(); RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+                var px = nt.GetPixels32(); int w = nt.width, hh = nt.height; const int N = 64; int painted = 0; var ep = new Color32[px.Length]; for (int q = 0; q < ep.Length; q++) ep[q] = new Color32(0, 0, 0, 255);
+                for (int y = 0; y < hh; y++)
+                {
+                    int gy = Mathf.Min(N - 1, y * N / hh);
+                    for (int x = 0; x < w; x++)
+                    {
+                        int gx = Mathf.Min(N - 1, x * N / w); int bi = gy * N + gx;
+                        int nib = System.Convert.ToInt32(RodShaftMask[bi >> 2].ToString(), 16); if ((nib & (1 << (bi & 3))) == 0) continue;
+                        int i = y * w + x; var c = (Color)px[i];
+                        // 깎은 보석 면: 대각선 마름모 칸마다 밝기가 다르고, 일부 칸은 흰 반사·연보라 빛 (변형 rodC)
+                        int cs = Mathf.Max(4, w / RodFacetCells); int fu = (x + y) / cs, fv = (x - y + 100000) / cs;
+                        uint hsh = (uint)(fu * 73856093 ^ fv * 19349663); hsh ^= hsh >> 13; hsh *= 0x5bd1e995; hsh ^= hsh >> 15; float rr = (hsh & 1023) / 1023f;
+                        Color d;
+                        if (rr > 0.9f) d = new Color(0.97f, 1f, 1f);
+                        else if (rr > 0.84f) d = new Color(0.86f, 0.82f, 1f);
+                        else { float k = 0.62f + rr * 0.45f; d = new Color(0.62f * k + 0.1f, 0.88f * k + 0.08f, 1f * Mathf.Min(1f, k + 0.15f)); }
+                        // 칸 경계는 살짝 밝게 (면 모서리 반사)
+                        int mu = (x + y) % cs, mv = (x - y + 100000) % cs; if (mu == 0 || mv == 0) d = Color.Lerp(d, Color.white, 0.5f);
+                        d.a = c.a; px[i] = d; ep[i] = new Color32((byte)(d.r * 255 * RodGlow), (byte)(d.g * 255 * RodGlow), (byte)(d.b * 255 * RodGlow), 255); painted++;
+                    }
+                }
+                nt.SetPixels32(px); nt.Apply(); nt.name = "RMF_DiamondRodTex"; Main.created.Add(nt); rodTexCache[mesh.name] = nt;
+                var et = new Texture2D(w, hh, TextureFormat.RGBA32, true); et.SetPixels32(ep); et.Apply(); et.name = "RMF_DiamondRodGlow"; Main.created.Add(et); rodGlowCache[mesh.name] = et;
+                Debug.Log("[RaftMoreFoods] 다이아 몸통 칠함 " + painted + "/" + px.Length + " 원래 질감=" + tex0.name);
+            }
+            var mats = r.materials;
+            Texture2D gt; rodGlowCache.TryGetValue(mesh.name, out gt);
+            foreach (var m in mats)
+            {
+                if (m == null) continue; if (m.mainTexture != tex0) continue;
+                m.mainTexture = nt;
+                if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.92f);
+                if (m.HasProperty("_GlossMapScale")) m.SetFloat("_GlossMapScale", 0.92f);
+                if (gt != null && m.HasProperty("_EmissionMap")) { m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", gt); m.SetColor("_EmissionColor", Color.white); m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+            }
+            r.materials = mats;
+        }
+        static float Frac(float v) { return v - Mathf.Floor(v); }
+        static void RodCrystals(Renderer r, Bounds b)
+        {
+            var host = r.transform;
+            var old = host.Find("RMF_Crystals"); if (old != null) Object.DestroyImmediate(old.gameObject);
+            if (crystalMesh == null)
+            {
+                // 길쭉한 팔면체(납작 면), 높이 1, 폭 0.5
+                var P = new[] { new Vector3(0, 0.5f, 0), new Vector3(0.25f, 0, 0), new Vector3(0, 0, 0.25f), new Vector3(-0.25f, 0, 0), new Vector3(0, 0, -0.25f), new Vector3(0, -0.5f, 0) };
+                var F = new[] { 0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 1, 4, 5, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 1 };
+                var vv = new List<Vector3>(); var tt = new List<int>(); for (int i = 0; i < F.Length; i++) { vv.Add(P[F[i]]); tt.Add(i); }
+                crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv); crystalMesh.SetTriangles(tt, 0); crystalMesh.RecalculateNormals(); crystalMesh.RecalculateBounds(); Main.created.Add(crystalMesh);
+            }
+            var cm = new Material(r.sharedMaterial) { name = "RMF_CrystalMat", color = new Color(0.62f, 0.95f, 1f), mainTexture = null };
+            foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_DetailAlbedoMap" }) if (cm.HasProperty(p)) cm.SetTexture(p, null);
+            cm.DisableKeyword("_NORMALMAP"); cm.DisableKeyword("_METALLICGLOSSMAP");
+            if (cm.HasProperty("_Glossiness")) cm.SetFloat("_Glossiness", 0.95f); if (cm.HasProperty("_Metallic")) cm.SetFloat("_Metallic", 0.25f);
+            if (cm.HasProperty("_EmissionColor")) { cm.EnableKeyword("_EMISSION"); cm.SetColor("_EmissionColor", new Color(0.08f, 0.22f, 0.28f)); }
+            Main.created.Add(cm);
+            // 메시 길이 방향(가장 긴 축)을 찾아 손잡이 끝(최솟값 쪽)부터 원석을 감음. 휘는 모델이면 손잡이 가까운 뼈에 붙여 같이 움직이게
+            int axI = b.size.x >= b.size.y && b.size.x >= b.size.z ? 0 : (b.size.y >= b.size.z ? 1 : 2);
+            Vector3 A = axI == 0 ? Vector3.right : axI == 1 ? Vector3.up : Vector3.forward; Vector3 P1 = axI == 0 ? Vector3.up : Vector3.right, P2 = Vector3.Cross(A, P1);
+            float y0 = b.min[axI], L = b.size[axI]; var cen = b.center; cen[axI] = 0f;
+            var root = new GameObject("RMF_Crystals"); root.layer = r.gameObject.layer; root.transform.SetParent(host, false);
+            float rad = L * 0.0095f; // 손잡이 반지름(약 1.6cm / 1.87m)
+            void Add(Vector3 pos, Vector3 dir, float len, float wid)
+            {
+                var g = new GameObject("RMF_Crystal"); g.transform.SetParent(root.transform, false); g.layer = r.gameObject.layer;
+                g.transform.localPosition = pos; g.transform.localRotation = Quaternion.FromToRotation(Vector3.up, dir); g.transform.localScale = new Vector3(wid * 2f, len, wid * 2f);
+                g.AddComponent<MeshFilter>().sharedMesh = crystalMesh; g.AddComponent<MeshRenderer>().sharedMaterial = cm;
+            }
+            // 시안 G: 손잡이를 나선으로 감싼 원석 + 손잡이 끝 원석 묶음 (변형 rodB: 원석 길이 4~7cm, 폭 1.7cm, 끝 묶음 3개 8~9cm)
+            int n = RodCrystalN;
+            for (int i = 0; i < n; i++)
+            {
+                float t = 0.04f + (RodHandleTo - 0.08f) * i / (n - 1); float th = i * 2.1f;
+                var outd = P1 * Mathf.Cos(th) + P2 * Mathf.Sin(th);
+                var pos = cen + A * (y0 + L * t) + outd * rad * 0.75f;
+                Add(pos, (outd * 0.55f + A).normalized, L * RodCrystalLen * (1f + 0.35f * (i % 3)), L * RodCrystalWid);
+            }
+            for (int k = 0; k < 3; k++)
+            {
+                var od = P1 * Mathf.Cos(k * 2.09f) + P2 * Mathf.Sin(k * 2.09f);
+                Add(cen + A * (y0 - L * 0.008f) + od * rad * 0.5f, (-A + od * 0.45f).normalized, L * RodButtLen * (k == 0 ? 1.1f : 0.9f), L * RodCrystalWid * 1.4f);
+            }
+            // 몸통 반짝임 (변형 rodC): 몸통 35~97% 위에 작은 흰 빛 조각, 각자 다른 박자로 반짝
+            var sm = new Material(cm) { name = "RMF_SparkMat", color = Color.white }; if (sm.HasProperty("_EmissionColor")) { sm.EnableKeyword("_EMISSION"); sm.SetColor("_EmissionColor", new Color(1.6f, 1.8f, 2f)); } Main.created.Add(sm);
+            var sk0 = r as SkinnedMeshRenderer; var sparks = new List<Transform>();
+            for (int i = 0; i < RodSparkN; i++)
+            {
+                float t = 0.36f + 0.6f * i / Mathf.Max(1, RodSparkN - 1); float th = i * 2.7f; var od = P1 * Mathf.Cos(th) + P2 * Mathf.Sin(th);
+                float sr = L * (0.0055f - 0.002f * t);
+                var g = new GameObject("RMF_Spark"); g.layer = r.gameObject.layer; g.transform.SetParent(host, false);
+                g.transform.localPosition = cen + A * (y0 + L * t) + od * sr; g.transform.localRotation = Quaternion.FromToRotation(Vector3.up, od);
+                g.AddComponent<MeshFilter>().sharedMesh = crystalMesh; g.AddComponent<MeshRenderer>().sharedMaterial = sm;
+                if (sk0 != null && sk0.bones != null && sk0.bones.Length > 0) { var bp = g.transform.position; var bn = sk0.bones.Where(x => x != null).OrderBy(x => (x.position - bp).sqrMagnitude).FirstOrDefault(); if (bn != null) g.transform.SetParent(bn, true); }
+                sparks.Add(g.transform);
+            }
+            var tw = root.AddComponent<RmfTwinkle>(); tw.items = sparks.ToArray(); tw.size = L * 0.016f;
+            var sk = r as SkinnedMeshRenderer;
+            if (sk != null && sk.bones != null && sk.bones.Length > 0)
+            {
+                var hp = host.TransformPoint(cen + A * (y0 + L * 0.15f));
+                var bone = sk.bones.Where(x => x != null).OrderBy(x => (x.position - hp).sqrMagnitude).FirstOrDefault();
+                if (bone != null) root.transform.SetParent(bone, true);
+                Debug.Log("[RaftMoreFoods] 다이아 원석 붙임 뼈=" + (bone != null ? bone.name : "-") + " 축=" + axI);
+            }
+
         }
         void CreateDecor(string id, int index, string glbName, float height, string ko, string en, string dko, string den)
         {
@@ -2282,6 +2401,9 @@ namespace RaftMoreFoods
             }
             if (k.StartsWith("grill.")) { float gv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gv)) GrillScale[k.Substring(6)] = gv; return true; }
             if (k.StartsWith("grillheadi.")) { var lv = new List<Vector3>(); foreach (var part in v.Split(';')) { var hp = part.Split(':'); float hy, hd; if (hp.Length == 2 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hy) && float.TryParse(hp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hd)) lv.Add(new Vector3(hd, hy / 100f, 0)); else if (hp.Length == 1 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hd)) lv.Add(new Vector3(hd, -1f, 0)); } GrillHeadDeg["i." + k.Substring(11)] = lv; return true; }
+            if (k.StartsWith("plantlook.")) { PlantLook[k.Substring(10)] = v.Trim(); return true; }
+            if (k.StartsWith("plantpods.")) { int pn0; if (int.TryParse(v, out pn0)) PlantPods[k.Substring(10)] = pn0; return true; }
+            if (k == "podlen" || k == "podrad") { float pf0; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out pf0)) { if (k == "podlen") PodLen = pf0; else PodRad = pf0; } return true; }
             if (k.StartsWith("grillmodel.")) { GrillModelAlias[k.Substring(11)] = v.Trim(); return true; }
             if (k.StartsWith("grilltophead.")) { float th; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out th)) GrillTopHead[k.Substring(13)] = th; return true; }
             if (k.StartsWith("grillhead.") || k.StartsWith("grillheadbig.")) { bool bg = k.StartsWith("grillheadbig."); var lv = new List<Vector3>(); foreach (var part in v.Split(';')) { var hp = part.Split(':'); float hy, hd; if (hp.Length == 2 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hy) && float.TryParse(hp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hd)) lv.Add(new Vector3(hd, hy / 100f, 0)); } GrillHeadDeg[(bg ? "big." : "") + k.Substring(bg ? 13 : 10)] = lv; return true; }
@@ -2750,7 +2872,9 @@ namespace RaftMoreFoods
             foreach (var lod in root.GetComponentsInChildren<LODGroup>(true)) Object.DestroyImmediate(lod);
             foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is ParticleSystemRenderer) && r != rend) r.enabled = false;
             mf.sharedMesh = m;
-            var gm = new Material(rend.sharedMaterial) { name = "RMF_PlantMat_" + id, color = Color.white, mainTexture = glb.tex };
+            int podN; PlantPods.TryGetValue(id, out podN);
+            var ptex = podN > 0 ? CleanRedBits(glb.tex, id) : glb.tex;
+            var gm = new Material(rend.sharedMaterial) { name = "RMF_PlantMat_" + id, color = Color.white, mainTexture = ptex };
             foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" })
                 if (gm.HasProperty(p)) gm.SetTexture(p, null);
             gm.DisableKeyword("_METALLICGLOSSMAP"); gm.DisableKeyword("_EMISSION"); gm.DisableKeyword("_NORMALMAP");
@@ -2759,7 +2883,93 @@ namespace RaftMoreFoods
             Main.created.Add(gm);
             rend.sharedMaterials = new[] { gm };
             rend.enabled = true;
+            if (podN > 0) { try { AddPods(mf, rend, m, upL, bottom, h, podN, id); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 고추 열매 실패: " + e.Message); } }
             return true;
+        }
+
+        // plantpods.<모델id>=개수 : 식물 바깥쪽에 코드로 만든 길쭉한 열매(고추)를 매닮. 질감의 빨간 조각은 잎색으로 지움 (2026-12-09 사용자: 빽빽하고 망고 조각 같다)
+        public static readonly Dictionary<string, int> PlantPods = new Dictionary<string, int>();
+        public static readonly Dictionary<string, string> PlantLook = new Dictionary<string, string>();
+        public static float PodLen = 0.17f, PodRad = 0.026f; // 식물 높이 대비
+        static readonly Dictionary<string, Texture2D> cleanTexCache = new Dictionary<string, Texture2D>();
+        static Texture2D CleanRedBits(Texture2D t, string id)
+        {
+            if (t == null) return null;
+            Texture2D c; if (cleanTexCache.TryGetValue(id, out c) && c != null) return c;
+            Color32[] px; try { px = t.GetPixels32(); } catch { return t; }
+            // 주변 잎색 평균
+            double gr = 0, gg = 0, gb = 0; int gn = 0;
+            for (int i = 0; i < px.Length; i += 7) { var p = px[i]; if (p.g > p.r && p.g > p.b) { gr += p.r; gg += p.g; gb += p.b; gn++; } }
+            var leaf = gn > 0 ? new Color32((byte)(gr / gn), (byte)(gg / gn), (byte)(gb / gn), 255) : new Color32(110, 150, 50, 255);
+            for (int i = 0; i < px.Length; i++)
+            {
+                var p = px[i];
+                if (p.r > 90 && p.r > p.g * 1.25f && p.r > p.b * 1.4f)
+                {
+                    float k = Mathf.Clamp01((p.r - p.g * 1.25f) / 60f);
+                    float lum = (p.r * 0.3f + p.g * 0.59f + p.b * 0.11f) / 255f; float sh = Mathf.Clamp(lum / 0.45f, 0.6f, 1.2f);
+                    var lc = new Color32((byte)Mathf.Clamp(leaf.r * sh, 0, 255), (byte)Mathf.Clamp(leaf.g * sh, 0, 255), (byte)Mathf.Clamp(leaf.b * sh, 0, 255), 255);
+                    px[i] = Color32.Lerp(p, lc, 0.35f + 0.65f * k);
+                }
+            }
+            c = new Texture2D(t.width, t.height, TextureFormat.RGBA32, true); c.SetPixels32(px); c.Apply(); c.name = t.name + "_clean";
+            Main.created.Add(c); cleanTexCache[id] = c; return c;
+        }
+        static void AddPods(MeshFilter mf, Renderer rend, Mesh plant, Vector3 upL, Vector3 bottom, float h, int n, string id)
+        {
+            var old = mf.transform.Find("RMF_Pods"); if (old != null) Object.DestroyImmediate(old.gameObject);
+            var vs = plant.vertices; var up = upL.normalized;
+            var side = Vector3.Cross(up, Mathf.Abs(up.x) < 0.9f ? Vector3.right : Vector3.forward).normalized; var side2 = Vector3.Cross(up, side);
+            // 높이 35~80% 구간에서 각도마다 가장 바깥 정점
+            var best = new Vector3[n]; var bd = new float[n]; for (int i = 0; i < n; i++) bd[i] = -1f;
+            var rnd = new System.Random(id.GetHashCode());
+            var hf = new float[n]; for (int i = 0; i < n; i++) hf[i] = 0.38f + 0.42f * (float)rnd.NextDouble();
+            var ctr = bottom;
+            foreach (var v in vs)
+            {
+                var d = v - ctr; float y = Vector3.Dot(d, up) / h; if (y < 0.3f || y > 0.85f) continue;
+                var r = d - up * Vector3.Dot(d, up); float rl = r.magnitude; if (rl < 1e-5f) continue;
+                float ang = Mathf.Atan2(Vector3.Dot(r, side2), Vector3.Dot(r, side)); if (ang < 0) ang += Mathf.PI * 2;
+                int k = Mathf.Clamp((int)(ang / (Mathf.PI * 2) * n), 0, n - 1);
+                float score = rl - Mathf.Abs(y - hf[k]) * h * 0.8f;
+                if (score > bd[k]) { bd[k] = score; best[k] = v; }
+            }
+            float L = h * PodLen, R = h * PodRad; int seg = 8, ring = 8;
+            var pv = new List<Vector3>(); var pn = new List<Vector3>(); var tRed = new List<int>(); var tGrn = new List<int>();
+            for (int i = 0; i < n; i++)
+            {
+                if (bd[i] < 0) continue;
+                var p0 = best[i]; var outw = p0 - ctr; outw -= up * Vector3.Dot(outw, up); outw.Normalize();
+                p0 += outw * R * 0.6f;
+                float curl = 0.25f + 0.25f * (float)rnd.NextDouble(); bool green = i % 4 == 3; float len = L * (0.8f + 0.35f * (float)rnd.NextDouble());
+                // 꼭지(초록 짧은 원뿔) + 열매(아래로 늘어지며 끝이 바깥으로 살짝 휨)
+                var tgt = green ? tGrn : tRed; int baseIdx = pv.Count;
+                for (int s = 0; s <= seg; s++)
+                {
+                    float t = s / (float)seg;
+                    var c = p0 - up * (len * t) + outw * (len * curl * t * t);
+                    var dir = (-up + outw * (2f * curl * t)).normalized;
+                    float rr = R * (t < 0.15f ? 0.75f + t / 0.15f * 0.25f : Mathf.Lerp(1f, 0.08f, Mathf.Pow((t - 0.15f) / 0.85f, 1.3f)));
+                    var a1 = Vector3.Cross(dir, outw).normalized; if (a1.sqrMagnitude < 0.01f) a1 = side; var a2 = Vector3.Cross(dir, a1).normalized;
+                    for (int q = 0; q < ring; q++) { float th = q / (float)ring * Mathf.PI * 2; var nn = a1 * Mathf.Cos(th) + a2 * Mathf.Sin(th); pv.Add(c + nn * rr); pn.Add(nn); }
+                }
+                for (int s = 0; s < seg; s++) for (int q = 0; q < ring; q++)
+                {
+                    int i0 = baseIdx + s * ring + q, i1 = baseIdx + s * ring + (q + 1) % ring, i2 = i0 + ring, i3 = i1 + ring;
+                    tgt.AddRange(new[] { i0, i2, i1, i1, i2, i3 });
+                }
+                // 꼭지
+                int cb = pv.Count; var capTop = p0 + up * R * 1.2f;
+                pv.Add(capTop); pn.Add(up);
+                for (int q = 0; q < ring; q++) { float th = q / (float)ring * Mathf.PI * 2; var nn = side * Mathf.Cos(th) + side2 * Mathf.Sin(th); pv.Add(p0 - up * R * 0.5f + nn * R * 1.15f); pn.Add((nn + up).normalized); }
+                for (int q = 0; q < ring; q++) tGrn.AddRange(new[] { cb, cb + 1 + q, cb + 1 + (q + 1) % ring });
+            }
+            if (pv.Count == 0) return;
+            var pm = new Mesh { name = "RMF_Pods_" + id }; pm.SetVertices(pv); pm.SetNormals(pn); pm.subMeshCount = 2; pm.SetTriangles(tRed, 0); pm.SetTriangles(tGrn, 1); pm.RecalculateBounds(); Main.created.Add(pm);
+            var go = new GameObject("RMF_Pods"); go.transform.SetParent(mf.transform, false); go.layer = mf.gameObject.layer;
+            go.AddComponent<MeshFilter>().sharedMesh = pm; var mr = go.AddComponent<MeshRenderer>();
+            Material Mk(Color col, float gl) { var m0 = new Material(rend.sharedMaterial) { name = "RMF_PodMat", color = col, mainTexture = null }; foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" }) if (m0.HasProperty(p)) m0.SetTexture(p, null); m0.DisableKeyword("_NORMALMAP"); m0.DisableKeyword("_METALLICGLOSSMAP"); if (m0.HasProperty("_Glossiness")) m0.SetFloat("_Glossiness", gl); if (m0.HasProperty("_Metallic")) m0.SetFloat("_Metallic", 0f); Main.created.Add(m0); return m0; }
+            mr.sharedMaterials = new[] { Mk(new Color(0.78f, 0.06f, 0.04f), 0.6f), Mk(new Color(0.28f, 0.5f, 0.12f), 0.3f) };
         }
 
         // 조리대 칸 위 모양 크기 (원본 칸 모양 대비 배율)
@@ -6788,6 +6998,43 @@ namespace RaftMoreFoods
             }
             }
             catch (Exception e) { RmfSafe.Report("Patch_CookingSlots.Postfix", e); }
+        }
+    }
+
+    // 다이아 낚싯대 몸통 반짝임: 조각마다 다른 박자로 0 -> 최대 -> 0 크기
+    public class RmfTwinkle : MonoBehaviour
+    {
+        public Transform[] items; public float size = 0.03f; float[] ph, sp;
+        void Update()
+        {
+            if (items == null) return;
+            if (ph == null) { ph = new float[items.Length]; sp = new float[items.Length]; var rnd = new System.Random(items.Length * 31); for (int i = 0; i < ph.Length; i++) { ph[i] = (float)rnd.NextDouble() * 10f; sp[i] = 0.35f + (float)rnd.NextDouble() * 0.35f; } }
+            float t = Time.time;
+            for (int i = 0; i < items.Length; i++)
+            {
+                var it = items[i]; if (it == null) continue;
+                float f = Mathf.Repeat(t * sp[i] + ph[i], 1f); float k = f < 0.18f ? Mathf.Sin(f / 0.18f * Mathf.PI) : 0f; // 짧게 번쩍
+                it.localScale = new Vector3(size * k * 0.35f, size * k, size * k * 0.35f) / Mathf.Max(0.0001f, it.parent != null ? it.parent.lossyScale.x : 1f);
+                if (it.gameObject.activeSelf != (k > 0.01f)) it.gameObject.SetActive(k > 0.01f);
+            }
+        }
+    }
+
+    // 2026-12-09: 다른 모드(Advanced Basic Cultivation 등)가 심는 식물도 우리 개선 모양으로 보이게 (보이는 모양만, 자료·수확은 그대로)
+    // dishes.txt plantlook.<원래 아이템 이름 소문자>=<plant_ 모델 id>
+    [HarmonyPatch(typeof(Plant), "Start")]
+    static class Patch_PlantLook
+    {
+        static void Postfix(Plant __instance)
+        {
+            try
+            {
+                if (__instance == null || __instance.item == null) return;
+                string look; if (!Models.PlantLook.TryGetValue(__instance.item.UniqueName.ToLowerInvariant(), out look)) return;
+                if (__instance.GetComponentInChildren<Transform>(true) != null && __instance.transform.Find("RMF_LookDone") != null) return;
+                if (Models.ApplyPlant(__instance.gameObject, look)) { var mk = new GameObject("RMF_LookDone"); mk.transform.SetParent(__instance.transform, false); }
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 식물 모양 바꾸기 실패: " + e.Message); }
         }
     }
 
