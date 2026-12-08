@@ -7800,7 +7800,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     [HarmonyPatch(typeof(FishingBaitHandler), "SetBaitModelFromCurrentBait")]
     static class Patch_LegendLure
     {
-        static Material gold; static Material srcMat;
+        static Material gold; static Material srcMat; static readonly HashSet<int> Mine = new HashSet<int>();
         public static bool On = true;
         public static void Reset() { gold = null; srcMat = null; foreach (var lp in Object.FindObjectsOfType<RmfLureProbe>()) lp.Rebuild(); }
         static void Postfix(FishingBaitHandler __instance, MeshRenderer renderer, MeshFilter filter)
@@ -7810,7 +7810,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 if (!On || renderer == null) return;
                 var def = Traverse.Create(__instance).Field("defaultBobberMaterial").GetValue<Material>();
                 if (def == null || renderer.sharedMaterial != def) return;
-                var t = renderer.transform; bool ours = false; while (t != null) { if (t.name == "RMF_diamondrod") { ours = true; break; } t = t.parent; }
+                // 던지면 미끼가 낚싯대에서 떨어져 나가(부모 끊김) 우리 것인지 못 알아봐 기본 미끼로 돌아갔음 -> 손에 있을 때 한 번 본 미끼는 기억 (lureG)
+                int rid = renderer.GetInstanceID(); bool ours = Mine.Contains(rid);
+                if (!ours) { var t = renderer.transform; while (t != null) { if (t.name == "RMF_diamondrod") { ours = true; Mine.Add(rid); break; } t = t.parent; } }
                 if (!ours) return;
                 if (gold == null || srcMat != def) { gold = Main.MakeGoldLure(def, filter != null ? filter.sharedMesh : null); srcMat = def; }
                 if (gold != null) renderer.sharedMaterial = gold;
