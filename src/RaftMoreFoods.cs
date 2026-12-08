@@ -3489,6 +3489,33 @@ namespace RaftMoreFoods
                                 if (cols5 != null) for (int ci5 = 0; ci5 < cols5.Length; ci5++) { var cs6 = Traverse.Create(cols5.GetValue(ci5)).Field("cookingSlots").GetValue<CookingSlot[]>(); if (cs6 != null) log.AppendLine("SLOTS 묶음" + ci5 + " = " + string.Join(",", cs6.Select(x => System.Array.IndexOf(st5.cookingSlots, x).ToString()).ToArray())); }
                                 break;
                             }
+                        case "standlist":
+                            {
+                                // 모든 조리대(석쇠·화로·전기그릴) 목록: 번호, 이름, 거리
+                                var sl7 = Object.FindObjectsOfType<Block_CookingStand>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
+                                for (int i7 = 0; i7 < sl7.Count; i7++) log.AppendLine("STAND " + i7 + " " + sl7[i7].name.Replace("(Clone)", "") + " " + (sl7[i7].transform.position - player.transform.position).magnitude.ToString("0.0") + "m 칸" + sl7[i7].cookingSlots.Length + " 사용중" + sl7[i7].cookingSlots.Count(c => c.IsBusy));
+                                break;
+                            }
+                        case "grillput":
+                            {
+                                // grillput <조리대 번호(standlist)> <재료,재료,...> [cooked] : 실제 게임 규칙(빈 칸 순서, 큰 재료 묶음)대로 넣어 보기. 가방은 안 줄어듦
+                                // grillput <번호> clear : 그 조리대의 모든 칸 비움(아이템 돌려주지 않음)
+                                var sl8 = Object.FindObjectsOfType<Block_CookingStand>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
+                                int n8 = int.Parse(a[1]); if (n8 >= sl8.Count) { log.AppendLine("PUT 조리대 없음"); break; }
+                                var st8 = sl8[n8];
+                                if (a[2] == "clear") { foreach (var c8 in st8.cookingSlots) c8.ResetSlot(); log.AppendLine("PUT 비움 " + st8.name); break; }
+                                bool ck8 = a.Length > 3 && a[3] == "cooked";
+                                foreach (var nm8 in a[2].Split(','))
+                                {
+                                    var it8 = Main.V("RMF_" + nm8) ?? Main.V(nm8); if (it8 == null) { log.AppendLine("PUT 없음 " + nm8); continue; }
+                                    var ss8 = st8.GetCookingSlotsForItem(it8);
+                                    if (ss8 == null || ss8.Length == 0) { log.AppendLine("PUT 자리 없음 " + nm8); continue; }
+                                    ss8[0].StartCooking(it8, ss8);
+                                    if (ck8) foreach (var s8 in ss8) { try { s8.OnComplete(); } catch { } }
+                                    log.AppendLine("PUT " + nm8 + " -> 칸 " + string.Join(",", ss8.Select(x => System.Array.IndexOf(st8.cookingSlots, x).ToString()).ToArray()));
+                                }
+                                break;
+                            }
                         case "invlist":
                             {
                                 var agg = new Dictionary<string, int>();
