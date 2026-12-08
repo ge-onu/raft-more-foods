@@ -1033,7 +1033,128 @@ namespace RaftMoreFoods
         // 맞춤: 길이 = 원래 길이(1.874), 단면 RodModelScale배(손잡이 지름 4.8 -> 3.2cm), 왕관 릴이 원래 릴 방향(+z)을 보게 돌림
         public static float RodModelScale = 0.667f, RodModelSpin = 0f; public static Vector2 RodAxisXZ = new Vector2(-0.004f, -0.0033f), RodReelDirXZ = new Vector2(0.04f, 1f); public static float RodBaseY = -0.009f;
         public static bool UseRodModel = true;
-        static Mesh rodModelMesh; static Material rodModelMat;
+        // 뼈대(bindposes)가 다른 복제본(1인칭·3인칭)마다 따로 맞춘 메시를 씀 (3인칭 위치 어긋남 수정)
+        static readonly Dictionary<string, Mesh> rodModelMeshes = new Dictionary<string, Mesh>();
+        static Material rodModelMat; static Texture2D rodTintTex; static int rodTintDone = -1;
+        // 몸통 색: 0 Meshy 그대로, 1 진홍, 2 진한 빨강 (분홍·보라 기운만 바꾸고 명암·반짝임은 살림)
+        public static int RodTint = 0;
+        // 가이드 고리를 휘는 관절 사이 가운데로 옮기기(고리 둘레 ±RodRigid는 모양 그대로 옮김)
+        public static bool RodAlignGuides = true; public static float RodRigid = 0.02f, RodJointBlend = 0.05f;
+        static readonly float[] RodGuideT = { 0.475f, 0.655f, 0.815f }; // Meshy 모델에서 잰 가이드 고리 위치(길이 비율)
+        public static void RebuildDiamondRods()
+        {
+            rodModelMeshes.Clear(); rodModelMat = null; rodTintDone = -1;
+            foreach (var sk in Resources.FindObjectsOfTypeAll<SkinnedMeshRenderer>())
+                if (sk != null && sk.gameObject.scene.IsValid() && sk.sharedMesh != null && sk.sharedMesh.name.StartsWith("RMF_DiamondRodMesh")) { try { DiamondModel(sk.gameObject); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 다이아 다시 만들기 실패: " + e.Message); } }
+        }
+        static float WarpT(float t, List<KeyValuePair<float, float>> anc, float rigidT)
+        {
+            // anc: (Meshy t, 게임 t) 짝, 오름차순. 고리 둘레 rigidT 안은 평행 이동, 사이는 직선 보간
+            for (int i = 0; i < anc.Count; i++) if (Mathf.Abs(t - anc[i].Key) <= rigidT && i > 0 && i < anc.Count - 1) return anc[i].Value + (t - anc[i].Key);
+            for (int i = 0; i + 1 < anc.Count; i++)
+            {
+                float a0 = anc[i].Key, a1 = anc[i + 1].Key; if (t < a0 || t > a1) continue;
+                float s0 = a0 + (i > 0 ? rigidT : 0), s1 = a1 - (i + 1 < anc.Count - 1 ? rigidT : 0);
+                float d0 = anc[i].Value + (i > 0 ? rigidT : 0), d1 = anc[i + 1].Value - (i + 1 < anc.Count - 1 ? rigidT : 0);
+                if (t <= s0) return anc[i].Value + (t - a0); if (t >= s1) return anc[i + 1].Value - (a1 - t);
+                return d0 + (t - s0) / Mathf.Max(1e-5f, s1 - s0) * (d1 - d0);
+            }
+            return t;
+        }
+        static Mesh BuildRodMesh(Models.GlbModel glb, SkinnedMeshRenderer sk, Matrix4x4[] bp, Bounds ob)
+        {
+            var bones = sk.bones;
+            var src = glb.mesh; var vs = src.vertices; var ns = src.normals; var uv = src.uv; var tri = src.triangles;
+            float xmin = float.MaxValue, xmax = float.MinValue; foreach (var v in vs) { xmin = Mathf.Min(xmin, v.x); xmax = Mathf.Max(xmax, v.x); }
+            float len = xmax - xmin; float L = ob.size.y;
+            double sy = 0, sz = 0; int sn = 0; foreach (var v in vs) { float t = (v.x - xmin) / len; if (t > 0.03f && t < 0.22f) { sy += v.y; sz += v.z; sn++; } }
+            float cy = (float)(sy / Mathf.Max(1, sn)), cz = (float)(sz / Mathf.Max(1, sn));
+            double ry = 0, rz = 0; int rn = 0; foreach (var v in vs) { float t = (v.x - xmin) / len; if (t > 0.25f && t < 0.31f) { float dy = v.y - cy, dz = v.z - cz; if (dy * dy + dz * dz > 0.04f * 0.04f) { ry += dy; rz += dz; rn++; } } }
+            var reelG = new Vector3(-(float)ry, 0, (float)rz);
+            var tgt = new Vector3(RodReelDirXZ.x, 0, RodReelDirXZ.y);
+            var q = Quaternion.Euler(0, RodModelSpin, 0) * (reelG.sqrMagnitude > 1e-8f ? Quaternion.FromToRotation(reelG.normalized, tgt.normalized) : Quaternion.identity);
+            float s = RodModelScale * (L / 1.874f);
+            var chain = new List<KeyValuePair<int, float>>();
+            for (int i = 0; i < bones.Length; i++) { if (bones[i] == null) continue; var nm = bones[i].name; if (!nm.StartsWith("Bone") || nm.EndsWith("_end")) continue; var head = bp[i].inverse.MultiplyPoint3x4(Vector3.zero); chain.Add(new KeyValuePair<int, float>(i, head.y)); }
+            chain = chain.OrderBy(x => x.Value).ToList();
+            // 고리를 관절 사이 가운데로: 관절(게임 y) -> 길이 비율
+            var anc = new List<KeyValuePair<float, float>> { new KeyValuePair<float, float>(0.31f, 0.31f) };
+            if (RodAlignGuides && chain.Count >= 3)
+            {
+                var jt = chain.Select(x => (x.Value - RodBaseY) / L).ToList(); // 관절 위치(비율)
+                var mids = new List<float>(); for (int k = 1; k + 1 < jt.Count; k++) mids.Add((jt[k] + jt[k + 1]) * 0.5f);
+                foreach (var g in RodGuideT)
+                {
+                    float best = g, bd = 1f; foreach (var m0 in mids) if (Mathf.Abs(m0 - g) < bd && m0 > anc[anc.Count - 1].Value + 0.04f) { bd = Mathf.Abs(m0 - g); best = m0; }
+                    if (bd < 0.12f) anc.Add(new KeyValuePair<float, float>(g, best));
+                }
+            }
+            anc.Add(new KeyValuePair<float, float>(1f, 1f));
+            float rigidT = RodRigid / L;
+            var nv = new Vector3[vs.Length]; var nn = new Vector3[vs.Length]; var bw = new BoneWeight[vs.Length];
+            for (int i = 0; i < vs.Length; i++)
+            {
+                var v = vs[i]; float t0 = (v.x - xmin) / len; float t = t0 > 0.31f ? WarpT(t0, anc, rigidT) : t0; float gy = RodBaseY + t * L;
+                var c = q * new Vector3(-(v.y - cy) * s, 0, (v.z - cz) * s);
+                nv[i] = new Vector3(RodAxisXZ.x + c.x, gy, RodAxisXZ.y + c.z);
+                if (ns.Length == vs.Length) { var n0 = ns[i]; nn[i] = q * new Vector3(-n0.y, n0.x, n0.z); }
+                // 관절 사이 마디는 그 뼈에 단단히 붙이고, 관절 둘레 ±RodJointBlend 안에서만 섞음 -> 마디 사이(관절)에서만 휨
+                var w = new BoneWeight();
+                if (chain.Count == 0) { w.boneIndex0 = 0; w.weight0 = 1; }
+                else
+                {
+                    int seg = 0; for (int k = 0; k < chain.Count; k++) if (gy >= chain[k].Value) seg = k;
+                    w.boneIndex0 = chain[seg].Key; w.weight0 = 1;
+                    // 위 관절 가까이면 다음 뼈와 섞음, 아래 관절 가까이면 이전 뼈와 섞음
+                    if (seg + 1 < chain.Count) { float dj = chain[seg + 1].Value - gy; if (dj < RodJointBlend) { float f = 0.5f * (1f - dj / RodJointBlend); w.weight0 = 1 - f; w.boneIndex1 = chain[seg + 1].Key; w.weight1 = f; } }
+                    if (seg > 0 && w.weight1 == 0) { float dj = gy - chain[seg].Value; if (dj < RodJointBlend) { float f = 0.5f * (1f - dj / RodJointBlend); w.weight0 = 1 - f; w.boneIndex1 = chain[seg - 1].Key; w.weight1 = f; } }
+                }
+                bw[i] = w;
+            }
+            var m = new Mesh { name = "RMF_DiamondRodMesh" }; if (nv.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.vertices = nv; m.uv = uv; if (ns.Length == vs.Length) m.normals = nn; m.triangles = tri; if (ns.Length != vs.Length) m.RecalculateNormals();
+            m.boneWeights = bw; m.bindposes = bp; m.RecalculateBounds(); Main.created.Add(m);
+            Debug.Log("[RaftMoreFoods] 다이아 모델 맞춤(" + sk.name + "): 길이 " + len.ToString("F3") + "->" + L.ToString("F3") + " 단면배율 " + s.ToString("F3") + " 돌림 " + RodModelSpin + " 고리->" + string.Join(",", anc.Select(x => x.Key.ToString("F3") + ">" + x.Value.ToString("F3"))) + " 뼈 " + string.Join(",", chain.Select(x => bones[x.Key].name + "@" + x.Value.ToString("F2"))));
+            return m;
+        }
+        // 몸통 색 바꾸기: 몸통(길이 31% 위) 삼각형의 질감 영역에서 분홍·보라 기운이 있는 곳만 바꿈. 금색(노랑)·흰 반짝임은 그대로
+        static Texture2D TintRodTex(Models.GlbModel glb)
+        {
+            if (RodTint == 0 || glb.tex == null) return glb.tex;
+            var src = glb.tex; var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32); Graphics.Blit(src, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
+            var nt = new Texture2D(src.width, src.height, TextureFormat.RGBA32, true); nt.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0); nt.Apply(); RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            int w = nt.width, h = nt.height; var mask = new bool[w * h];
+            var vs = glb.mesh.vertices; var uv = glb.mesh.uv; var tri = glb.mesh.triangles; float xmin = float.MaxValue, xmax = float.MinValue; foreach (var v in vs) { xmin = Mathf.Min(xmin, v.x); xmax = Mathf.Max(xmax, v.x); } float len = xmax - xmin;
+            for (int i = 0; i + 2 < tri.Length; i += 3)
+            {
+                float tm = Mathf.Min((vs[tri[i]].x - xmin), Mathf.Min(vs[tri[i + 1]].x - xmin, vs[tri[i + 2]].x - xmin)) / len; if (tm < 0.315f) continue;
+                Vector2 p0 = uv[tri[i]], p1 = uv[tri[i + 1]], p2 = uv[tri[i + 2]];
+                int x0 = Mathf.Clamp((int)(Mathf.Min(p0.x, Mathf.Min(p1.x, p2.x)) * w) - 1, 0, w - 1), x1 = Mathf.Clamp((int)(Mathf.Max(p0.x, Mathf.Max(p1.x, p2.x)) * w) + 1, 0, w - 1);
+                int y0 = Mathf.Clamp((int)(Mathf.Min(p0.y, Mathf.Min(p1.y, p2.y)) * h) - 1, 0, h - 1), y1 = Mathf.Clamp((int)(Mathf.Max(p0.y, Mathf.Max(p1.y, p2.y)) * h) + 1, 0, h - 1);
+                if ((x1 - x0) * (y1 - y0) > 40000) continue; // 큰 삼각형은 건너뜀(보통 없음)
+                float d = (p1.y - p2.y) * (p0.x - p2.x) + (p2.x - p1.x) * (p0.y - p2.y); if (Mathf.Abs(d) < 1e-12f) continue;
+                for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++)
+                {
+                    float px = (x + 0.5f) / w, py = (y + 0.5f) / h;
+                    float l1 = ((p1.y - p2.y) * (px - p2.x) + (p2.x - p1.x) * (py - p2.y)) / d, l2 = ((p2.y - p0.y) * (px - p2.x) + (p0.x - p2.x) * (py - p2.y)) / d, l3 = 1 - l1 - l2;
+                    if (l1 >= -0.05f && l2 >= -0.05f && l3 >= -0.05f) mask[y * w + x] = true;
+                }
+            }
+            var px0 = nt.GetPixels32(); var target = RodTint == 1 ? new Color(0.62f, 0.04f, 0.14f) : new Color(0.55f, 0.02f, 0.03f); int changed = 0;
+            for (int i = 0; i < px0.Length; i++)
+            {
+                if (!mask[i]) continue; var c = (Color)px0[i]; float H, Sa, V; Color.RGBToHSV(c, out H, out Sa, out V);
+                // 분홍~보라~빨강(색상 0.7~1, 0~0.03) 기운만
+                bool pinkish = (H > 0.7f || H < 0.03f) && Sa > 0.08f; if (!pinkish) continue;
+                float k = Mathf.Clamp01((Sa - 0.08f) / 0.6f); // 진할수록 목표색에 가깝게
+                var tc = target * (0.55f + V * 0.75f); tc.a = c.a;
+                var white = new Color(V, V, Mathf.Min(1f, V * 1.03f), c.a);
+                px0[i] = Color.Lerp(white, tc, Mathf.Pow(k, 0.8f)); changed++;
+            }
+            nt.SetPixels32(px0); nt.Apply(); nt.name = "RMF_DiamondRodTint" + RodTint; Main.created.Add(nt);
+            Debug.Log("[RaftMoreFoods] 다이아 몸통 색 " + RodTint + " 바꾼 점 " + changed);
+            return nt;
+        }
         static bool DiamondModel(GameObject o)
         {
             var glb = Models.LoadGlb("diamondrod"); if (glb == null || glb.mesh == null) return false;
@@ -1044,54 +1165,20 @@ namespace RaftMoreFoods
                 var bones = sk.bones; if (bones == null || bones.Length == 0) continue;
                 Matrix4x4[] bp = null; try { bp = sk.sharedMesh.bindposes; } catch { }
                 if (bp == null || bp.Length != bones.Length) { bp = new Matrix4x4[bones.Length]; for (int i = 0; i < bones.Length; i++) bp[i] = bones[i] != null ? bones[i].worldToLocalMatrix * sk.transform.localToWorldMatrix : Matrix4x4.identity; }
-                if (rodModelMesh == null || rodModelMesh.bindposes.Length != bp.Length)
+                if (sk.sharedMesh.name.StartsWith("RMF_DiamondRodMesh")) ob = new Bounds(new Vector3(0, 0.928f, 0), new Vector3(0.021f, 1.874f, 0.057f)); // 다시 만들 때는 원래 크기 기준
+                string key = string.Join("|", bp.Select(x => x.m03.ToString("F3") + "," + x.m13.ToString("F3") + "," + x.m23.ToString("F3") + "," + x.m00.ToString("F2") + "," + x.m11.ToString("F2"))) + "#" + ob.size.y.ToString("F3");
+                Mesh mesh; if (!rodModelMeshes.TryGetValue(key, out mesh) || mesh == null) { mesh = BuildRodMesh(glb, sk, bp, ob); rodModelMeshes[key] = mesh; }
+                if (rodModelMat == null || rodTintDone != RodTint)
                 {
-                    var src = glb.mesh; var vs = src.vertices; var ns = src.normals; var uv = src.uv; var tri = src.triangles;
-                    float xmin = float.MaxValue, xmax = float.MinValue; foreach (var v in vs) { xmin = Mathf.Min(xmin, v.x); xmax = Mathf.Max(xmax, v.x); }
-                    float len = xmax - xmin; float L = ob.size.y;
-                    // Meshy 모델 축(손잡이 구간 평균)과 왕관 릴 방향(릴 구간에서 축에서 먼 점 평균)
-                    double sy = 0, sz = 0; int sn = 0; foreach (var v in vs) { float t = (v.x - xmin) / len; if (t > 0.03f && t < 0.22f) { sy += v.y; sz += v.z; sn++; } }
-                    float cy = (float)(sy / Mathf.Max(1, sn)), cz = (float)(sz / Mathf.Max(1, sn));
-                    double ry = 0, rz = 0; int rn = 0; foreach (var v in vs) { float t = (v.x - xmin) / len; if (t > 0.25f && t < 0.31f) { float dy = v.y - cy, dz = v.z - cz; if (dy * dy + dz * dz > 0.04f * 0.04f * (len / 1.9f) * (len / 1.9f)) { ry += dy; rz += dz; rn++; } } }
-                    var reelG = new Vector3(-(float)ry, 0, (float)rz); // Meshy 단면(y,z) -> 게임 단면(-y, z)
-                    var tgt = new Vector3(RodReelDirXZ.x, 0, RodReelDirXZ.y);
-                    var q = (reelG.sqrMagnitude > 1e-8f ? Quaternion.FromToRotation(reelG.normalized, tgt.normalized) : Quaternion.identity) * Quaternion.Euler(0, RodModelSpin, 0);
-                    float s = RodModelScale * (1.9f / len) * (L / 1.874f) * (len / 1.9f); // 단면 배율(원래 단위 기준)
-                    // 뼈 머리 위치(메시 공간)를 높이 순으로: 휘는 사슬만(Bone*, _end 제외)
-                    var chain = new List<KeyValuePair<int, float>>();
-                    for (int i = 0; i < bones.Length; i++) { if (bones[i] == null) continue; var nm = bones[i].name; if (!nm.StartsWith("Bone") || nm.EndsWith("_end")) continue; var head = bp[i].inverse.MultiplyPoint3x4(Vector3.zero); chain.Add(new KeyValuePair<int, float>(i, head.y)); }
-                    chain = chain.OrderBy(x => x.Value).ToList();
-                    var nv = new Vector3[vs.Length]; var nn = new Vector3[vs.Length]; var bw = new BoneWeight[vs.Length];
-                    for (int i = 0; i < vs.Length; i++)
-                    {
-                        var v = vs[i]; float t = (v.x - xmin) / len; float gy = RodBaseY + t * L;
-                        var c = q * new Vector3(-(v.y - cy) * s, 0, (v.z - cz) * s);
-                        nv[i] = new Vector3(RodAxisXZ.x + c.x, gy, RodAxisXZ.y + c.z);
-                        if (ns.Length == vs.Length) { var n0 = ns[i]; nn[i] = q * new Vector3(-n0.y, n0.x, n0.z); }
-                        var w = new BoneWeight();
-                        if (chain.Count == 0) { w.boneIndex0 = 0; w.weight0 = 1; }
-                        else if (gy <= chain[0].Value) { w.boneIndex0 = chain[0].Key; w.weight0 = 1; }
-                        else if (gy >= chain[chain.Count - 1].Value) { w.boneIndex0 = chain[chain.Count - 1].Key; w.weight0 = 1; }
-                        else for (int k = 0; k + 1 < chain.Count; k++) if (gy >= chain[k].Value && gy < chain[k + 1].Value)
-                        { float f = (gy - chain[k].Value) / Mathf.Max(1e-4f, chain[k + 1].Value - chain[k].Value); w.boneIndex0 = chain[k].Key; w.weight0 = 1 - f; w.boneIndex1 = chain[k + 1].Key; w.weight1 = f; break; }
-                        bw[i] = w;
-                    }
-                    var m = new Mesh { name = "RMF_DiamondRodMesh" }; if (nv.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
-                    m.vertices = nv; m.uv = uv; if (ns.Length == vs.Length) m.normals = nn; m.triangles = tri; if (ns.Length != vs.Length) m.RecalculateNormals();
-                    m.boneWeights = bw; m.bindposes = bp; m.RecalculateBounds(); Main.created.Add(m); rodModelMesh = m;
-                    Debug.Log("[RaftMoreFoods] 다이아 모델 맞춤: 길이 " + len.ToString("F3") + "->" + L.ToString("F3") + " 단면배율 " + s.ToString("F3") + " 릴방향 " + reelG.ToString("F3") + " 뼈 " + string.Join(",", chain.Select(x => bones[x.Key].name + "@" + x.Value.ToString("F2"))));
-                }
-                if (rodModelMat == null)
-                {
-                    rodModelMat = new Material(sk.sharedMaterial) { name = "RMF_DiamondRodMat", color = Color.white, mainTexture = glb.tex };
+                    rodModelMat = new Material(sk.sharedMaterial) { name = "RMF_DiamondRodMat", color = Color.white, mainTexture = TintRodTex(glb) }; rodTintDone = RodTint;
                     foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" }) if (rodModelMat.HasProperty(p)) rodModelMat.SetTexture(p, null);
                     rodModelMat.DisableKeyword("_NORMALMAP"); rodModelMat.DisableKeyword("_METALLICGLOSSMAP"); rodModelMat.DisableKeyword("_EMISSION");
                     if (rodModelMat.HasProperty("_Glossiness")) rodModelMat.SetFloat("_Glossiness", 0.55f); if (rodModelMat.HasProperty("_Metallic")) rodModelMat.SetFloat("_Metallic", 0.1f);
                     Main.created.Add(rodModelMat);
                 }
-                sk.sharedMesh = rodModelMesh; sk.sharedMaterials = new[] { rodModelMat };
+                sk.sharedMesh = mesh; sk.sharedMaterials = new[] { rodModelMat };
                 sk.updateWhenOffscreen = true; sk.enabled = true; if (sk.GetComponent<RmfKeepOn>() == null) sk.gameObject.AddComponent<RmfKeepOn>().r = sk;
-                Debug.Log("[RaftMoreFoods] 다이아 모델 붙임 " + o.name + "/" + sk.name + " 뿌리뼈=" + (sk.rootBone != null ? sk.rootBone.name : "-") + " 원래경계=" + ob.center.ToString("F2") + ob.size.ToString("F2") + " 새경계=" + rodModelMesh.bounds.center.ToString("F2") + rodModelMesh.bounds.size.ToString("F2") + " 셰이더=" + rodModelMat.shader.name + " 켜짐=" + sk.enabled + " 품질=" + sk.quality);
+                Debug.Log("[RaftMoreFoods] 다이아 모델 붙임 " + o.name + "/" + sk.name + " 층=" + LayerMask.LayerToName(sk.gameObject.layer) + " 뿌리뼈=" + (sk.rootBone != null ? sk.rootBone.name : "-") + " 크기=" + sk.transform.lossyScale.ToString("F2") + " 원래경계=" + ob.size.ToString("F3") + " 메시종류=" + rodModelMeshes.Count);
                 done = true;
             }
             return done;
@@ -4362,7 +4449,54 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                 log.AppendLine("PLACE " + (nb2 != null ? nb2.name + " " + nb2.transform.position.ToString("F2") : "실패"));
                                 wait = 1f; break;
                             }
-                        case "rodpose":
+                        case "rodlist":
+                {
+                    // 다이아·금속 낚싯대 복제본 전부: 경로, 층, 렌더러 종류·메시·크기·켜짐
+                    foreach (var go in Resources.FindObjectsOfTypeAll<GameObject>().Where(x => x.scene.IsValid() && (x.name == "RMF_diamondrod" || x.name.StartsWith("FishingRod_Metal"))))
+                    {
+                        var path = go.name; var pp = go.transform.parent; int dep = 0; while (pp != null && dep < 6) { path = pp.name + "/" + path; pp = pp.parent; dep++; }
+                        log.AppendLine("RODLIST " + path + " 활성=" + go.activeInHierarchy + " 층=" + LayerMask.LayerToName(go.layer));
+                        foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                        {
+                            Mesh mm = r is SkinnedMeshRenderer ? ((SkinnedMeshRenderer)r).sharedMesh : (r.GetComponent<MeshFilter>() != null ? r.GetComponent<MeshFilter>().sharedMesh : null);
+                            log.AppendLine("   " + r.GetType().Name + " " + r.name + " 메시=" + (mm != null ? mm.name + " " + mm.bounds.size.ToString("F2") : "-") + " 켜짐=" + r.enabled + " 크기=" + r.transform.lossyScale.ToString("F2"));
+                        }
+                    }
+                    break;
+                }
+                case "kids":
+                {
+                    // 이름이 a[1]인 물체의 자식들: 켜짐, 로컬 위치·회전
+                    foreach (var go in Resources.FindObjectsOfTypeAll<GameObject>().Where(x => x.scene.IsValid() && x.name == a[1]))
+                    {
+                        log.AppendLine("KIDS " + go.name + " 부모=" + (go.transform.parent != null ? go.transform.parent.name : "-") + " 자식=" + go.transform.childCount);
+                        foreach (Transform c in go.transform) log.AppendLine("   " + c.name + " 켜짐=" + c.gameObject.activeSelf + " 위치=" + c.localPosition.ToString("F3") + " 회전=" + c.localEulerAngles.ToString("F1") + " 크기=" + c.localScale.ToString("F2") + " 세계=" + c.position.ToString("F2"));
+                    }
+                    break;
+                }
+                case "kidsdeep":
+                {
+                    // RightHandParent 아래 켜진 물체를 깊이 5까지: 로컬 위치·회전, 애니메이터 여부
+                    var rhp = Resources.FindObjectsOfTypeAll<GameObject>().FirstOrDefault(x => x.scene.IsValid() && x.name == "RightHandParent" && x.activeInHierarchy);
+                    System.Action<Transform, int> walk = null;
+                    walk = (tr, dep) =>
+                    {
+                        foreach (Transform c in tr)
+                        {
+                            if (!c.gameObject.activeSelf) continue; if (dep == 0 && (c.name.Contains("Carry") || c.name == "FOOD" || c.name.StartsWith("NoteBook") || c.name == "ZiplinePlayer")) continue;
+                            var an = c.GetComponent<Animator>();
+                            log.AppendLine(new string(' ', dep * 2 + 2) + c.name + " 위치=" + c.localPosition.ToString("F3") + " 회전=" + c.localEulerAngles.ToString("F1") + " 크기=" + c.localScale.ToString("F2") + (an != null ? " [애니메이터 " + (an.runtimeAnimatorController != null ? an.runtimeAnimatorController.name : "-") + " 켜짐=" + an.enabled + "]" : ""));
+                            if (dep < 5) walk(c, dep + 1);
+                        }
+                    };
+                    if (rhp != null) { log.AppendLine("DEEP"); walk(rhp.transform, 0); }
+                    break;
+                }
+                case "tp": player.currentModel.thirdPersonSettings.ThirdPersonState = a[1] == "1"; log.AppendLine("TP " + a[1]); break;
+                case "rodtint": Main.RodTint = int.Parse(a[1]); Main.RebuildDiamondRods(); log.AppendLine("RODTINT " + a[1]); break;
+                case "rodspin": Main.RodModelSpin = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); Main.RebuildDiamondRods(); log.AppendLine("RODSPIN " + a[1]); break;
+                case "rodalign": Main.RodAlignGuides = a[1] == "1"; Main.RebuildDiamondRods(); log.AppendLine("RODALIGN " + a[1]); break;
+                case "rodpose":
                 {
                     // rodpose <아이템> <클립 이름 일부> <시간초> : 그 애니메이션 자세로 고정(사진용). 'off'면 원래대로
                     var pit = Main.V(a[1]); var pc = pit != null ? player.PlayerItemManager.useItemController.allConnections.FirstOrDefault(x => x.inventoryItem != null && x.inventoryItem.UniqueIndex == pit.UniqueIndex) : null;
@@ -7179,6 +7313,25 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
     }
 
+    // 다이아 낚싯대: 3인칭 동작은 원래 이름(FishingRod_Metal)의 위치·회전을 움직이므로, 복제본은 원래 낚싯대의 자리를 그대로 따라감 (음식용 손바닥 맞춤 없이)
+    public class RmfCopyLocal : MonoBehaviour
+    {
+        public Transform src;
+        Transform[] mine; Renderer srcR; int hc = -1, df = 0;
+        // 게임(PlayerFOVManager)은 시작 때 손 카메라 층 물체 목록을 만들어 두고 3인칭 전환 때 그 목록만 일반 층으로 옮김.
+        // 복제본은 목록에 없어서 3인칭에서도 손 카메라로 그려져 손 옆에 떠 보였음 -> 원래 낚싯대 몸통의 층을 그대로 따라감
+        void LateUpdate()
+        {
+            if (src == null) return;
+            transform.localPosition = src.localPosition; transform.localRotation = src.localRotation; transform.localScale = src.localScale;
+            if (hc < 0) { hc = LayerMask.NameToLayer("HandCamera"); df = LayerMask.NameToLayer("Default"); }
+            if (srcR == null) srcR = src.GetComponentInChildren<Renderer>(true);
+            if (mine == null) mine = GetComponentsInChildren<Transform>(true);
+            if (srcR == null) return; int L = srcR.gameObject.layer; if (L != hc && L != df) return;
+            for (int i = 0; i < mine.Length; i++) { var t = mine[i]; if (t == null) continue; int l = t.gameObject.layer; if (l != L && (l == hc || l == df)) t.gameObject.layer = L; }
+        }
+    }
+
     // 다이아 낚싯대 모델: 복제 과정에서 렌더러가 꺼진 채로 남는 경우가 있어(원인 미상, 강제로 켜면 정상) 들고 있는 동안 켜 둠
     public class RmfKeepOn : MonoBehaviour
     {
@@ -7290,7 +7443,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 fol.id = spec.item.UniqueName.StartsWith("RMF_") ? spec.item.UniqueName.Substring(4) : spec.item.UniqueName;
                 fol.snap = Models.DefaultSnap.Contains(fol.id);
                 // 0.9: 다이아 낚싯대는 원래 낚싯대와 같은 자리·같은 부모라 따라가기 없이 그대로 둠(음식용 손바닥 맞춤이 낚싯대를 밀어냄)
-                bool rodLike = spec.item.UniqueName == "RMF_diamondrod"; if (rodLike) Object.DestroyImmediate(fol);
+                bool rodLike = spec.item.UniqueName == "RMF_diamondrod"; if (rodLike) { Object.DestroyImmediate(fol); obj.AddComponent<RmfCopyLocal>().src = src.obj.transform; }
                 var extra = new List<GameObject>();
                 if (src.objs != null)
                     foreach (var o in src.objs)
