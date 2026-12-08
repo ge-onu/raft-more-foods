@@ -132,12 +132,8 @@ grillrot.grilled_tuna=0,90,-90
 grilllift.grilled_tuna=0.012
 grilllift.octopus=0.11
 grilllift.grilled_octopus=0.11
-grillpos.tuna=-0.05,0,0
-grillpos.grilled_tuna=-0.05,0,0
 grillrot.octopus=0,90,0
 grillrot.grilled_octopus=0,90,0
-grillpos.octopus=0.05,0,0
-grillpos.grilled_octopus=0.05,0,0
 grillrot.squid=0,90,0
 grillrot.grilled_squid=0,90,0
 # 0.11 요리 배치 (게임 미리보기 2026-12-08, 개발 중 기능을 켰을 때만 쓰임)
@@ -165,5 +161,8 @@ rot.sugar=0,0,90
 scale.sugar=1.1
 curl.sugar=0,1,0;18,16,22,26,30
 slot.sugar=1.2
-# 0.7.35: 작은 재료는 원래 게임 고등어 자리, 큰 재료는 원래 메기 자리 그대로(원래 규칙과 같게). 필요하면 grillshift.<석쇠>=x,z / grillpull=0~1
-grillpull=0
+# 0.7.35: 조리 면 가운데(조리대 블록 기준 cm, 칸 높이:x,z). 위에서 수직으로 찍은 사진(topshot)에 5cm 눈금을 그려 잰 값
+# 큰 재료는 이 점에 모델 정점 상자 가운데를 맞추고, 작은 재료는 칸 배치(칸 충돌체 위치)를 통째로 옮겨 그 가운데가 이 점에 오게 함
+grillsurface.placeable_cookingstand_food_one_wall=34:0,-31
+grillsurface.placeable_cookingstand_food_two=87:-4,-3
+grillsurface.placeable_cookingstand_food_electric=81:0,2.5;105:0,-37
