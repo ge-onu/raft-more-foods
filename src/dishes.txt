@@ -165,6 +165,5 @@ rot.sugar=0,0,90
 scale.sugar=1.1
 curl.sugar=0,1,0;18,16,22,26,30
 slot.sugar=1.2
-# 0.7.35: 고급 석쇠는 작은 재료 칸이 뒤쪽에 몰려 있어 앞으로 10cm, 칸들 가운데 쪽으로 25% 당김
-grillshift.placeable_cookingstand_food_two=-0.10,0
-grillpull=0.25
+# 0.7.35: 작은 재료는 원래 게임 고등어 자리, 큰 재료는 원래 메기 자리 그대로(원래 규칙과 같게). 필요하면 grillshift.<석쇠>=x,z / grillpull=0~1
+grillpull=0
