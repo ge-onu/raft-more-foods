@@ -8,6 +8,7 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.AzureSky;
 using Object = UnityEngine.Object;
+using Random = UnityEngine.Random;
 
 // 고급 자가발전 배터리 모드 (Advanced Solar Battery)
 // 원래 고급 배터리(Battery_Advanced)에 작은 태양광 판을 얹은 새 배터리. 기계 배터리 칸에 꽂혀 있으면
@@ -178,14 +179,16 @@ namespace AdvancedSolarBattery
                         Color c;
                         bool outline = u < -0.02f || u > 1.02f || v < -0.04f || v > 1.04f;
                         bool frame = u < 0.05f || u > 0.95f || v < 0.09f || v > 0.91f;
-                        if (outline) c = new Color(0.10f, 0.12f, 0.16f, 1f);
-                        else if (frame) c = new Color(0.80f, 0.83f, 0.86f, 1f);
+                        bool led = !outline && !frame && (u < 0.10f || u > 0.90f || v < 0.17f || v > 0.83f);
+                        if (outline) c = new Color(0.06f, 0.07f, 0.09f, 1f);
+                        else if (frame) c = new Color(0.22f, 0.24f, 0.27f, 1f);
+                        else if (led) c = new Color(0.30f, 0.92f, 1.00f, 1f);
                         else
                         {
-                            float gu = (u - 0.05f) / 0.9f * 4f, gv = (v - 0.09f) / 0.82f * 2f;
-                            bool line = Mathf.Abs(gu - Mathf.Round(gu)) < 0.06f || Mathf.Abs(gv - Mathf.Round(gv)) < 0.07f;
-                            float shine = Mathf.Clamp01(1f - Mathf.Abs((u + v * 0.6f) - 0.55f) * 4f) * 0.35f;
-                            c = line ? new Color(0.62f, 0.68f, 0.76f, 1f) : Color.Lerp(new Color(0.09f, 0.17f, 0.38f, 1f), new Color(0.35f, 0.55f, 0.85f, 1f), shine);
+                            float gu = (u - 0.10f) / 0.8f * 4f, gv = (v - 0.17f) / 0.66f * 2f;
+                            bool line = Mathf.Abs(gu - Mathf.Round(gu)) < 0.07f || Mathf.Abs(gv - Mathf.Round(gv)) < 0.08f;
+                            float shine = Mathf.Clamp01(1f - Mathf.Abs((u + v * 0.6f) - 0.55f) * 4f) * 0.5f;
+                            c = line ? new Color(0.45f, 0.50f, 0.56f, 1f) : Color.Lerp(new Color(0.03f, 0.04f, 0.07f, 1f), new Color(0.12f, 0.22f, 0.38f, 1f), shine);
                         }
                         px[y * w + x] = c;
                     }
@@ -198,36 +201,58 @@ namespace AdvancedSolarBattery
         public static float IconPanelW = 0.62f, IconPanelY = 0.80f, IconPanelDX = 0f;
 
         // ---------------- 태양광 판 모델 ----------------
-        public static float PanelInset = 0.9f, PanelThick = 0.012f, PanelLift = 0.001f; // 판B: 두껍게+옆면 짙은 회색(떠 보이지 않게)
-        static Material panelMat;
+        public static float PanelInset = 0.9f, PanelThick = 0.008f, PanelLift = 0.014f; // 판C: 얇은 판을 받침 기둥 2개 위에(최첨단 느낌)
+        // 판C(최첨단): 검은 단결정 셀(남색 빛 살짝) + 가는 은색 선 + 건메탈 테두리 + 안쪽 테두리 청록 LED 선(빛남)
+        static Material panelMat; public static Texture2D panelEmis;
+        public static Color LedCharge = new Color(0.15f, 0.85f, 1.0f), LedFull = new Color(0.25f, 1.0f, 0.45f);
         static Material PanelMat()
         {
             if (panelMat != null) return panelMat;
-            const int S = 256; var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { name = "ASB_PanelTex" };
-            var px = new Color[S * S];
+            const int S = 512; var t = new Texture2D(S, S, TextureFormat.RGBA32, true) { name = "ASB_PanelTex" };
+            var e = new Texture2D(S, S, TextureFormat.RGBA32, true) { name = "ASB_PanelEmis" };
+            var px = new Color[S * S]; var ex = new Color[S * S];
+            const float F = 0.045f, L0 = 0.050f, L1 = 0.062f, C0 = 0.068f; // 테두리, LED 선, 셀 시작
             for (int y = 0; y < S; y++)
                 for (int x = 0; x < S; x++)
                 {
                     float u = x / (S - 1f), v = y / (S - 1f);
-                    bool frame = u < 0.06f || u > 0.94f || v < 0.06f || v > 0.94f;
-                    Color c;
-                    if (u < 0.02f && v < 0.02f) c = new Color(0.16f, 0.17f, 0.19f); // 옆면용 짙은 회색
-                    else if (frame) c = new Color(0.78f, 0.80f, 0.83f);
+                    float d = Mathf.Min(Mathf.Min(u, 1f - u), Mathf.Min(v, 1f - v)); // 가장자리까지 거리
+                    Color c = Color.black, em = Color.black;
+                    if (u < 0.012f && v < 0.012f) c = new Color(0.07f, 0.075f, 0.085f); // 옆면용
+                    else if (d < F) { float k = 0.13f + 0.05f * (d / F); c = new Color(k, k * 1.03f, k * 1.1f); } // 건메탈 테두리
+                    else if (d < L0) c = new Color(0.05f, 0.06f, 0.07f);
+                    else if (d < L1) { c = new Color(0.10f, 0.55f, 0.70f); em = Color.white; } // LED 선
+                    else if (d < C0) c = new Color(0.04f, 0.045f, 0.05f);
                     else
                     {
-                        float gu = (u - 0.06f) / 0.88f * 6f, gv = (v - 0.06f) / 0.88f * 4f;
-                        bool line = Mathf.Abs(gu - Mathf.Round(gu)) < 0.05f || Mathf.Abs(gv - Mathf.Round(gv)) < 0.06f;
-                        bool finger = Mathf.Abs((gu * 6f) - Mathf.Round(gu * 6f)) < 0.04f; // 셀 안 가는 은색 선
-                        c = line ? new Color(0.60f, 0.64f, 0.70f) : finger ? new Color(0.20f, 0.28f, 0.45f) : new Color(0.07f, 0.13f, 0.30f);
+                        float cu = (u - C0) / (1f - 2f * C0) * 8f, cv = (v - C0) / (1f - 2f * C0) * 5f;
+                        float fu = cu - Mathf.Floor(cu), fv = cv - Mathf.Floor(cv);
+                        bool gap = fu < 0.035f || fu > 0.965f || fv < 0.05f || fv > 0.95f;
+                        bool bus = Mathf.Abs(fu - 0.33f) < 0.012f || Mathf.Abs(fu - 0.67f) < 0.012f; // 은색 버스바
+                        bool cut = (fu < 0.08f || fu > 0.92f) && (fv < 0.12f || fv > 0.88f); // 셀 모서리 깎임(단결정)
+                        float sheen = 0.5f + 0.5f * Mathf.Sin((u * 1.3f + v * 0.7f) * 9f);
+                        if (gap || cut) c = new Color(0.16f, 0.17f, 0.19f);
+                        else if (bus) c = new Color(0.55f, 0.58f, 0.62f);
+                        else c = Color.Lerp(new Color(0.015f, 0.02f, 0.035f), new Color(0.04f, 0.07f, 0.14f), sheen * 0.6f);
                     }
-                    px[y * S + x] = c;
+                    px[y * S + x] = c; ex[y * S + x] = em;
                 }
-            t.SetPixels(px); t.Apply(true); created.Add(t);
-            var sh = Shader.Find("Standard");
-            var m = new Material(sh) { name = "ASB_PanelMat", mainTexture = t, color = Color.white };
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.82f);
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.25f);
+            t.SetPixels(px); t.Apply(true); e.SetPixels(ex); e.Apply(true); created.Add(t); created.Add(e); panelEmis = e;
+            var m = new Material(Shader.Find("Standard")) { name = "ASB_PanelMat", mainTexture = t, color = Color.white };
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.93f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.45f);
+            m.EnableKeyword("_EMISSION"); m.SetTexture("_EmissionMap", e); m.SetColor("_EmissionColor", LedCharge * 0.6f);
+            m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             created.Add(m); panelMat = m; return m;
+        }
+        static Material postMat;
+        static Material PostMat()
+        {
+            if (postMat != null) return postMat;
+            var m = new Material(Shader.Find("Standard")) { name = "ASB_PostMat", color = new Color(0.08f, 0.085f, 0.095f) };
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.7f);
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.8f);
+            created.Add(m); postMat = m; return m;
         }
 
         static Mesh panelMesh;
@@ -241,7 +266,7 @@ namespace AdvancedSolarBattery
             for (int i = 0; i < vs.Length; i++)
             {
                 if (ns[i].y > 0.5f) uv[i] = new Vector2(vs[i].x + 0.5f, vs[i].z + 0.5f);
-                else uv[i] = new Vector2(0.008f, 0.008f);
+                else uv[i] = new Vector2(0.005f, 0.005f);
             }
             m.uv = uv; m.name = "ASB_PanelMesh"; created.Add(m); panelMesh = m; return m;
         }
@@ -255,7 +280,7 @@ namespace AdvancedSolarBattery
             var w2l = model.transform.worldToLocalMatrix; bool any = false; var b = new Bounds();
             foreach (var mf in model.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (mf.sharedMesh == null || mf.name == "ASB_Panel") continue;
+                if (mf.sharedMesh == null || mf.name == "ASB_Panel" || mf.name == "ASB_Post") continue;
                 var mb = mf.sharedMesh.bounds; var m = w2l * mf.transform.localToWorldMatrix;
                 for (int i = 0; i < 8; i++)
                 {
@@ -288,6 +313,24 @@ namespace AdvancedSolarBattery
             g.AddComponent<MeshFilter>().sharedMesh = PanelMesh();
             var mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = PanelMat();
             mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            // 받침 기둥 2개: 배터리 윗면에서 판 아래까지(판의 긴 쪽으로 ±28%)
+            if (PanelLift > 0.002f)
+            {
+                var top = b.center + axis * hExt; bool xLong = local.x >= local.z;
+                Vector3 side = Quaternion.FromToRotation(Vector3.up, axis) * (xLong ? Vector3.right : Vector3.forward);
+                float span = (xLong ? local.x : local.z) * PanelInset * 0.28f, post = Mathf.Min(local.x, local.z) * 0.06f;
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var pg = new GameObject("ASB_Post"); pg.transform.SetParent(g.transform.parent, false); pg.layer = model.layer;
+                    pg.transform.localPosition = top + side * (span * s) + axis * (PanelLift * 0.5f);
+                    pg.transform.localRotation = Quaternion.FromToRotation(Vector3.up, axis);
+                    pg.transform.localScale = new Vector3(post, PanelLift + 0.002f, post * 2.2f);
+                    pg.AddComponent<MeshFilter>().sharedMesh = PanelMesh();
+                    var pr = pg.AddComponent<MeshRenderer>(); pr.sharedMaterial = PostMat(); pr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    pg.transform.SetParent(g.transform, true);
+                }
+            }
+            g.AddComponent<AsbPanelGlow>().Init(mr);
             return g;
         }
         public static Bounds lastBounds;
@@ -329,6 +372,29 @@ namespace AdvancedSolarBattery
                 if (dict != null && !dict.ContainsKey(Main.ItemName)) dict.Add(Main.ItemName, conn);
             }
             catch (Exception e) { Debug.LogWarning("[ASB] 손 모델 실패: " + e); }
+        }
+    }
+
+    // LED 선: 꽂힌 배터리가 충전 중이면 청록으로 천천히 숨쉬듯, 가득 차면 초록 고정, 밤·비면 꺼짐. 손에 든 것은 낮이면 은은히
+    public class AsbPanelGlow : MonoBehaviour
+    {
+        Renderer r; MaterialPropertyBlock mpb; Battery bat; bool searched; float phase;
+        public void Init(Renderer rr) { r = rr; mpb = new MaterialPropertyBlock(); phase = Random.value * 6f; }
+        void Update()
+        {
+            if (r == null) return;
+            if (!searched) { bat = GetComponentInParent<Battery>(); searched = true; }
+            Color c;
+            if (bat != null)
+            {
+                var inst = bat.BatterySlotIsEmpty ? null : bat.GetBatteryInstance();
+                bool ours = inst != null && inst.UniqueIndex == Main.ItemIndex;
+                if (!ours || !SolarCharger.Charging) c = Color.black;
+                else if (inst.Uses >= inst.baseItem.MaxUses) c = Main.LedFull * 1.1f;
+                else c = Main.LedCharge * (0.5f + 0.9f * (0.5f + 0.5f * Mathf.Sin(Time.time * 2.2f + phase)));
+            }
+            else c = SolarCharger.Charging ? Main.LedCharge * 0.55f : Color.black;
+            r.GetPropertyBlock(mpb); mpb.SetColor("_EmissionColor", c); r.SetPropertyBlock(mpb);
         }
     }
 
