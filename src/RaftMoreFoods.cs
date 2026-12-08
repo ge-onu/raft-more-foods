@@ -1254,7 +1254,29 @@ namespace RaftMoreFoods
         }
         // 전설의 낚싯대 기본 미끼: 물고기는 반짝이는 금속 금, 바늘은 검은 크롬 (lureB)
         // 미끼 모델을 붙어 있는 조각별로 나눠 가장 큰 조각 = 물고기, 나머지 = 바늘·고리. 각 조각이 쓰는 그림 영역을 따로 칠함
-        public static int LureFishComp = -1; public static Bounds LureFishBounds; public static bool LureStandard = true; public static float LureMetal = 1f, LureSmooth = 0.8f, LureEmis = 0f, LureEnv = 1f; public static Color LureGold = new Color(1.00f, 0.80f, 0.42f);
+        // 미끼 물고기 눈·아가미 (원래 그림 1024 기준, 위에서부터). 앞면 머리 오른쪽, 뒷면 머리 왼쪽 (lureF)
+        public static bool LureInk = true; public static float InkEyeR = 7f, InkGillR = 34f, InkThick = 3.2f, InkGillSpan = 52f;
+        static readonly Vector2[] InkEyes = { new Vector2(552f, 123f), new Vector2(632f, 395f) }; static readonly float[] InkDir = { 1f, -1f };
+        public static float FishInk(float sx, float sy)
+        {
+            if (!LureInk) return 0f; float best = 0f;
+            for (int k = 0; k < 2; k++)
+            {
+                var e = InkEyes[k]; float dir = InkDir[k];
+                float de = Mathf.Sqrt((sx - e.x) * (sx - e.x) + (sy - e.y) * (sy - e.y));
+                best = Mathf.Max(best, Mathf.Clamp01(InkEyeR + 0.7f - de));
+                float cx = e.x + dir * 10f, cy = e.y + 8f; float dx = sx - cx, dy = sy - cy; float r = Mathf.Sqrt(dx * dx + dy * dy);
+                float ang = Mathf.Atan2(dy, -dir * dx) * Mathf.Rad2Deg;
+                if (Mathf.Abs(ang) <= InkGillSpan)
+                {
+                    float taper = 1f - Mathf.Pow(Mathf.Abs(ang) / InkGillSpan, 3f);
+                    float half = InkThick * 0.5f * (0.35f + 0.65f * taper);
+                    best = Mathf.Max(best, Mathf.Clamp01(half + 0.7f - Mathf.Abs(r - InkGillR)));
+                }
+            }
+            return best;
+        }
+        public static int LureFishComp = -1; public static Bounds LureFishBounds; public static bool LureStandard = true; public static int LureDebug = 0; public static bool LureBox = true; public static float LureBoxSize = 0.22f; /* 비늘 요철은 와플처럼 보여 끔(lureE) */ public static float LureScales = 0f, LureScaleR = 3.5f, LureKey = 2.5f; public static float LureMetal = 1f, LureSmooth = 0.86f, LureEmis = 0f, LureEnv = 0.6f, HookAlb = 0.10f, HookMetal = 1f, HookSmooth = 0.95f; public static Color LureGold = new Color(0.90f, 0.66f, 0.26f);
         static List<int>[] LureComps(Mesh mesh, out int fish)
         {
             var vs = mesh.vertices; var tri = mesh.triangles; int n = vs.Length; var par = new int[n]; for (int i = 0; i < n; i++) par[i] = i;
@@ -1341,11 +1363,27 @@ namespace RaftMoreFoods
                     float H, Sa, V; Color.RGBToHSV(o, out H, out Sa, out V);
                     if (inFish)
                     {
-                        if (V < 0.13f) { px[i] = new Color(0.03f, 0.03f, 0.035f, o.a); mk[i] = new Color(0.95f, 0f, 0f, 0.93f); continue; } // 눈
-                        var g = gold * (0.94f + 0.06f * V); g.a = o.a; px[i] = g; mk[i] = new Color(LureMetal, 0f, 0f, LureSmooth); nFish++;
+                        var g = gold * (0.94f + 0.06f * V); g.a = o.a; var gm = new Color(LureMetal, 0f, 0f, LureSmooth);
+                        float ink = FishInk(sx, sy); // 눈·아가미 검은 선 (lureF)
+                        if (ink > 0f) { var bk = new Color(0.02f, 0.02f, 0.022f, o.a); g = Color.Lerp(g, bk, ink); g.a = o.a; gm = Color.Lerp(gm, new Color(0f, 0f, 0f, 0.92f), ink); }
+                        px[i] = g; mk[i] = gm; nFish++;
                     }
-                    else if (Sa < 0.2f) { float k = Mathf.Lerp(0.018f, 0.075f, Mathf.Clamp01(V * 1.2f)); px[i] = new Color(k, k, k * 1.1f, o.a); mk[i] = new Color(0.95f, 0f, 0f, 0.93f); nHook++; }
-                    else { var g = gold * (0.94f + 0.06f * V); g.a = o.a; px[i] = g; mk[i] = new Color(LureMetal, 0f, 0f, LureSmooth); }
+                    else
+                    {
+                        // 바늘: 원래 그림 오른쪽 아래 짙은 회색 영역(840~1024, 790~1024) 통째로 검정(그 안의 밝은 얼룩이 금가루로 보였음)
+                        // 그 밖의 무채색도 검정, 색이 있는 곳(물고기 옆면 나무색)은 금
+                        if (LureDebug > 0)
+                        {
+                            // 구역 찾기용: 128칸 구역마다 색(1 = 가로 번호, 2 = 세로 번호)
+                            var pal = new[] { Color.red, new Color(1f, 0.5f, 0f), Color.yellow, Color.green, Color.cyan, Color.blue, Color.magenta, Color.white };
+                            int cell = LureDebug == 1 ? Mathf.Clamp((int)(sx / 128), 0, 7) : Mathf.Clamp((int)(sy / 128), 0, 7);
+                            var pc = pal[cell]; pc.a = o.a; px[i] = pc; mk[i] = new Color(0f, 0f, 0f, 0.3f); continue;
+                        }
+                        // 구역 찾기(lure_dbg.jpg) 결과: 바늘·고리는 원래 그림 왼쪽 위 검은 띠(가로 0~520, 세로 40~256). 맨 위 나무 띠(세로 0~40)는 물고기 옆면 -> 금
+                        bool hookBox = (sx < 520 && sy >= 40 && sy < 256) || (sx >= 840 && sy >= 790);
+                        if (hookBox || Sa < 0.2f) { float k = HookAlb * (0.85f + 0.3f * V); px[i] = new Color(k, k, k * 1.06f, o.a); mk[i] = new Color(HookMetal, 0f, 0f, HookSmooth); nHook++; }
+                        else { var g = gold * (0.94f + 0.06f * V); g.a = o.a; px[i] = g; mk[i] = new Color(LureMetal, 0f, 0f, LureSmooth); }
+                    }
                 }
             }
             if (false)
@@ -1361,6 +1399,30 @@ namespace RaftMoreFoods
             if (std != null && LureStandard)
             {
                 var sm = new Material(std) { name = "RMF_GoldLureStd", color = Color.white }; sm.mainTexture = nt;
+                if (LureScales > 0f)
+                {
+                    // 비늘: 엇갈린 줄로 놓인 둥근 비늘(반지름 LureScaleR 칸), 각 비늘은 볼록한 돔 -> 높이 차로 법선 계산
+                    var nm = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = "RMF_GoldLureScales" }; var np = new Color[w * h]; var flat = new Color(0.5f, 0.5f, 1f, 1f);
+                    var boxesN = new[] { new RectInt(395, 70, 200, 112), new RectInt(592, 332, 192, 118) }; float R = LureScaleR;
+                    System.Func<float, float, float> hgt = (fx, fy) =>
+                    {
+                        // 줄 간격 R, 열 간격 R*1.6, 홀수 줄은 반 칸 밀림. 가장 가까운 비늘 중심(앞쪽 줄 우선)
+                        float best = 0f; int row = Mathf.FloorToInt(fy / R);
+                        for (int rr = row - 1; rr <= row + 1; rr++) { float off = (rr & 1) * R * 0.8f; int col = Mathf.FloorToInt((fx - off) / (R * 1.6f)); for (int cc = col - 1; cc <= col + 1; cc++) { float cx = off + cc * R * 1.6f + R * 0.8f, cy = rr * R + R * 0.5f; float dd = ((fx - cx) * (fx - cx) + (fy - cy) * (fy - cy)) / (R * R); if (dd < 1f) { float hh = Mathf.Sqrt(1f - dd) * (0.6f + 0.4f * (rr & 1)); if (hh > best) best = hh; } } }
+                        return best;
+                    };
+                    for (int i = 0; i < np.Length; i++) np[i] = flat;
+                    foreach (var bx in boxesN)
+                        for (int yy = bx.y; yy < bx.y + bx.height; yy++) for (int xx = bx.x; xx < bx.x + bx.width; xx++)
+                        {
+                            int x = xx * w / 1024, yRow = (h - 1) - yy * h / 1024; if (x < 0 || x >= w || yRow < 0 || yRow >= h) continue;
+                            float hx = hgt(xx + 1, yy) - hgt(xx - 1, yy), hy = hgt(xx, yy + 1) - hgt(xx, yy - 1);
+                            var n = new Vector3(-hx * LureScales, hy * LureScales, 1f).normalized; // 그림 y는 아래로 -> 법선 y 뒤집음
+                            np[yRow * w + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+                        }
+                    nm.SetPixels(np); nm.Apply(); created.Add(nm);
+                    sm.SetTexture("_BumpMap", nm); sm.EnableKeyword("_NORMALMAP"); if (sm.HasProperty("_BumpScale")) sm.SetFloat("_BumpScale", 1f);
+                }
                 var mt2 = new Texture2D(w, h, TextureFormat.RGBA32, true); mt2.SetPixels(mk); mt2.Apply(); mt2.name = "RMF_GoldLureMetal"; created.Add(mt2);
                 sm.SetTexture("_MetallicGlossMap", mt2); sm.EnableKeyword("_METALLICGLOSSMAP"); if (sm.HasProperty("_GlossMapScale")) sm.SetFloat("_GlossMapScale", 1f); if (sm.HasProperty("_SmoothnessTextureChannel")) sm.SetFloat("_SmoothnessTextureChannel", 0f);
                 if (LureEmis > 0f) { sm.EnableKeyword("_EMISSION"); sm.SetTexture("_EmissionMap", nt); sm.SetColor("_EmissionColor", new Color(LureEmis, LureEmis, LureEmis)); sm.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
@@ -4722,9 +4784,13 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 {
                     var ci = System.Globalization.CultureInfo.InvariantCulture;
                     Main.LureMetal = float.Parse(a[1], ci); Main.LureSmooth = float.Parse(a[2], ci); Main.LureEmis = float.Parse(a[3], ci);
-                    if (a.Length > 6) Main.LureGold = new Color(float.Parse(a[4], ci), float.Parse(a[5], ci), float.Parse(a[6], ci)); if (a.Length > 7) Main.LureEnv = float.Parse(a[7], ci);
+                    if (a.Length > 6) Main.LureGold = new Color(float.Parse(a[4], ci), float.Parse(a[5], ci), float.Parse(a[6], ci)); if (a.Length > 7) Main.LureEnv = float.Parse(a[7], ci); if (a.Length > 10) { Main.HookAlb = float.Parse(a[8], ci); Main.HookMetal = float.Parse(a[9], ci); Main.HookSmooth = float.Parse(a[10], ci); }
                     Patch_LegendLure.Reset(); log.AppendLine("LURECFG " + Main.LureMetal + " " + Main.LureSmooth + " " + Main.LureEmis + " " + Main.LureGold); break;
                 }
+                case "lurebox": { Main.LureBox = a[1] == "1"; if (a.Length > 2) Main.LureBoxSize = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); Patch_LegendLure.Reset(); log.AppendLine("LUREBOX " + Main.LureBox + " " + Main.LureBoxSize); break; }
+                case "lureink": { var ci3 = System.Globalization.CultureInfo.InvariantCulture; Main.LureInk = a[1] == "1"; if (a.Length > 5) { Main.InkEyeR = float.Parse(a[2], ci3); Main.InkGillR = float.Parse(a[3], ci3); Main.InkThick = float.Parse(a[4], ci3); Main.InkGillSpan = float.Parse(a[5], ci3); } Patch_LegendLure.Reset(); log.AppendLine("LUREINK " + Main.LureInk + " " + Main.InkEyeR + " " + Main.InkGillR + " " + Main.InkThick + " " + Main.InkGillSpan); break; }
+                case "luredebug": Main.LureDebug = int.Parse(a[1]); Patch_LegendLure.Reset(); log.AppendLine("LUREDEBUG " + a[1]); break;
+                case "lurescale": { var ci2 = System.Globalization.CultureInfo.InvariantCulture; Main.LureScales = float.Parse(a[1], ci2); Main.LureScaleR = float.Parse(a[2], ci2); Main.LureKey = float.Parse(a[3], ci2); Patch_LegendLure.Reset(); log.AppendLine("LURESCALE " + a[1] + " " + a[2] + " " + a[3]); break; }
                 case "lure": Patch_LegendLure.On = a[1] != "0"; RmfGlint.On = a[1] != "0"; if (a.Length > 2) RmfGlint.Size = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); log.AppendLine("LURE " + a[1] + " 반짝임크기 " + RmfGlint.Size); break;
                 case "rodtint": Main.RodTint = int.Parse(a[1]); Main.RebuildDiamondRods(); log.AppendLine("RODTINT " + a[1]); break;
                 case "rodspin": Main.RodModelSpin = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); Main.RebuildDiamondRods(); log.AppendLine("RODSPIN " + a[1]); break;
@@ -7699,7 +7765,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         ReflectionProbe pr; Renderer host;
         public static Cubemap Cube()
         {
-            if (cube != null && cubeEnv == Main.LureEnv) return cube;
+            if (cube != null && cubeEnv == Main.LureEnv * 1000f + Main.LureKey) return cube;
             const int N = 64; var c = new Cubemap(N, TextureFormat.RGBA32, true) { name = "RMF_GoldEnv" };
             var faces = new[] { CubemapFace.PositiveX, CubemapFace.NegativeX, CubemapFace.PositiveY, CubemapFace.NegativeY, CubemapFace.PositiveZ, CubemapFace.NegativeZ };
             var key1 = new Vector3(0.6f, 0.7f, 0.4f).normalized; var key2 = new Vector3(-0.7f, 0.3f, -0.5f).normalized;
@@ -7713,18 +7779,18 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     d.Normalize();
                     float up = d.y; float k = up > 0 ? Mathf.Lerp(0.55f, 0.85f, up) : Mathf.Lerp(0.55f, 0.06f, Mathf.Clamp01(-up * 2.2f)); // 위 밝음, 아래 어두움
                     k += 0.9f * Mathf.Exp(-up * up * 90f); // 수평선 밝은 띠
-                    k += 1.6f * Mathf.Pow(Mathf.Max(0, Vector3.Dot(d, key1)), 40f) + 0.9f * Mathf.Pow(Mathf.Max(0, Vector3.Dot(d, key2)), 30f); // 조명 두 개
+                    k += Main.LureKey * (1.6f * Mathf.Pow(Mathf.Max(0, Vector3.Dot(d, key1)), 90f) + 0.9f * Mathf.Pow(Mathf.Max(0, Vector3.Dot(d, key2)), 70f)); // 조명 두 개(좁고 강하게)
                     k *= Main.LureEnv; px[y * N + x] = new Color(k, k, k, 1);
                 }
                 c.SetPixels(px, f);
             }
-            c.Apply(true); Main.created.Add(c); cube = c; cubeEnv = Main.LureEnv; return c;
+            c.Apply(true); Main.created.Add(c); cube = c; cubeEnv = Main.LureEnv * 1000f + Main.LureKey; return c;
         }
         public void Init(Renderer r) { host = r; Rebuild(); }
         public void Rebuild()
         {
             if (pr == null) { var g = new GameObject("RMF_GoldProbe"); g.transform.SetParent(transform, false); pr = g.AddComponent<ReflectionProbe>(); }
-            pr.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom; pr.customBakedTexture = Cube(); pr.size = Vector3.one * 0.3f; pr.importance = 100; pr.blendDistance = 0f; pr.boxProjection = false; pr.intensity = 1f;
+            pr.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom; pr.customBakedTexture = Cube(); pr.size = Vector3.one * Main.LureBoxSize; pr.importance = 100; pr.blendDistance = 0f; pr.boxProjection = Main.LureBox; /* 상자 투영: 평평한 면도 위치마다 반사가 달라져 금빛이 흐름 (lureE) */ pr.intensity = 1f;
             if (host != null) host.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Simple;
         }
         void LateUpdate() { if (pr != null) pr.transform.localScale = Vector3.one / Mathf.Max(1e-4f, transform.lossyScale.x); }
