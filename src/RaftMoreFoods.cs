@@ -3415,6 +3415,41 @@ namespace RaftMoreFoods
                                 if (ti != null) { int have = player.Inventory.GetItemCount(ti); int n2 = Mathf.Min(have, tn); if (n2 > 0) player.Inventory.RemoveItem(ti.UniqueName, n2); log.AppendLine("뺌 " + ti.UniqueName + " " + n2 + "/" + have); }
                                 break;
                             }
+                        case "invlist":
+                            {
+                                var agg = new Dictionary<string, int>();
+                                foreach (var sl in player.Inventory.allSlots) if (sl != null && !sl.IsEmpty && sl.itemInstance != null) { var nn = sl.itemInstance.UniqueName; int cc0; agg.TryGetValue(nn, out cc0); agg[nn] = cc0 + sl.itemInstance.Amount; }
+                                log.AppendLine("INV " + string.Join(", ", agg.Select(kv => kv.Key + "x" + kv.Value).ToArray()));
+                                break;
+                            }
+                        case "devcleanup":
+                            {
+                                // 개발 시험 정리: 통발 속 비우고 거두기, 트로피 거두기, 시험 작물 치우기, 시험 아이템 빼기
+                                int tc = 0;
+                                foreach (var tr in Object.FindObjectsOfType<RmfTrap>().ToList())
+                                {
+                                    var st = tr.GetComponent<Storage_Small>(); var inv = st != null ? st.GetInventoryReference() : null;
+                                    if (inv != null) foreach (var sl in inv.allSlots) if (sl != null && !sl.IsEmpty) { sl.Reset(); tc++; }
+                                }
+                                log.AppendLine("CLEAN 통발 칸 비움 " + tc);
+                                var rpc = player.GetComponentInChildren<RemovePlaceables>(true); int bc = 0;
+                                foreach (var bk in Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && (b.buildableItem.UniqueName == "RMF_trap" || b.buildableItem.UniqueName.StartsWith("RMF_trophy_"))).ToList())
+                                { try { Traverse.Create(rpc).Method("PickupBlock", bk).GetValue(); bc++; } catch (Exception re) { log.AppendLine("거두기 오류 " + re.Message); } }
+                                log.AppendLine("CLEAN 블록 거둠 " + bc);
+                                int pc = 0;
+                                var plantNames = new[] { "RMF_Plant_Chili", "RMF_Plant_Turmeric", "RMF_Plant_Juniper", "RMF_Plant_CaveMushroom", "RMF_Plant_Berries_Red", "RMF_Plant_SilverAlgae", "RMF_Plant_SeaVine", "RMF_Plant_RMF_sugarcane" };
+                                foreach (var cp in PlantManager.allCropplots.ToArray()) if (cp != null) foreach (var ps in cp.plantationSlots.ToArray())
+                                    if (ps != null && ps.plant != null && plantNames.Any(pn => ps.plant.name.StartsWith(pn + "(") || ps.plant.name == pn)) { player.PlantManager.Harvest(ps.plant, false); pc++; }
+                                log.AppendLine("CLEAN 시험 작물 치움 " + pc);
+                                foreach (var nm in (a.Length > 1 ? a[1] : "").Split(','))
+                                {
+                                    if (nm.Length == 0) continue;
+                                    var it = Main.V(nm); if (it == null) { log.AppendLine("CLEAN 없음 " + nm); continue; }
+                                    int have = player.Inventory.GetItemCount(it); if (have > 0) player.Inventory.RemoveItem(it.UniqueName, have);
+                                    log.AppendLine("CLEAN 뺌 " + nm + " " + have);
+                                }
+                                wait = 1f; break;
+                            }
                         case "count":
                             {
                                 foreach (var cn0 in a.Skip(1)) { var ci = Main.V(cn0); log.AppendLine("COUNT " + cn0 + " " + (ci != null ? player.Inventory.GetItemCount(ci) : -1)); }
