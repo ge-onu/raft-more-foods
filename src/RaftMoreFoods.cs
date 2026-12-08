@@ -3,6 +3,7 @@ using HMLLibrary;
 using RaftModLoader;
 using I2.Loc;
 using System;
+using System.Text;
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
@@ -85,7 +86,7 @@ namespace RaftMoreFoods
 
         public static readonly string AnyFish = "Raw_Herring|Raw_Pomfret|Raw_Mackerel|Raw_Tilapia|Raw_Catfish|Raw_Salmon";
 
-        public static readonly IngDef[] Ingredients = new IngDef[]
+        public static IngDef[] Ingredients = new IngDef[]
         {
             new IngDef(23100, "squid",   "오징어",  "낚시로 잡은 오징어. 볶음이나 파전에 좋아요.", "Raw_Mackerel", "Raw_Mackerel", true),
             new IngDef(23101, "shrimp",  "새우",    "낚시로 잡은 새우. 볶음밥과 파전에 넣어요.", "Raw_Herring", "Raw_Herring", true),
@@ -124,9 +125,66 @@ namespace RaftMoreFoods
             new CropDef("seed_rice", "rice", "Plant_Beet"),
         };
 
+        // 0.8 농사: 섬 재료를 그대로 밭에 심음 (원래 아이템, 모양). 모양: plant_* GLB 또는 wild:<원래 야생 모델 이름 일부>
+        public static readonly string[][] IslandCrops = new[]
+        {
+            new[] { "Chili", "plant_chili" },
+            new[] { "Turmeric", "plant_turmeric" },
+            new[] { "Juniper", "wild:Juniper" },
+            new[] { "CaveMushroom", "wild:Mushroom" },
+            new[] { "Berries_Red", "wild:Berr" },
+            new[] { "SilverAlgae", "wild:Algae" },
+            new[] { "SeaVine", "wild:SeaVine" },
+        };
         static string[] C(string items, int n) { return new[] { items, n.ToString() }; }
 
-        public static readonly DishDef[] Dishes = new DishDef[]
+        // ---------------- 0.10 사탕수수·설탕 (개발 중: RMF_dev/feature_v010) ----------------
+        public static readonly IngDef[] Ingredients010 = new IngDef[]
+        {
+            new IngDef(23118, "sugarcane", "사탕수수", "단물이 가득한 줄기. 밭에 줄기째 심으면 다시 자라고, 두 개로 설탕을 만들어요.", "Raw_Beet", "Raw_Beet", false),
+            new IngDef(23119, "sugar",     "설탕",     "사탕수수를 졸여 만든 설탕. 달콤한 요리에 넣어요.", "Raw_Potato", "Raw_Potato", false),
+        };
+        public const float SugarcaneFromBarrel = 0.05f;
+        // 꿀 대신 설탕도 되는 요리
+        public static readonly string[] HoneyOrSugar = { "honeychicken", "jangjorim", "compote", "goldenmilk" };
+
+        // ---------------- 0.11 요리 17종 (개발 중: RMF_dev/feature_v011, 번호 23160~23176 확정) ----------------
+        // 냄비 칸은 4개라 재료 합이 4를 넘지 않게 함 (딸기 케이크: 설계안 5개 -> 우유 뺌)
+        public static readonly DishDef[] Dishes011 = new DishDef[]
+        {
+            new DishDef(23160, "bibimbap", "비빔밥", "Bibimbap", "pot", "bowl", 55, 10, 65, null, C("KK:rice",1), C("Egg",1), C("KK:cabbage",1), C("Chili",1)),
+            new DishDef(23161, "kimchifriedrice", "김치볶음밥", "Kimchi Fried Rice", "pot", "plate", 55, 0, 60, null, C("KK:rice",1), C("KK:cabbage",1), C("Chili",1), C("Egg",1)),
+            new DishDef(23162, "bulgogi", "불고기", "Bulgogi", "pot", "plate", 55, 0, 65, null, C("Raw_GenericMeat",1), C("KK:onion",1), C("KK:garlic",1), C("KK:sugar",1)),
+            new DishDef(23163, "jeyuk", "제육볶음", "Spicy Stir-fried Pork", "pot", "plate", 55, 0, 60, null, C("Raw_GenericMeat",1), C("Chili",1), C("KK:onion",1), C("KK:sugar",1)),
+            new DishDef(23164, "mandu", "만두", "Dumplings", "pot", "plate", 50, 0, 55, null, C("KK:flour",1), C("Raw_GenericMeat",1), C("KK:cabbage",1), C("KK:onion",1)),
+            new DishDef(23165, "kalguksu", "해물칼국수", "Seafood Knife-cut Noodles", "pot", "bowl", 50, 20, 55, null, C("KK:flour",1), C("KK:shrimp",1), C("KK:squid",1), C("KK:garlic",1)),
+            new DishDef(23166, "yeonpotang", "연포탕", "Octopus Soup", "pot", "bowl", 45, 25, 55, null, C("KK:octopus",1), C("KK:garlic",1), C("KK:onion",1), C("KK:cabbage",1)),
+            new DishDef(23167, "shrimptempura", "새우튀김", "Shrimp Tempura", "pot", "plate", 50, 0, 55, null, C("KK:shrimp",2), C("KK:flour",1), C("Egg",1)),
+            new DishDef(23168, "paella", "해물 파에야", "Seafood Paella", "pot", "plate", 60, 0, 70, null, C("KK:rice",1), C("KK:shrimp",1), C("KK:squid",1), C("Turmeric",1)),
+            new DishDef(23169, "borscht", "보르시", "Borscht", "pot", "bowl", 40, 25, 45, null, C("Raw_Beet",2), C("KK:cabbage",1), C("KK:onion",1)),
+            new DishDef(23170, "fishandchips", "피시 앤 칩스", "Fish and Chips", "pot", "plate", 50, 0, 55, null, C("Raw_Herring|Raw_Pomfret|Raw_Mackerel|Raw_Tilapia",1), C("Raw_Potato",1), C("KK:flour",1)),
+            new DishDef(23171, "creampasta", "크림 파스타", "Cream Pasta", "pot", "plate", 55, 0, 60, null, C("KK:flour",1), C("Egg",1), C("Bucket_Milk",1), C("Raw_GenericMeat",1)),
+            new DishDef(23172, "porkribs", "바비큐 폭립", "BBQ Pork Ribs", "pot", "plate", 60, 0, 65, null, C("Raw_GenericMeat",1), C("Chili",1), C("KK:sugar",1)),
+            new DishDef(23173, "tangsuyuk", "탕수육", "Sweet and Sour Pork", "pot", "plate", 55, 5, 60, null, C("Raw_GenericMeat",1), C("KK:flour",1), C("Pineapple",1), C("KK:sugar",1)),
+            new DishDef(23174, "tteokbokki", "떡볶이", "Tteokbokki", "pot", "bowl", 50, 10, 55, null, C("KK:rice",1), C("Chili",1), C("KK:cabbage",1), C("KK:sugar",1)),
+            new DishDef(23175, "pudding", "푸딩", "Custard Pudding", "pot", "plate", 35, 10, 45, null, C("Egg",1), C("Bucket_Milk",1), C("KK:sugar",1)),
+            new DishDef(23176, "strawberrycake", "딸기 케이크", "Strawberry Cake", "pot", "plate", 40, 5, 50, null, C("KK:flour",1), C("Egg",1), C("Strawberry",1), C("KK:sugar",1)),
+        };
+
+        // 개발 중 기능을 켜면 정의 목록에 더함 (Start 첫 단계에서 한 번)
+        public static void ApplyFeatures()
+        {
+            bool v011 = Main.Feature("v011"), v010 = v011 || Main.Feature("v010");
+            if (v010 && !Ingredients.Any(x => x.id == "sugar"))
+            {
+                Ingredients = Ingredients.Concat(Ingredients010).ToArray();
+                EnNames["sugarcane"] = "Sugarcane"; EnNames["sugar"] = "Sugar";
+                foreach (var d in Dishes) if (HoneyOrSugar.Contains(d.id)) foreach (var c in d.cost) if (c[0] == "Jar_Honey") c[0] = "Jar_Honey|KK:sugar";
+            }
+            if (v011 && !Dishes.Any(x => x.id == "bibimbap")) Dishes = Dishes.Concat(Dishes011).ToArray();
+        }
+
+        public static DishDef[] Dishes = new DishDef[]
         {
             new DishDef(23120, "maeuntang", "매운탕", "Spicy Fish Stew", "pot", "bowl", 40, 5, 45, "run", C("Raw_Mackerel|Raw_Tilapia",2), C("Chili",1), C("Raw_Potato|Raw_Beet",1)),
             new DishDef(23121, "curry", "카레라이스", "Curry Rice", "pot", "bowl", 55, 0, 65, null, C("Raw_GenericMeat|Raw_Drumstick",1), C("Turmeric",1), C("Raw_Potato",1), C("KK:rice",1)),
@@ -301,6 +359,24 @@ namespace RaftMoreFoods
         public static List<HeldSpec> heldSpecs = new List<HeldSpec>();
         public static Dictionary<CookingRecipeType, List<Item_Base>> neededIngredients = new Dictionary<CookingRecipeType, List<Item_Base>>();
         public static List<CustomCrop> crops = new List<CustomCrop>();
+        public static List<CustomCrop> islandCrops = new List<CustomCrop>();
+        public static bool Feature(string name) { try { return System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_" + name)); } catch { return false; } }
+        public static bool Farm08 { get { try { return System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_farm08")); } catch { return false; } } }
+        static readonly Dictionary<int, bool> otherCropCache = new Dictionary<int, bool>();
+        // 다른 모드(Cultivation 등)가 같은 재료를 이미 심을 수 있게 했으면 이 모드는 그 작물을 등록하지 않음(같은 재료가 두 번 심기는 문제 방지)
+        public static bool IslandActive(CustomCrop c)
+        {
+            try { if (System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_farm08_force"))) return true; } catch { }
+            bool other;
+            if (!otherCropCache.TryGetValue(c.seed.UniqueIndex, out other))
+            {
+                other = Resources.FindObjectsOfTypeAll<Plant>().Any(p => p != null && p.item != null && p.item.UniqueIndex == c.seed.UniqueIndex && !p.name.StartsWith("RMF_"));
+                otherCropCache[c.seed.UniqueIndex] = other;
+                if (other) Debug.Log("[RaftMoreFoods] " + c.seed.UniqueName + " 은 다른 모드 작물이 있어 등록하지 않음");
+            }
+            return !other;
+        }
+        public static IEnumerable<CustomCrop> ActiveCrops() { return crops.Concat(islandCrops.Where(IslandActive)); }
         static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
 
         public class HeldSpec
@@ -337,6 +413,7 @@ namespace RaftMoreFoods
 
             // 0.7.33: 단계마다 따로 보호. 한 단계가 실패해도 나머지는 계속 불러오고, 실패는 알림으로 알려 줌
             Step("language", SetupLanguage);
+            Step("features", Data.ApplyFeatures);
             Step("ingredients", CreateIngredients);
             Step("dishes", CreateDishes);
             Step("recipe papers", CreateRecipePapers);
@@ -656,6 +733,18 @@ namespace RaftMoreFoods
                 r.Field("learnedFromBeginning").SetValue(true);
                 laver.settings_recipe.NewCost = new[] { new CostMultiple(new[] { seaVine }, 3) };
             }
+            // 0.10 설탕: 사탕수수 2개로 만들기
+            Item_Base sugar, cane;
+            if (newItems.TryGetValue("sugar", out sugar) && newItems.TryGetValue("sugarcane", out cane))
+            {
+                var r2 = Traverse.Create(sugar.settings_recipe);
+                r2.Field("craftingCategory").SetValue(CraftingCategory.FoodWater);
+                r2.Field("amountToCraft").SetValue(1);
+                r2.Field("learnedFromBeginning").SetValue(true);
+                sugar.settings_recipe.NewCost = new[] { new CostMultiple(new[] { cane }, 2) };
+                Traverse.Create(cane.settings_cookable).Field("cookingResult").SetValue(new Cost(null, 0));
+                Traverse.Create(sugar.settings_cookable).Field("cookingResult").SetValue(new Cost(null, 0));
+            }
         }
 
         // ---------------- 요리와 조리 레시피 ----------------
@@ -794,6 +883,30 @@ namespace RaftMoreFoods
                 var crop = new CustomCrop(seed, fruit, tpl);
                 crops.Add(crop);
                 var spec = heldSpecs.FirstOrDefault(x => x.item == seed);
+                if (spec != null) spec.crop = crop;
+            }
+            // 0.8 농사 (개발 중: RMF_dev/feature_farm08 파일이 있을 때만)
+            if (Farm08)
+            {
+                var btpl = GetPrefabByName<Plant>("Plant_Beet");
+                foreach (var ic in Data.IslandCrops)
+                {
+                    try
+                    {
+                        var v = V(ic[0]); if (v == null || btpl == null) { RmfSafe.Missing(ic[0], "island crop"); continue; }
+                        var crop = new CustomCrop(v, v, btpl, ic[1]);
+                        islandCrops.Add(crop);
+                    }
+                    catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 섬 작물 실패 " + ic[0] + ": " + e.Message); }
+                }
+            }
+            // 0.10 사탕수수: 줄기째 심어 다시 자람 (씨앗 = 열매)
+            Item_Base cane2; var btpl2 = GetPrefabByName<Plant>("Plant_Beet");
+            if (newItems.TryGetValue("sugarcane", out cane2) && btpl2 != null)
+            {
+                var crop = new CustomCrop(cane2, cane2, btpl2, "plant_sugarcane");
+                crops.Add(crop);
+                var spec = heldSpecs.FirstOrDefault(x => x.item == cane2);
                 if (spec != null) spec.crop = crop;
             }
         }
@@ -1419,6 +1532,7 @@ namespace RaftMoreFoods
                     else if (k == "platesub") { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) PlateRelief.PlateSub = (int)hv; }
                     else if (k.StartsWith("flat.")) { float fv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fv)) Models.FlatScale[k.Substring(5)] = fv; }
                     else if (k.StartsWith("anim.")) Models.ApplyAnim(k.Substring(5), v);
+                    else if (k.StartsWith("wild.")) { var wp = v.Split(','); float w0, w1, w2; if (wp.Length == 3 && float.TryParse(wp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w0) && float.TryParse(wp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w1) && float.TryParse(wp[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w2)) Models.WildTune[k.Substring(5)] = new Vector3(w0, w1, w2); }
                     else if (Models.ParseExtra(k, v)) { }
                     else if (k == "palmlerp") { float pl; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out pl)) RmfFollow.PalmLerp = pl; }
                     else if (k.StartsWith("rot."))
@@ -2189,6 +2303,203 @@ namespace RaftMoreFoods
             return true;
         }
 
+        // 0.8: 원래 게임의 야생 모델(버섯·베리 덤불·해조류·바다덩굴·주니퍼)을 밭 작물 모양으로 씀.
+        // 야생 모델은 섬이 불러와져야 메모리에 있을 수 있어서, 못 찾으면 보류했다가 월드 안에서 다시 시도함
+        public static readonly List<KeyValuePair<GameObject, string>> PendingWild = new List<KeyValuePair<GameObject, string>>();
+        public static readonly Dictionary<string, float> WildScale = new Dictionary<string, float>();
+        // wild.<힌트>=목표높이(m, 0이면 실제 크기),올림(m),최대너비(m)
+        public static readonly Dictionary<string, Vector3> WildTune = new Dictionary<string, Vector3> {
+            { "Berr", new Vector3(0.7f, 0.03f, 1.1f) }, { "Algae", new Vector3(0.45f, 0f, 0.8f) }, { "SeaVine", new Vector3(0.6f, 0f, 0.9f) }, { "Juniper", new Vector3(0.45f, 0.08f, 0.5f) } };
+        public static void Rewild()
+        {
+            foreach (var c in Main.islandCrops)
+            {
+                if (c.look == null || !c.look.StartsWith("wild:")) continue;
+                string hint = c.look.Substring(5);
+                var src = FindWild(c.seed, hint);
+                var targets = new List<GameObject> { c.plant.gameObject };
+                foreach (var cp in PlantManager.allCropplots) if (cp != null) foreach (var ps in cp.plantationSlots)
+                    if (ps != null && ps.plant != null && ps.plant.item == c.seed && ps.plant.name.StartsWith("RMF_")) targets.Add(ps.plant.gameObject);
+                foreach (var tg in targets)
+                {
+                    if (src != null) BuildWild(tg, src, hint, false);
+                    else { var oh = tg.transform.Find("RMF_Wild"); if (oh != null) Object.DestroyImmediate(oh.gameObject); ApplyCluster(tg, hint); }
+                }
+                Vector3 tv; WildTune.TryGetValue(hint, out tv);
+                Debug.Log("[RaftMoreFoods] rewild " + hint + " " + tv + " " + (src != null ? "야생" : "모음") + " " + targets.Count);
+            }
+        }
+        public static GameObject FindWild(Item_Base item, string hint)
+        {
+            GameObject best = null; int bestScore = -1;
+            foreach (var pi in Resources.FindObjectsOfTypeAll<PickupItem>())
+            {
+                if (pi == null || pi.GetComponentsInParent<Plant>(true).Length > 0 || pi.name.StartsWith("RMF_") || pi.name.StartsWith("Plant_") || pi.transform.root.name.StartsWith("Plant_")) continue;
+                if (pi.GetComponentsInParent<Network_Player>(true).Length > 0) continue;
+                bool gives = false;
+                try
+                {
+                    if (pi.yieldHandler != null && pi.yieldHandler.yieldAsset != null && pi.yieldHandler.yieldAsset.yieldAssets != null)
+                        gives = pi.yieldHandler.yieldAsset.yieldAssets.Any(c => c != null && c.item != null && c.item.UniqueIndex == item.UniqueIndex);
+                    if (!gives && pi.dropper != null)
+                    {
+                        var so = Traverse.Create(pi.dropper).Field("randomDropperAsset").GetValue<SO_RandomDropper>();
+                        gives = so != null && so.randomizer != null && so.randomizer.items != null && so.randomizer.items.Any(r => r.obj != null && r.obj.name == item.UniqueName);
+                    }
+                }
+                catch { }
+                bool named = pi.name.IndexOf(hint, StringComparison.OrdinalIgnoreCase) >= 0;
+                if (!gives && !named) continue;
+                var rs = pi.GetComponentsInChildren<Renderer>(true).Where(r => !(r is ParticleSystemRenderer) && (r is MeshRenderer || r is SkinnedMeshRenderer)).ToArray();
+                if (rs.Length == 0) continue;
+                int score = (gives ? 10 : 0) + (named ? 5 : 0) + (pi.gameObject.scene.IsValid() ? 0 : 2) - Mathf.Min(rs.Length, 5);
+                if (score > bestScore) { bestScore = score; best = pi.gameObject; }
+            }
+            return best;
+        }
+
+        public static bool ApplyWildPlant(GameObject root, string hint)
+        {
+            var plant = root.GetComponent<Plant>();
+            var src = plant != null && plant.item != null ? FindWild(plant.item, hint) : null;
+            if (src == null)
+            {
+                if (!PendingWild.Any(p => p.Key == root)) PendingWild.Add(new KeyValuePair<GameObject, string>(root, hint));
+                return false;
+            }
+            PendingWild.RemoveAll(p => p.Key == root);
+            return BuildWild(root, src, hint, false);
+        }
+
+        // 야생 모델이 아직 없을 때: 그 재료의 손 모양(버섯·베리 등)을 3개 모아 심은 모양으로 씀. 야생 모델을 만나면 바꿈
+        public static void ApplyCluster(GameObject root, string hint)
+        {
+            var plant = root.GetComponent<Plant>(); var me = RAPI.GetLocalPlayer();
+            if (plant == null || me == null || root.transform.Find("RMF_Wild") != null) return;
+            var con = me.PlayerItemManager.useItemController.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == plant.item.UniqueIndex && c.obj != null);
+            if (con == null) return;
+            BuildWild(root, con.obj, hint, true);
+        }
+
+        static bool BuildWild(GameObject root, GameObject src, string hint, bool cluster)
+        {
+            var old = root.transform.Find("RMF_Wild"); if (old != null) Object.DestroyImmediate(old.gameObject);
+            // 원래 작물(사탕무) 모양의 높이·바닥 (root 기준)
+            var mf = root.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null && x.GetComponent<Renderer>() != null && !(x.GetComponent<Renderer>() is ParticleSystemRenderer)).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            if (mf == null) return false;
+            var b0 = TransformBounds(root.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix, mf.sharedMesh.bounds);
+            var holder = new GameObject("RMF_Wild");
+            holder.transform.SetParent(root.transform, false);
+            var inner = new GameObject("model");
+            inner.transform.SetParent(holder.transform, false);
+            var toSrc = Matrix4x4.Scale(src.transform.lossyScale) * src.transform.worldToLocalMatrix;
+            var rlog = new StringBuilder();
+            bool any = false; Bounds nb = new Bounds(); bool nbSet = false;
+            int copies = cluster ? 5 : 1;
+            for (int k = 0; k < copies; k++)
+            foreach (var r in src.GetComponentsInChildren<Renderer>(true))
+            {
+                Mesh mesh = null;
+                if (cluster && r is SkinnedMeshRenderer) continue; // 손·팔
+                if (r is SkinnedMeshRenderer) mesh = ((SkinnedMeshRenderer)r).sharedMesh;
+                else if (r is MeshRenderer) { var f = r.GetComponent<MeshFilter>(); mesh = f != null ? f.sharedMesh : null; }
+                if (mesh == null) continue;
+                // 가장 자세한 LOD만 (LOD1, LOD2 이름은 건너뜀)
+                if (System.Text.RegularExpressions.Regex.IsMatch(r.name, "LOD[1-9]", System.Text.RegularExpressions.RegexOptions.IgnoreCase)) continue;
+                var mtx = toSrc * r.transform.localToWorldMatrix;
+                if (cluster)
+                {
+                    // 세로로 세우고 셋을 삼각형으로 벌려 놓음
+                    // 세워서(옆으로 누운 손 모양을 위로) 다섯 개를 둥글게 모음
+                    var yaw = Quaternion.Euler(0, k * 72f + 10f, 0);
+                    var up = Quaternion.Euler(k == 0 ? -80f : -65f, 0, 0);
+                    var off = k == 0 ? Vector3.zero : yaw * new Vector3(0.35f, 0, 0) * Mathf.Max(mesh.bounds.size.x, mesh.bounds.size.z) * r.transform.lossyScale.x;
+                    mtx = Matrix4x4.TRS(off, yaw * up, Vector3.one) * Matrix4x4.TRS(-(Vector3)(mtx.MultiplyPoint3x4(mesh.bounds.center)), Quaternion.identity, Vector3.one) * mtx;
+                }
+                var go = new GameObject(r.name);
+                go.transform.SetParent(inner.transform, false);
+                go.transform.localPosition = mtx.GetColumn(3);
+                go.transform.localRotation = mtx.rotation;
+                go.transform.localScale = mtx.lossyScale;
+                go.AddComponent<MeshFilter>().sharedMesh = mesh;
+                // 손에 든 모양의 재질은 1인칭 전용 셰이더라 밭에서 안 보일 수 있음 -> 작물(사탕무) 재질에 그 그림만 바꿔 씀
+                go.AddComponent<MeshRenderer>().sharedMaterials = cluster ? r.sharedMaterials.Select(sm => WorldMat(mf.GetComponent<Renderer>().sharedMaterial, sm)).ToArray() : r.sharedMaterials;
+                var bb = TransformBounds(mtx, mesh.bounds);
+                rlog.Append(r.name + (r.enabled ? "" : "(off)") + "[" + bb.size.x.ToString("0.00") + "x" + bb.size.y.ToString("0.00") + "x" + bb.size.z.ToString("0.00") + "] ");
+                if (!nbSet) { nb = bb; nbSet = true; } else nb.Encapsulate(bb);
+                any = true;
+            }
+            if (!any) { Object.DestroyImmediate(holder); return false; }
+            float ws; if (!WildScale.TryGetValue(hint, out ws)) ws = cluster ? 0.7f : 1f;
+            // 0.8: 실제 크기 그대로(다 자랐을 때 기준), 밭 한 칸(너비 0.55m, 높이 1.1m)을 넘으면 줄임
+            var pl0 = root.GetComponent<Plant>();
+            float grown = pl0 != null && pl0.maxScale.x > 0.0001f ? pl0.maxScale.x : 1f;
+            float s = ws / grown;
+            Vector3 tune; if (!WildTune.TryGetValue(hint, out tune)) tune = new Vector3(0f, 0f, 0.55f);
+            if (tune.x > 0.001f && nb.size.y > 0.0001f) { ws = tune.x / nb.size.y; s = ws / grown; }
+            float wideW = Mathf.Max(nb.size.x, nb.size.z) * ws, highW = nb.size.y * ws;
+            float fit = 1f;
+            if (wideW > tune.z) fit = Mathf.Min(fit, tune.z / wideW);
+            if (highW > 1.1f) fit = Mathf.Min(fit, 1.1f / highW);
+            s *= fit;
+            inner.transform.localScale = Vector3.one * s;
+            inner.transform.localPosition = new Vector3(b0.center.x - nb.center.x * s, b0.min.y - nb.min.y * s + tune.y / grown, b0.center.z - nb.center.z * s);
+            foreach (var lod in root.GetComponentsInChildren<LODGroup>(true)) Object.DestroyImmediate(lod);
+            foreach (var r in root.GetComponentsInChildren<Renderer>(true)) if (!(r is ParticleSystemRenderer) && !r.transform.IsChildOf(holder.transform)) r.enabled = false;
+            Debug.Log("[RaftMoreFoods] " + (cluster ? "모음 모양 " : "야생 모양 ") + root.name + " <- " + src.name + " 배율 " + s.ToString("0.###") + " 원래크기 " + nb.size.ToString("F2") + " 다자람배율 " + grown + " 부품: " + rlog);
+            return true;
+        }
+
+        static readonly Dictionary<Material, Material> worldMats = new Dictionary<Material, Material>();
+        static Material WorldMat(Material baseMat, Material src)
+        {
+            if (src == null || baseMat == null) return src;
+            Material m;
+            if (worldMats.TryGetValue(src, out m) && m != null) return m;
+            m = new Material(baseMat) { name = "RMF_WorldMat_" + src.name, color = Color.white };
+            m.mainTexture = src.HasProperty("_MainTex") ? src.mainTexture : null;
+            foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" }) if (m.HasProperty(p)) m.SetTexture(p, null);
+            m.DisableKeyword("_METALLICGLOSSMAP"); m.DisableKeyword("_EMISSION"); m.DisableKeyword("_NORMALMAP");
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.15f);
+            Main.created.Add(m); worldMats[src] = m;
+            Debug.Log("[RaftMoreFoods] 재질 바꿈 " + src.name + " (" + (src.shader != null ? src.shader.name : "?") + ") -> " + (baseMat.shader != null ? baseMat.shader.name : "?"));
+            return m;
+        }
+
+        public static void RetryWild()
+        {
+            foreach (var p in PendingWild.ToArray())
+            {
+                try
+                {
+                    if (p.Key == null) { PendingWild.Remove(p); continue; }
+                    if (ApplyWildPlant(p.Key, p.Value))
+                    {
+                        var item = p.Key.GetComponent<Plant>().item;
+                        foreach (var cp in PlantManager.allCropplots) if (cp != null) foreach (var ps in cp.plantationSlots)
+                            if (ps != null && ps.plant != null && ps.plant.item == item && ps.plant.name.StartsWith("RMF_")) BuildWild(ps.plant.gameObject, FindWild(item, p.Value), p.Value, false);
+                    }
+                    else
+                    {
+                        ApplyCluster(p.Key, p.Value);
+                        var item = p.Key.GetComponent<Plant>().item;
+                        foreach (var cp in PlantManager.allCropplots) if (cp != null) foreach (var ps in cp.plantationSlots)
+                            if (ps != null && ps.plant != null && ps.plant.item == item && ps.plant.name.StartsWith("RMF_") && ps.plant.transform.Find("RMF_Wild") == null) ApplyCluster(ps.plant.gameObject, p.Value);
+                    }
+                }
+                catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 야생 모양 재시도 실패: " + e.Message); }
+            }
+        }
+        static float nextWild;
+        public static void TickWild() { if (PendingWild.Count == 0 || Time.time < nextWild) return; nextWild = Time.time + 60f; RetryWild(); }
+
+        static Bounds TransformBounds(Matrix4x4 m, Bounds b)
+        {
+            var c = b.center; var e = b.extents; Bounds o = new Bounds(m.MultiplyPoint3x4(c), Vector3.zero);
+            for (int i = 0; i < 8; i++) o.Encapsulate(m.MultiplyPoint3x4(c + new Vector3((i & 1) == 0 ? -e.x : e.x, (i & 2) == 0 ? -e.y : e.y, (i & 4) == 0 ? -e.z : e.z)));
+            return o;
+        }
+
         // 작물: 원본 작물 모양 자리에 GLB를 세워서 넣음 (아래 끝을 원본 아래 끝에 맞춤)
         public static bool ApplyPlant(GameObject root, string id)
         {
@@ -2930,6 +3241,148 @@ namespace RaftMoreFoods
                             log.AppendLine("석쇠 칸에 더한 연결: " + Grill.Added);
                             foreach (var g in Data.Grilled) { Item_Base gi; if (Main.newItems.TryGetValue(g[2], out gi)) log.AppendLine(g[2] + " 굽기 -> " + (gi.settings_cookable.CookingResult != null && gi.settings_cookable.CookingResult.item != null ? gi.settings_cookable.CookingResult.item.UniqueName : "없음") + " (칸 " + gi.settings_cookable.CookingSlotsRequired + ", " + gi.settings_cookable.CookingTime + "초)"); }
                             break;
+                        case "findgo":
+                            {
+                                string q = a.Length > 1 ? a[1] : "";
+                                int n = 0;
+                                foreach (var go in Resources.FindObjectsOfTypeAll<GameObject>().Where(g => g.transform.parent == null && g.name.IndexOf(q, StringComparison.OrdinalIgnoreCase) >= 0).GroupBy(g => g.name).Select(g => g.First()))
+                                {
+                                    if (n++ > 60) break;
+                                    var pi = go.GetComponentInChildren<PickupItem>(true);
+                                    log.AppendLine("GO " + go.name + " scene=" + (go.scene.IsValid() ? go.scene.name : "asset") + " rend=" + go.GetComponentsInChildren<Renderer>(true).Length + " pickup=" + (pi != null) + " plant=" + (go.GetComponent<Plant>() != null));
+                                }
+                                foreach (var it in new[] { "Chili", "Turmeric", "Juniper", "CaveMushroom", "Berries_Red", "SilverAlgae", "SeaVine" })
+                                {
+                                    var iv = Main.V(it); var w = iv != null ? Models.FindWild(iv, it) : null;
+                                    log.AppendLine("WILD " + it + " -> " + (w != null ? w.name + " scene=" + (w.scene.IsValid() ? w.scene.name : "asset") : "없음"));
+                                }
+                                log.AppendLine("pendingWild=" + Models.PendingWild.Count + " farm08=" + Main.Farm08 + " island=" + string.Join(",", Main.islandCrops.Select(c => c.seed.UniqueName + (Main.IslandActive(c) ? "" : "(다른모드)")).ToArray()));
+                                break;
+                            }
+                        case "take":
+                            {
+                                // take <아이템> <개수> : 시험하다 생긴 아이템을 가방에서 뺌
+                                var ti = Main.V(a[1]); int tn = a.Length > 2 ? int.Parse(a[2]) : 1;
+                                if (ti != null) { int have = player.Inventory.GetItemCount(ti); int n2 = Mathf.Min(have, tn); if (n2 > 0) player.Inventory.RemoveItem(ti.UniqueName, n2); log.AppendLine("뺌 " + ti.UniqueName + " " + n2 + "/" + have); }
+                                break;
+                            }
+                        case "count":
+                            {
+                                foreach (var cn0 in a.Skip(1)) { var ci = Main.V(cn0); log.AppendLine("COUNT " + cn0 + " " + (ci != null ? player.Inventory.GetItemCount(ci) : -1)); }
+                                break;
+                            }
+                        case "rmfrecipes":
+                            {
+                                foreach (var r in Main.newRecipes.Where(x => x.Result != null && (a.Length < 2 || x.Result.UniqueName.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0)))
+                                    log.AppendLine("RR " + r.Result.UniqueName + " #" + r.RecipeIndex + " " + r.RecipeType + " 인분=" + r.Portions + " 재료=" + string.Join(" + ", r.RecipeCost.Select(c => string.Join("|", c.items.Select(i => i.UniqueName).ToArray()) + "x" + c.amount).ToArray()));
+                                Item_Base sg; if (Main.newItems.TryGetValue("sugar", out sg)) log.AppendLine("SUGAR 만들기=" + string.Join(",", sg.settings_recipe.NewCost.Select(c => string.Join("|", c.items.Select(i => i.UniqueName).ToArray()) + "x" + c.amount).ToArray()) + " 분류=" + sg.settings_recipe.CraftingCategory + " 처음부터=" + sg.settings_recipe.LearnedFromBeginning);
+                                break;
+                            }
+                        case "rewild": Models.Rewild(); log.AppendLine("rewild"); break;
+                        case "retrywild": Models.RetryWild(); log.AppendLine("pendingWild=" + Models.PendingWild.Count); break;
+                        case "plantnear":
+                            {
+                                // plantnear <아이템> [개수] : 가까운 밭에 바로 심기 (방장만)
+                                var me = RAPI.GetLocalPlayer(); var pm = me.PlantManager;
+                                string pf = a.Length > 3 ? a[3] : "";
+                                var plots = PlantManager.allCropplots.Where(c => c != null && c.name.IndexOf(pf, StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(c => (c.transform.position - me.transform.position).sqrMagnitude).ToList();
+                                var iv = Main.V(a.Length > 1 ? a[1] : "Chili") ?? Main.V("RMF_" + (a.Length > 1 ? a[1] : ""));
+                                var pl = (iv != null ? Main.ActiveCrops().Where(c => c.seed.UniqueIndex == iv.UniqueIndex).Select(c => c.plant).FirstOrDefault() : null) ?? pm.GetPlantByIndex(iv != null ? iv.UniqueIndex : -1);
+                                int want = a.Length > 2 ? int.Parse(a[2]) : 1, done = 0;
+                                if (pl == null) { log.AppendLine("작물 없음: " + (iv != null ? iv.UniqueName : a[1])); break; }
+                                foreach (var cp in plots)
+                                {
+                                    if (done >= want) break;
+                                    if (!cp.AcceptsPlantType(pl.item)) { log.AppendLine("밭 " + cp.name + " 안 받음 (" + string.Join(",", cp.acceptableItemTypes.Select(x => x.UniqueName).ToArray()) + ")"); continue; }
+                                    while (done < want && !cp.IsFull)
+                                    {
+                                        if (pm.PlantSeed(cp, pl, SaveAndLoad.GetUniqueObjectIndex(), true)) done++; else break;
+                                    }
+                                    log.AppendLine("밭 " + cp.name + " 거리 " + (cp.transform.position - me.transform.position).magnitude.ToString("0.0") + "m");
+                                }
+                                log.AppendLine("심음 " + done + "개 (" + pl.name + ")");
+                                break;
+                            }
+                        case "plotcam":
+                            {
+                                // plotcam 파일이름 [거리] [높이] [작물이름 일부] : 그 작물이 심긴 밭을 따로 찍음
+                                string want = a.Length > 4 ? a[4] : "RMF_";
+                                var cp = PlantManager.allCropplots.Where(c => c != null && c.plantationSlots.Any(s => s != null && s.plant != null && (want == "sparkle" ? s.plant.transform.Find("RMF_Sparkle") != null : s.plant.name.IndexOf(want, StringComparison.OrdinalIgnoreCase) >= 0))).OrderBy(c => (c.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                if (cp == null) { log.AppendLine("그 작물이 심긴 밭 없음"); break; }
+                                var cen = Vector3.zero; int cn = 0; foreach (var s in cp.plantationSlots) if (s != null) { cen += s.transform.position; cn++; } cen /= Mathf.Max(1, cn);
+                                float pd = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 1.6f;
+                                float ph = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 1.0f;
+                                var fw = cp.transform.forward; fw.y = 0; if (fw.sqrMagnitude < 0.01f) fw = Vector3.forward; fw.Normalize();
+                                var pgo = new GameObject("RMF_PlotCam"); var pcam = pgo.AddComponent<Camera>();
+                                pcam.transform.position = cen + fw * pd + Vector3.up * ph; pcam.transform.LookAt(cen + Vector3.up * 0.2f);
+                                pcam.fieldOfView = 45f; pcam.nearClipPlane = 0.02f; pcam.cullingMask = ~(1 << 5);
+                                var prt = new RenderTexture(1280, 720, 24); pcam.targetTexture = prt; pcam.Render();
+                                var pprev = RenderTexture.active; RenderTexture.active = prt;
+                                var ptx = new Texture2D(1280, 720, TextureFormat.RGB24, false); ptx.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); ptx.Apply();
+                                RenderTexture.active = pprev; pcam.targetTexture = null;
+                                System.IO.Directory.CreateDirectory(ShotDir);
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(ShotDir, a[1] + ".png"), ptx.EncodeToPNG());
+                                Object.Destroy(ptx); Object.Destroy(prt); Object.Destroy(pgo);
+                                log.AppendLine("PLOTCAM " + cp.name + " 칸 " + cn + " : " + string.Join(", ", cp.plantationSlots.Where(s => s != null && s.plant != null).Select(s => s.plant.name + (s.plant.transform.Find("RMF_Wild") != null ? "(모양 바꿈)" : "")).ToArray()));
+                                break;
+                            }
+                        case "clearplant":
+                            {
+                                // clearplant <작물이름 일부> : 시험으로 심은 작물을 수확물 없이 치움
+                                string cq = a.Length > 1 ? a[1] : "RMF_"; int cl = 0; bool give = a.Length > 2 && a[2] == "give";
+                                foreach (var cp in PlantManager.allCropplots.ToArray()) if (cp != null) foreach (var ps in cp.plantationSlots.ToArray())
+                                    if (ps != null && ps.plant != null && ps.plant.name.IndexOf(cq, StringComparison.OrdinalIgnoreCase) >= 0 && (!give || ps.plant.FullyGrown()))
+                                    {
+                                        if (give) log.AppendLine("수확 " + ps.plant.name + " #" + ps.plant.pickupComponent.networkID.ObjectIndex + " [" + string.Join(", ", ps.plant.pickupComponent.yieldHandler.Yield.Select(c => c.item.UniqueName + " x" + c.amount).ToArray()) + "]");
+                                        player.PlantManager.Harvest(ps.plant, give); cl++;
+                                    }
+                                log.AppendLine("치움 " + cl + "개"); break;
+                            }
+                        case "growall":
+                            foreach (var cp in PlantManager.allCropplots) foreach (var ps in cp.plantationSlots) if (ps != null && ps.plant != null) { ps.AddWater(); ps.plant.SetGrowTimer(float.MaxValue); }
+                            log.AppendLine("growall"); break;
+                        case "cropinfo":
+                            {
+                                var me = RAPI.GetLocalPlayer();
+                                foreach (var ic in Main.islandCrops)
+                                {
+                                    var con = me.PlayerItemManager.useItemController.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == ic.seed.UniqueIndex);
+                                    var pcx = con != null && con.obj != null ? con.obj.GetComponent<PlantComponent>() : null;
+                                    var pp = pcx != null ? Traverse.Create(pcx).Field("plantPrefab").GetValue<Plant>() : null;
+                                    log.AppendLine("HELD " + ic.seed.UniqueName + " 손모양=" + (con != null && con.obj != null) + " 심기=" + (pcx != null) + " 작물=" + (pp != null ? pp.name : "-"));
+                                }
+                                foreach (var g in PlantManager.allCropplots.Where(c => c != null).GroupBy(c => c.name))
+                                    log.AppendLine("PLOT " + g.Key + " x" + g.Count() + " 가장 가까운 " + g.Min(c => (c.transform.position - me.transform.position).magnitude).ToString("0.0") + "m 받는것=" + string.Join(",", g.First().acceptableItemTypes.Take(14).Select(x => x.UniqueName).ToArray()));
+                                foreach (var cp in PlantManager.allCropplots.Where(c => c != null).OrderBy(c => (c.transform.position - me.transform.position).sqrMagnitude).Take(3))
+                                    foreach (var ps in cp.plantationSlots)
+                                        if (ps != null && ps.plant != null)
+                                        {
+                                            var y = ps.plant.pickupComponent != null && ps.plant.pickupComponent.yieldHandler != null ? string.Join(", ", ps.plant.pickupComponent.yieldHandler.Yield.Select(c => c.item.UniqueName + " x" + c.amount).ToArray()) : "-";
+                                            bool sc; var mc = ps.plant.pickupComponent != null && ps.plant.pickupComponent.yieldHandler != null && ps.plant.pickupComponent.yieldHandler.Yield.Count > 0 ? Harvest08.Main(ps.plant.pickupComponent.yieldHandler.Yield, ps.plant, out sc) : null;
+                                            log.AppendLine("CROP " + ps.plant.name + " #" + ps.plant.pickupComponent.networkID.ObjectIndex + " 다자람=" + ps.plant.FullyGrown() + " 물=" + ps.hasWater + " 수확=[" + y + "] 풍작판정=" + Harvest08.Roll(ps.plant, mc != null && mc.item.UniqueIndex != ps.plant.item.UniqueIndex));
+                                        }
+                                break;
+                            }
+                        case "harvestnear":
+                            {
+                                var me = RAPI.GetLocalPlayer(); int hn = 0;
+                                foreach (var cp in PlantManager.allCropplots.Where(c => c != null).OrderBy(c => (c.transform.position - me.transform.position).sqrMagnitude).Take(3))
+                                    foreach (var ps in cp.plantationSlots.ToArray())
+                                        if (ps != null && ps.plant != null && ps.plant.FullyGrown()) { me.PlantManager.Harvest(ps.plant, true); hn++; }
+                                log.AppendLine("수확 " + hn + "개"); break;
+                            }
+                        case "simharvest":
+                            {
+                                // simharvest <작물이름> <횟수> : 가상 objectIndex로 풍작 비율 확인
+                                var pl = Resources.FindObjectsOfTypeAll<Plant>().FirstOrDefault(x => x.name == (a.Length > 1 ? a[1] : "Plant_Beet"));
+                                int nsim = a.Length > 2 ? int.Parse(a[2]) : 10000; var cnt = new int[3];
+                                if (pl == null) { log.AppendLine("없음"); break; }
+                                var yh = pl.GetComponentInChildren<YieldHandler>(true); bool sc2 = false;
+                                if (yh != null && yh.yieldAsset != null) Harvest08.Main(yh.yieldAsset.yieldAssets, pl, out sc2);
+                                for (int i = 0; i < nsim; i++) cnt[Harvest08.Roll((uint)(100000 + i * 7), pl.item, sc2)]++;
+                                log.AppendLine(pl.name + " 씨앗작물=" + sc2 + " 보통 " + cnt[0] + " 풍작 " + cnt[1] + " 대풍작 " + cnt[2] + " / " + nsim);
+                                break;
+                            }
                         case "plants":
                             {
                                 if (a.Length > 1 && a[1] == "all")
@@ -4581,9 +5034,10 @@ namespace RaftMoreFoods
         public Plant template;
         public Plant plant;
 
-        public CustomCrop(Item_Base seed, Item_Base fruit, Plant template)
+        public string look;
+        public CustomCrop(Item_Base seed, Item_Base fruit, Plant template, string look = null)
         {
-            this.seed = seed; this.fruit = fruit; this.template = template;
+            this.seed = seed; this.fruit = fruit; this.template = template; this.look = look;
             var go = Object.Instantiate(template.gameObject, Main.prefabHolder, false);
             go.name = "RMF_Plant_" + fruit.UniqueName;
             Main.created.Add(go);
@@ -4600,14 +5054,14 @@ namespace RaftMoreFoods
             if (yield != null)
             {
                 var so = ScriptableObject.CreateInstance<SO_ItemYield>();
-                so.yieldAssets = new List<Cost> { new Cost(fruit, Mathf.Max(1, total - 1)), new Cost(seed, 1) };
+                so.yieldAssets = seed == fruit ? new List<Cost> { new Cost(fruit, total) } : new List<Cost> { new Cost(fruit, Mathf.Max(1, total - 1)), new Cost(seed, 1) };
                 Main.created.Add(so);
                 yield.yieldAsset = so;
             }
             foreach (var pi in go.GetComponentsInChildren<PickupItem>(true)) pi.dropper = null;
 
             // 자라는 모습: plant_<작물>.glb 가 있으면 사탕무 모양 대신 사용
-            try { Models.ApplyPlant(go, "plant_" + fruit.UniqueName.Replace("RMF_", "")); }
+            try { if (look != null && look.StartsWith("wild:")) Models.ApplyWildPlant(go, look.Substring(5)); else Models.ApplyPlant(go, look ?? ("plant_" + fruit.UniqueName.Replace("RMF_", ""))); }
             catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 작물 모양 실패 " + fruit.UniqueName + ": " + e.Message); }
             foreach (var p in go.GetComponentsInChildren<PickupItem>(true))
                 p.pickupTerm = "Item/" + fruit.UniqueName;
@@ -4696,6 +5150,20 @@ namespace RaftMoreFoods
             try
             {
             var controller = __instance.PlayerItemManager.useItemController;
+            // 0.8: 섬 재료(고추 등)를 손에 들면 밭에 심을 수 있게 원래 아이템 손 모양에 심기 기능을 붙임
+            if (Main.Farm08)
+                foreach (var ic in Main.islandCrops.Where(Main.IslandActive))
+                {
+                    try
+                    {
+                        var con = controller.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == ic.seed.UniqueIndex);
+                        if (con == null || con.obj == null) { Debug.LogWarning("[RaftMoreFoods] 손 모양 없음(심기 불가): " + ic.seed.UniqueName); continue; }
+                        var pc = con.obj.GetComponent<PlantComponent>() ?? con.obj.AddComponent<PlantComponent>();
+                        Traverse.Create(pc).Field("plantPrefab").SetValue(ic.plant);
+                        Traverse.Create(pc).Field("plantManager").SetValue(__instance.PlantManager);
+                    }
+                    catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 심기 기능 실패 " + ic.seed.UniqueName + ": " + e.Message); }
+                }
             // 0.7.19: dishes.txt 의 tpl.<재료>=원래아이템 으로 손 모양(빌려 올 원래 아이템)을 바꿈
             foreach (var sp in Main.heldSpecs)
             {
@@ -4873,6 +5341,179 @@ namespace RaftMoreFoods
         }
     }
 
+    // 0.8 농사: 풍작 (설계 "안 2"). 다 자라는 순간 정해서 원래 게임의 작물별 수확 목록에 넣음.
+    // 작물 번호(objectIndex)+재료 번호로 만든 고정 난수라 방장·손님 결과가 같고, 수확 목록은 원래 게임이 저장함.
+    public static class Harvest08
+    {
+        // 반환: 0 보통, 1 풍작(+1), 2 대풍작(+2)
+        public static int Roll(Plant p, bool seedCrop)
+        {
+            if (p == null || p.pickupComponent == null || p.pickupComponent.networkID == null || p.item == null) return 0;
+            return Roll(p.pickupComponent.networkID.ObjectIndex, p.item, seedCrop);
+        }
+        public static int Roll(uint oi, Item_Base item, bool seedCrop)
+        {
+            var p = new { item = item };
+            var rng = new System.Random(unchecked((int)(oi * 2654435761u) ^ (p.item.UniqueIndex * 40503)));
+            double v = rng.NextDouble();
+            double two = seedCrop ? 0.05 : 0.02, one = seedCrop ? 0.15 : 0.08;
+            return v < two ? 2 : v < two + one ? 1 : 0;
+        }
+        public static int SeedExtra(Plant p)
+        {
+            uint oi = p.pickupComponent.networkID.ObjectIndex;
+            var rng = new System.Random(unchecked((int)(oi * 2246822519u) ^ (p.item.UniqueIndex * 7919)));
+            double v = rng.NextDouble();
+            return v < 0.02 ? 2 : v < 0.35 ? 1 : 0; // 씨앗 1(65%) / 2(33%) / 3(2%)
+        }
+        public static bool Skip(Plant p)
+        {
+            if (p == null || p.item == null) return true;
+            if (p is Plant_Palm || p.name.IndexOf("Tree", StringComparison.OrdinalIgnoreCase) >= 0 || p.name.IndexOf("Grass", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            return false;
+        }
+        // 주 수확물: 심은 재료가 수확 목록에 있으면 그 재료(재료 작물), 아니면 씨앗이 아닌 첫 수확물(씨앗 작물)
+        public static Cost Main(List<Cost> y, Plant p, out bool seedCrop)
+        {
+            seedCrop = false;
+            var self = y.FirstOrDefault(c => c != null && c.item != null && c.item.UniqueIndex == p.item.UniqueIndex);
+            if (self != null && y.Count(c => c != null && c.item != null) == 1) return self;
+            seedCrop = true;
+            return y.FirstOrDefault(c => c != null && c.item != null && c.item.UniqueIndex != p.item.UniqueIndex);
+        }
+        public static void Apply(Plant p)
+        {
+            if (!RaftMoreFoods.Main.Farm08 || Skip(p) || p.pickupComponent == null || p.pickupComponent.yieldHandler == null) return;
+            var y = p.pickupComponent.yieldHandler.Yield;
+            if (y == null || y.Count == 0) return;
+            bool seedCrop; var main = Main(y, p, out seedCrop);
+            if (main == null) return;
+            int bonus = Roll(p, seedCrop);
+            var ny = y.Where(c => c != null).Select(c => new Cost(c.item, c.amount)).ToList();
+            if (bonus > 0) ny.First(c => c.item == main.item).amount += bonus;
+            // 이 모드 씨앗 작물: 씨앗 수 1~3
+            if (seedCrop && p.name.StartsWith("RMF_"))
+            {
+                var sd = ny.FirstOrDefault(c => c.item.UniqueIndex == p.item.UniqueIndex);
+                if (sd != null) sd.amount = Mathf.Max(sd.amount, 1 + SeedExtra(p));
+            }
+            p.SetYield(ny);
+            Sparkle(p, bonus);
+        }
+        // 풍작 표시: 흰 반짝임(+1), 금빛 반짝임(+2). 원래 게임 입자 재질을 빌려 씀
+        static Material sparkMat;
+        public static void Sparkle(Plant p, int bonus)
+        {
+            var old = p.transform.Find("RMF_Sparkle"); if (old != null) Object.Destroy(old.gameObject);
+            if (bonus <= 0) return;
+            if (sparkMat == null)
+            {
+                var pr = Resources.FindObjectsOfTypeAll<ParticleSystemRenderer>().FirstOrDefault(r => r != null && r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name.IndexOf("Particle", StringComparison.OrdinalIgnoreCase) >= 0 && r.sharedMaterial.mainTexture != null && r.sharedMaterial.name.IndexOf("Smoke", StringComparison.OrdinalIgnoreCase) < 0);
+                if (pr == null) return;
+                sparkMat = new Material(pr.sharedMaterial) { name = "RMF_Sparkle" };
+                RaftMoreFoods.Main.created.Add(sparkMat);
+            }
+            var go = new GameObject("RMF_Sparkle");
+            go.transform.SetParent(p.transform, false);
+            go.transform.localPosition = new Vector3(0, 0.25f, 0);
+            var ps = go.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main; main.loop = true; main.startLifetime = 1.2f; main.startSpeed = 0.08f; main.startSize = 0.05f; main.maxParticles = 20; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.startColor = bonus >= 2 ? new Color(1f, 0.82f, 0.25f, 0.9f) : new Color(1f, 1f, 1f, 0.8f);
+            main.gravityModifier = -0.02f;
+            var em = ps.emission; em.rateOverTime = bonus >= 2 ? 8f : 5f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.2f;
+            var col = ps.colorOverLifetime; col.enabled = true;
+            var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0f, 1f) });
+            col.color = gr;
+            var rend = go.GetComponent<ParticleSystemRenderer>(); rend.sharedMaterial = sparkMat;
+            ps.Play();
+        }
+        public static string Label(int b) { return b >= 2 ? RaftMoreFoods.Main.Lang("대풍작! +2", "Bumper crop! +2") : RaftMoreFoods.Main.Lang("풍작! +1", "Good harvest! +1"); }
+    }
+
+    // 0.8: 밭에 심은 과일나무는 도끼질마다 5%로 과일 +1 (나무 번호+남은 도끼질 수로 만든 고정 난수)
+    [HarmonyPatch(typeof(HarvestableTree), "Harvest")]
+    static class Patch_TreeHarvest08
+    {
+        static void Prefix(HarvestableTree __instance, ref int __state) { try { __state = __instance.PickupItem != null && __instance.PickupItem.yieldHandler != null ? __instance.PickupItem.yieldHandler.Yield.Count : -1; } catch { __state = -1; } }
+        static void Postfix(HarvestableTree __instance, PlayerInventory playerInventory, bool __result, int __state)
+        {
+            try
+            {
+                if (!__result || playerInventory == null || __state < 0 || !RaftMoreFoods.Main.Farm08) return;
+                var plant = __instance.GetComponentInParent<Plant>();
+                if (plant == null || plant.cropplot == null || plant.pickupComponent == null || plant.pickupComponent.networkID == null) return;
+                var pi = __instance.PickupItem; if (pi == null || pi.dropper == null) return;
+                var so = Traverse.Create(pi.dropper).Field("randomDropperAsset").GetValue<SO_RandomDropper>();
+                var fruitObj = so != null && so.randomizer != null && so.randomizer.items != null ? so.randomizer.items.Select(r => r.obj).FirstOrDefault(o => o != null && !o.name.StartsWith("Seed_")) : null;
+                var fruit = fruitObj != null ? RaftMoreFoods.Main.V(fruitObj.name) : null;
+                if (fruit == null) return;
+                var rng = new System.Random(unchecked((int)(plant.pickupComponent.networkID.ObjectIndex * 2654435761u) ^ (__state * 97) ^ 0x5eed));
+                if (rng.NextDouble() >= 0.05) return;
+                playerInventory.AddItem(fruit.UniqueName, 1);
+                RmfSafe.Notify(fruit.settings_Inventory.DisplayName + " " + Harvest08.Label(1), 5);
+            }
+            catch (Exception e) { RmfSafe.Report("Patch_TreeHarvest08", e); }
+        }
+    }
+
+    [HarmonyPatch(typeof(PlantManager), "Update")]
+    static class Patch_PlantManagerTick08
+    {
+        static void Postfix() { try { Models.TickWild(); } catch { } }
+    }
+
+    [HarmonyPatch(typeof(Plant), "Complete")]
+    static class Patch_PlantComplete08
+    {
+        static void Postfix(Plant __instance) { try { Harvest08.Apply(__instance); } catch (Exception e) { RmfSafe.Report("Patch_PlantComplete08", e); } }
+    }
+
+    [HarmonyPatch(typeof(Plant), "SetYield")]
+    static class Patch_PlantSetYield08
+    {
+        static void Postfix(Plant __instance)
+        {
+            try
+            {
+                if (!RaftMoreFoods.Main.Farm08 || Harvest08.Skip(__instance) || __instance.transform.Find("RMF_Sparkle") == null) return;
+                var y = __instance.pickupComponent != null && __instance.pickupComponent.yieldHandler != null ? __instance.pickupComponent.yieldHandler.Yield : null;
+                if (y == null || y.Count == 0) { Harvest08.Sparkle(__instance, 0); return; }
+                bool sc; var m = Harvest08.Main(y, __instance, out sc); int b = Harvest08.Roll(__instance, sc);
+                var yh0 = __instance.GetComponentInChildren<YieldHandler>(true);
+                int baseAmt = yh0 != null && yh0.yieldAsset != null && m != null ? yh0.yieldAsset.yieldAssets.Where(c => c != null && c.item != null && c.item.UniqueIndex == m.item.UniqueIndex).Sum(c => c.amount) : 0;
+                if (m == null || b == 0 || (baseAmt > 0 && m.amount < baseAmt + b)) Harvest08.Sparkle(__instance, 0);
+            }
+            catch { }
+        }
+    }
+
+    [HarmonyPatch(typeof(PlantManager), "Harvest")]
+    static class Patch_Harvest08
+    {
+        static void Prefix(PlantManager __instance, Plant plant, bool giveYield)
+        {
+            try
+            {
+                if (!RaftMoreFoods.Main.Farm08 || !giveYield || plant == null || Harvest08.Skip(plant) || plant.pickupComponent == null || plant.pickupComponent.yieldHandler == null) return;
+                var np = __instance.GetComponentInParent<Network_Player>();
+                if (np == null || !np.IsLocalPlayer) return;
+                var y = plant.pickupComponent.yieldHandler.Yield; if (y == null || y.Count == 0) return;
+                bool seedCrop; var main = Harvest08.Main(y, plant, out seedCrop); if (main == null) return;
+                int b = Harvest08.Roll(plant, seedCrop); if (b == 0) return;
+                // 예전에 다 자란 작물(보너스가 안 들어간 저장 값)은 알리지 않음
+                var pf = __instance != null ? Traverse.Create(__instance).Field("allPlants").GetValue<List<Plant>>() : null;
+                var pre = pf != null ? pf.FirstOrDefault(x => x != null && x.item != null && x.item.UniqueIndex == plant.item.UniqueIndex) : null;
+                var yh0 = pre != null ? pre.GetComponentInChildren<YieldHandler>(true) : null;
+                int baseAmt = yh0 != null && yh0.yieldAsset != null ? yh0.yieldAsset.yieldAssets.Where(c => c != null && c.item != null && c.item.UniqueIndex == main.item.UniqueIndex).Sum(c => c.amount) : 0;
+                if (baseAmt > 0 && main.amount < baseAmt + b) return;
+                RmfSafe.Notify(main.item.settings_Inventory.DisplayName + " " + Harvest08.Label(b), 5);
+            }
+            catch (Exception e) { RmfSafe.Report("Patch_Harvest08", e); }
+        }
+    }
+
     // 작물 등록
     [HarmonyPatch(typeof(PlantManager))]
     static class Patch_PlantManager
@@ -4885,7 +5526,8 @@ namespace RaftMoreFoods
             try
             {
             if (modified.Contains(__instance)) return;
-            foreach (var c in Main.crops)
+            if (Models.PendingWild.Count > 0) Models.RetryWild();
+            foreach (var c in Main.ActiveCrops())
                 if (!___allPlants.Contains(c.plant))
                     ___allPlants.Add(c.plant);
             modified.Add(__instance);
@@ -4905,7 +5547,7 @@ namespace RaftMoreFoods
             try
             {
             if (__instance is Cropplot_Grass) return;
-            foreach (var c in Main.crops)
+            foreach (var c in Main.ActiveCrops())
                 if (__instance.AcceptsPlantType(c.template.item) && !__instance.acceptableItemTypes.Contains(c.seed))
                     __instance.acceptableItemTypes.Add(c.seed);
             }
@@ -4929,6 +5571,7 @@ namespace RaftMoreFoods
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_onion", Random.Range(1, 3));
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_cabbage", Random.Range(1, 3));
             if (Random.value < Data.SeedFromBarrel) Main.Give(___playerInventory, "seed_rice", Random.Range(1, 3));
+            if (Main.newItems.ContainsKey("sugarcane") && Random.value < Data.SugarcaneFromBarrel) Main.Give(___playerInventory, "sugarcane", Random.Range(1, 3));
             }
             catch (Exception e) { RmfSafe.Report("Patch_BarrelLoot.Postfix", e); }
         }
