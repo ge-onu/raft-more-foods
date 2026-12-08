@@ -1039,6 +1039,7 @@ namespace RaftMoreFoods
         // 몸통 색: 0 Meshy 그대로, 1 진홍, 2 진한 빨강 (분홍·보라 기운만 바꾸고 명암·반짝임은 살림)
         public static int RodTint = 0;
         // 가이드 고리를 휘는 관절 사이 가운데로 옮기기(고리 둘레 ±RodRigid는 모양 그대로 옮김)
+        public static float RodReelT = 0.284f; // 릴 원판 중심(길이 비율)
         public static bool RodAlignGuides = true; public static float RodRigid = 0.02f, RodJointBlend = 0.05f;
         static readonly float[] RodGuideT = { 0.475f, 0.655f, 0.815f }; // Meshy 모델에서 잰 가이드 고리 위치(길이 비율)
         public static void RebuildDiamondRods()
@@ -1082,32 +1083,43 @@ namespace RaftMoreFoods
             if (RodAlignGuides && chain.Count >= 3)
             {
                 var jt = chain.Select(x => (x.Value - RodBaseY) / L).ToList(); // 관절 위치(비율)
-                var mids = new List<float>(); for (int k = 1; k + 1 < jt.Count; k++) mids.Add((jt[k] + jt[k + 1]) * 0.5f);
+                var gmids = new List<float>(); for (int k = 1; k + 1 < jt.Count; k++) gmids.Add((jt[k] + jt[k + 1]) * 0.5f);
                 foreach (var g in RodGuideT)
                 {
-                    float best = g, bd = 1f; foreach (var m0 in mids) if (Mathf.Abs(m0 - g) < bd && m0 > anc[anc.Count - 1].Value + 0.04f) { bd = Mathf.Abs(m0 - g); best = m0; }
+                    float best = g, bd = 1f; foreach (var m0 in gmids) if (Mathf.Abs(m0 - g) < bd && m0 > anc[anc.Count - 1].Value + 0.04f) { bd = Mathf.Abs(m0 - g); best = m0; }
                     if (bd < 0.12f) anc.Add(new KeyValuePair<float, float>(g, best));
                 }
             }
             anc.Add(new KeyValuePair<float, float>(1f, 1f));
             float rigidT = RodRigid / L;
+            // 뼈별 무게 꼭짓점: 뿌리 뼈는 첫 마디까지 고정, 그 뒤 뼈 k는 자기 구간 가운데, 마지막 뼈는 끝까지
+            var mids = new float[chain.Count];
+            for (int k = 0; k < chain.Count; k++) mids[k] = k == 0 ? (chain.Count > 1 ? chain[1].Value : 0f) : (k + 1 < chain.Count ? (chain[k].Value + chain[k + 1].Value) * 0.5f : (chain[k].Value + RodBaseY + L) * 0.5f);
             var nv = new Vector3[vs.Length]; var nn = new Vector3[vs.Length]; var bw = new BoneWeight[vs.Length];
             for (int i = 0; i < vs.Length; i++)
             {
-                var v = vs[i]; float t0 = (v.x - xmin) / len; float t = t0 > 0.31f ? WarpT(t0, anc, rigidT) : t0; float gy = RodBaseY + t * L;
-                var c = q * new Vector3(-(v.y - cy) * s, 0, (v.z - cz) * s);
+                var v = vs[i]; float t0 = (v.x - xmin) / len; float t = t0 > 0.31f ? WarpT(t0, anc, rigidT) : t0;
+                // 릴(손잡이 반지름 밖, 길이 비율 0.235~0.33)은 단면과 같은 비율로 길이도 줄여 둥근 원판 유지 (rodR2)
+                float dy0 = v.y - cy, dz0 = v.z - cz; float rad0 = Mathf.Sqrt(dy0 * dy0 + dz0 * dz0);
+                float rf = (t0 > 0.235f && t0 < 0.33f) ? Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.027f, 0.034f, rad0)) : 0f;
+                if (rf > 0f) { float tr = RodReelT + (t0 - RodReelT) * len * s / L; t = Mathf.Lerp(t, tr, rf); }
+                float gy = RodBaseY + t * L;
+                var c = q * new Vector3(-dy0 * s, 0, dz0 * s);
                 nv[i] = new Vector3(RodAxisXZ.x + c.x, gy, RodAxisXZ.y + c.z);
                 if (ns.Length == vs.Length) { var n0 = ns[i]; nn[i] = q * new Vector3(-n0.y, n0.x, n0.z); }
-                // 관절 사이 마디는 그 뼈에 단단히 붙이고, 관절 둘레 ±RodJointBlend 안에서만 섞음 -> 마디 사이(관절)에서만 휨
+                // 휨 가중치: 마디 사이 가운데를 꼭짓점으로 한 삼각 가중치로 뼈 둘씩 이어 섞음 -> 마디에서 꺾이지 않고 부드럽게 휨 (rodM4)
+                // 첫 마디(Bone.001) 아래 손잡이·릴은 뿌리 뼈에 고정, 고리는 고리 중심 높이로 계산해 통째로 움직임
+                float wy = gy;
+                for (int ai = 1; ai + 1 < anc.Count; ai++) if (t0 > 0.31f && Mathf.Abs(t0 - anc[ai].Key) <= rigidT) { wy = RodBaseY + anc[ai].Value * L; break; }
                 var w = new BoneWeight();
                 if (chain.Count == 0) { w.boneIndex0 = 0; w.weight0 = 1; }
+                else if (chain.Count == 1 || wy <= mids[0]) { w.boneIndex0 = chain[0].Key; w.weight0 = 1; }
+                else if (wy >= mids[mids.Length - 1]) { w.boneIndex0 = chain[chain.Count - 1].Key; w.weight0 = 1; }
                 else
                 {
-                    int seg = 0; for (int k = 0; k < chain.Count; k++) if (gy >= chain[k].Value) seg = k;
-                    w.boneIndex0 = chain[seg].Key; w.weight0 = 1;
-                    // 위 관절 가까이면 다음 뼈와 섞음, 아래 관절 가까이면 이전 뼈와 섞음
-                    if (seg + 1 < chain.Count) { float dj = chain[seg + 1].Value - gy; if (dj < RodJointBlend) { float f = 0.5f * (1f - dj / RodJointBlend); w.weight0 = 1 - f; w.boneIndex1 = chain[seg + 1].Key; w.weight1 = f; } }
-                    if (seg > 0 && w.weight1 == 0) { float dj = gy - chain[seg].Value; if (dj < RodJointBlend) { float f = 0.5f * (1f - dj / RodJointBlend); w.weight0 = 1 - f; w.boneIndex1 = chain[seg - 1].Key; w.weight1 = f; } }
+                    int k = 0; while (k + 1 < mids.Length && wy >= mids[k + 1]) k++;
+                    float f = Mathf.Clamp01((wy - mids[k]) / Mathf.Max(1e-4f, mids[k + 1] - mids[k]));
+                    w.boneIndex0 = chain[k].Key; w.weight0 = 1 - f; w.boneIndex1 = chain[k + 1].Key; w.weight1 = f;
                 }
                 bw[i] = w;
             }
@@ -1117,12 +1129,68 @@ namespace RaftMoreFoods
             Debug.Log("[RaftMoreFoods] 다이아 모델 맞춤(" + sk.name + "): 길이 " + len.ToString("F3") + "->" + L.ToString("F3") + " 단면배율 " + s.ToString("F3") + " 돌림 " + RodModelSpin + " 고리->" + string.Join(",", anc.Select(x => x.Key.ToString("F3") + ">" + x.Value.ToString("F3"))) + " 뼈 " + string.Join(",", chain.Select(x => bones[x.Key].name + "@" + x.Value.ToString("F2"))));
             return m;
         }
+        // 둘레를 고르게 둘러야 하는 띠(금 고리·검은 띠): 시안을 보고 칠한 앞면(릴 원판 쪽, 법선 -z)의 높이별 색을 읽어 둘레 전체를 같은 색으로 다시 칠함 (rodB1)
+        public static List<Vector2> RodBandZones = new List<Vector2> { new Vector2(0.303f, 0.342f), new Vector2(0.208f, 0.240f) };
+        public static bool RodBandOn = true; public static float RodBandFront = 0.6f;
+        static void RepairRodBands(Texture2D nt, Models.GlbModel glb, bool dumpOnly)
+        {
+            var vs = glb.mesh.vertices; var uv = glb.mesh.uv; var tri = glb.mesh.triangles;
+            float xmin = float.MaxValue, xmax = float.MinValue; foreach (var v in vs) { xmin = Mathf.Min(xmin, v.x); xmax = Mathf.Max(xmax, v.x); } float len = xmax - xmin;
+            double sy = 0, sz = 0; int sn = 0; foreach (var v in vs) { float t = (v.x - xmin) / len; if (t > 0.03f && t < 0.22f) { sy += v.y; sz += v.z; sn++; } } float cy = (float)(sy / Mathf.Max(1, sn)), cz = (float)(sz / Mathf.Max(1, sn));
+            int w = nt.width, h = nt.height; var px = nt.GetPixels32();
+            const float lo = 0.15f, hi = 0.45f; const int NB = 600; // 0.0005 간격
+            var acc = new Vector4[3, NB]; var cnt = new int[3, NB]; // 0 앞(-z), 1 옆(+y), 2 옆(-y)
+            var paint = new List<int>(); var paintT = new List<float>();
+            for (int pass = 0; pass < 2; pass++)
+            for (int i = 0; i + 2 < tri.Length; i += 3)
+            {
+                Vector3 v0 = vs[tri[i]], v1 = vs[tri[i + 1]], v2 = vs[tri[i + 2]];
+                float t0 = (v0.x - xmin) / len, t1 = (v1.x - xmin) / len, t2 = (v2.x - xmin) / len;
+                float tmin = Mathf.Min(t0, Mathf.Min(t1, t2)), tmax = Mathf.Max(t0, Mathf.Max(t1, t2)); if (tmax < lo || tmin > hi) continue;
+                // 손잡이·몸통 표면만(릴 몸체 제외): 세 점 모두 축에서 0.034 안
+                bool onRod = true; foreach (var vv in new[] { v0, v1, v2 }) { float dy = vv.y - cy, dz = vv.z - cz; if (dy * dy + dz * dz > 0.034f * 0.034f) onRod = false; } if (!onRod) continue;
+                var cen = (v0 + v1 + v2) / 3f; float ry = cen.y - cy, rz = cen.z - cz; float rr = Mathf.Sqrt(ry * ry + rz * rz) + 1e-6f;
+                int side = rz / rr < -RodBandFront ? 0 : (ry / rr > RodBandFront ? 1 : (ry / rr < -RodBandFront ? 2 : -1));
+                bool inZone = false; if (pass == 1 && RodBandOn) foreach (var zz in RodBandZones) if (tmin >= zz.x && tmax <= zz.y) inZone = true;
+                if (pass == 0 && side < 0) continue; if (pass == 1 && !inZone) continue;
+                Vector2 p0 = uv[tri[i]], p1 = uv[tri[i + 1]], p2 = uv[tri[i + 2]];
+                int x0 = Mathf.Clamp((int)(Mathf.Min(p0.x, Mathf.Min(p1.x, p2.x)) * w) - 1, 0, w - 1), x1 = Mathf.Clamp((int)(Mathf.Max(p0.x, Mathf.Max(p1.x, p2.x)) * w) + 1, 0, w - 1);
+                int y0 = Mathf.Clamp((int)(Mathf.Min(p0.y, Mathf.Min(p1.y, p2.y)) * h) - 1, 0, h - 1), y1 = Mathf.Clamp((int)(Mathf.Max(p0.y, Mathf.Max(p1.y, p2.y)) * h) + 1, 0, h - 1);
+                if ((x1 - x0) * (y1 - y0) > 40000) continue;
+                float d = (p1.y - p2.y) * (p0.x - p2.x) + (p2.x - p1.x) * (p0.y - p2.y); if (Mathf.Abs(d) < 1e-12f) continue;
+                for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++)
+                {
+                    float qx = (x + 0.5f) / w, qy = (y + 0.5f) / h;
+                    float l1 = ((p1.y - p2.y) * (qx - p2.x) + (p2.x - p1.x) * (qy - p2.y)) / d, l2 = ((p2.y - p0.y) * (qx - p2.x) + (p0.x - p2.x) * (qy - p2.y)) / d, l3 = 1 - l1 - l2;
+                    if (l1 < -0.02f || l2 < -0.02f || l3 < -0.02f) continue;
+                    float tt = l1 * t0 + l2 * t1 + l3 * t2; int b = Mathf.Clamp((int)((tt - lo) / (hi - lo) * NB), 0, NB - 1);
+                    if (pass == 0) { var c = px[y * w + x]; acc[side, b] += new Vector4(c.r, c.g, c.b, c.a); cnt[side, b]++; }
+                    else { paint.Add(y * w + x); paintT.Add(tt); }
+                }
+            }
+            // 높이별 색 띠 그림 저장(앞/옆/옆)
+            var prof = new Color32[3, NB];
+            for (int sd = 0; sd < 3; sd++) { Vector4 last = new Vector4(128, 128, 128, 255); for (int b = 0; b < NB; b++) { if (cnt[sd, b] > 0) last = acc[sd, b] / cnt[sd, b]; prof[sd, b] = new Color32((byte)last.x, (byte)last.y, (byte)last.z, 255); } }
+            try
+            {
+                var img = new Texture2D(NB, 90, TextureFormat.RGBA32, false);
+                for (int sd = 0; sd < 3; sd++) for (int b = 0; b < NB; b++) for (int yy = 0; yy < 28; yy++) img.SetPixel(b, (2 - sd) * 30 + yy, prof[sd, b]);
+                foreach (var zz in RodBandZones) for (int yy = 0; yy < 90; yy++) { int bx = (int)((zz.x - lo) / (hi - lo) * NB), by = (int)((zz.y - lo) / (hi - lo) * NB); if (bx >= 0 && bx < NB) img.SetPixel(bx, yy, Color.green); if (by >= 0 && by < NB) img.SetPixel(by, yy, Color.green); }
+                img.Apply(); var dir = System.IO.Path.Combine(Application.persistentDataPath, "RMF_shots"); System.IO.Directory.CreateDirectory(dir); System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "rod_profile.png"), img.EncodeToPNG()); Object.Destroy(img);
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 띠 그림 저장 실패: " + e.Message); }
+            if (dumpOnly || !RodBandOn) return;
+            for (int k = 0; k < paint.Count; k++) { int b = Mathf.Clamp((int)((paintT[k] - lo) / (hi - lo) * NB), 0, NB - 1); var c = prof[0, b]; c.a = px[paint[k]].a; px[paint[k]] = c; }
+            nt.SetPixels32(px); nt.Apply();
+            Debug.Log("[RaftMoreFoods] 다이아 띠 다시 칠함 " + paint.Count + "점, 구간 " + string.Join(",", RodBandZones.Select(z => z.x.ToString("F3") + "~" + z.y.ToString("F3"))));
+        }
         // 몸통 색 바꾸기: 몸통(길이 31% 위) 삼각형의 질감 영역에서 분홍·보라 기운이 있는 곳만 바꿈. 금색(노랑)·흰 반짝임은 그대로
         static Texture2D TintRodTex(Models.GlbModel glb)
         {
-            if (RodTint == 0 || glb.tex == null) return glb.tex;
+            if (glb.tex == null) return glb.tex; if (RodTint == 0 && !RodBandOn) return glb.tex;
             var src = glb.tex; var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32); Graphics.Blit(src, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
             var nt = new Texture2D(src.width, src.height, TextureFormat.RGBA32, true); nt.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0); nt.Apply(); RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            RepairRodBands(nt, glb, false); if (RodTint == 0) { nt.name = "RMF_DiamondRodBand"; Main.created.Add(nt); return nt; }
             int w = nt.width, h = nt.height; var mask = new bool[w * h];
             var vs = glb.mesh.vertices; var uv = glb.mesh.uv; var tri = glb.mesh.triangles; float xmin = float.MaxValue, xmax = float.MinValue; foreach (var v in vs) { xmin = Mathf.Min(xmin, v.x); xmax = Mathf.Max(xmax, v.x); } float len = xmax - xmin;
             for (int i = 0; i + 2 < tri.Length; i += 3)
@@ -4493,6 +4561,13 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     break;
                 }
                 case "tp": player.currentModel.thirdPersonSettings.ThirdPersonState = a[1] == "1"; log.AppendLine("TP " + a[1]); break;
+                case "rodband":
+                {
+                    // rodband off|on|a b [c d] : 띠 다시 칠하기 구간(길이 비율) 바꾸기
+                    if (a[1] == "off") Main.RodBandOn = false; else if (a[1] == "on") Main.RodBandOn = true;
+                    else { Main.RodBandOn = true; Main.RodBandZones.Clear(); for (int z = 1; z + 1 < a.Length; z += 2) Main.RodBandZones.Add(new Vector2(float.Parse(a[z], System.Globalization.CultureInfo.InvariantCulture), float.Parse(a[z + 1], System.Globalization.CultureInfo.InvariantCulture))); }
+                    Main.RebuildDiamondRods(); log.AppendLine("RODBAND " + Main.RodBandOn + " " + string.Join(",", Main.RodBandZones.Select(z => z.x + "~" + z.y))); break;
+                }
                 case "rodtint": Main.RodTint = int.Parse(a[1]); Main.RebuildDiamondRods(); log.AppendLine("RODTINT " + a[1]); break;
                 case "rodspin": Main.RodModelSpin = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); Main.RebuildDiamondRods(); log.AppendLine("RODSPIN " + a[1]); break;
                 case "rodalign": Main.RodAlignGuides = a[1] == "1"; Main.RebuildDiamondRods(); log.AppendLine("RODALIGN " + a[1]); break;
