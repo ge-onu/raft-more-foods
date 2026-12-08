@@ -432,6 +432,7 @@ namespace RaftMoreFoods
             Step("dishes", CreateDishes);
             Step("recipe papers", CreateRecipePapers);
             Step("trap", CreateTrap);
+            Step("trophies", CreateTrophies);
             Step("descriptions", ApplyDescriptions);
             Step("crops", CreateCrops);
             Step("defaults", PlateRelief.LoadDefaults);
@@ -917,6 +918,15 @@ namespace RaftMoreFoods
             foreach (var bb in nb.GetComponentsInChildren<Block>(true)) { bb.buildableItem = item; bb.itemToReturnOnDestroy = item; }
             var st = nb.GetComponent<Storage_Small>();
             if (st != null) Traverse.Create(st).Field("storageFillers").SetValue(new Storage_Small.StorageFill[0]);
+            // 칸: 작은 저장소는 8칸이라 물고기 종류가 많으면 금방 막힘 -> 중간 저장소(20칸) 창을 빌림
+            try
+            {
+                var med = V("Placeable_Storage_Medium");
+                var mbs = med != null ? Traverse.Create(med.settings_buildable).Field("blockPrefabs").GetValue<Block[]>() : null;
+                var mst = mbs != null ? mbs.Where(x => x != null).Select(x => x.GetComponent<Storage_Small>()).FirstOrDefault(x => x != null && x.inventoryPrefab != null) : null;
+                if (st != null && mst != null) st.inventoryPrefab = mst.inventoryPrefab;
+            }
+            catch { }
             Material baseMat = null;
             var mb = nb.transform.Find("Model_Bottom"); if (mb != null && mb.GetComponent<Renderer>() != null) baseMat = mb.GetComponent<Renderer>().sharedMaterial;
             foreach (var rr in nb.GetComponentsInChildren<Renderer>(true)) rr.enabled = false;
@@ -952,6 +962,60 @@ namespace RaftMoreFoods
             foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockCollisionMask>())
                 if (q.IgnoresBlock(tpl)) Traverse.Create(q).Field("blockTypesToIgnore").GetValue<List<Item_Base>>().Add(item);
             newItems["trap"] = item;
+            RAPI.RegisterItem(item);
+        }
+
+        // ---------------- 0.9 도감 보상 트로피 (개발 중: feature_v09) ----------------
+        // 오리 장식(스크랩 메카닉 오리) 블록을 복제해 모양만 GLB로 바꾼 놓는 장식
+        void CreateTrophies()
+        {
+            if (!Dex.On) return;
+            CreateDecor("trophy_chefhat", 23300, "trophy_chefhat", 0.34f, "요리사 모자 트로피", "Chef Hat Trophy",
+                "요리 도감에서 모드 요리를 33% 맛보면 받는 장식이에요. 바닥이나 선반에 놓을 수 있어요.", "Reward for tasting 33% of the mod dishes in the cookbook. Place it as a decoration.");
+            CreateDecor("trophy_apron", 23301, "trophy_apron", 0.42f, "앞치마 트로피", "Apron Trophy",
+                "요리 도감에서 모드 요리를 66% 맛보면 받는 장식이에요. 바닥이나 선반에 놓을 수 있어요.", "Reward for tasting 66% of the mod dishes in the cookbook. Place it as a decoration.");
+        }
+        void CreateDecor(string id, int index, string glbName, float height, string ko, string en, string dko, string den)
+        {
+            var tpl = V("Placeable_ScrapMechanic");
+            if (tpl == null) { RmfSafe.Missing("Placeable_ScrapMechanic", id); return; }
+            var item = CloneItem(tpl, index, "RMF_" + id);
+            SetName(item, ko, en, dko, den);
+            var ic = Icon(id); if (ic != null) item.settings_Inventory.Sprite = ic;
+            Traverse.Create(item.settings_recipe).Field("craftingCategory").SetValue(CraftingCategory.Nothing);
+            Traverse.Create(item.settings_recipe).Field("learnedFromBeginning").SetValue(false);
+            item.settings_recipe.NewCost = new CostMultiple[0];
+            var glb = Models.LoadGlb(glbName);
+            var oldBlocks = Traverse.Create(tpl.settings_buildable).Field("blockPrefabs").GetValue<Block[]>();
+            if (oldBlocks == null || glb == null) { RmfSafe.Missing(glb == null ? "model_" + glbName : "blockPrefabs", id); return; }
+            // 그림이 바로 반영 때 지워지지 않게 따로 복사
+            var tex = glb.tex != null ? Instantiate(glb.tex) : null; if (tex != null) created.Add(tex);
+            var src = glb.mesh; var bnd = src.bounds; float s = height / Mathf.Max(0.001f, bnd.size.y);
+            var vs = src.vertices; for (int i = 0; i < vs.Length; i++) vs[i] = new Vector3((vs[i].x - bnd.center.x) * s, (vs[i].y - bnd.min.y) * s, (vs[i].z - bnd.center.z) * s);
+            var mesh = new Mesh { name = "RMF_" + id + "_Mesh" }; if (vs.Length > 65000) mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.vertices = vs; mesh.uv = src.uv; mesh.triangles = src.triangles; mesh.RecalculateNormals(); mesh.RecalculateBounds(); created.Add(mesh);
+            var mat = RmfTrap.CleanMat(null, "RMF_" + id + "_Mat", Color.white, tex);
+            var newBlocks = new Block[oldBlocks.Length];
+            for (int i = 0; i < oldBlocks.Length; i++)
+            {
+                if (oldBlocks[i] == null) continue;
+                var b = Instantiate(oldBlocks[i], prefabHolder, false);
+                b.name = item.UniqueName + "_" + i;
+                foreach (var bb in b.GetComponentsInChildren<Block>(true)) { bb.buildableItem = item; bb.itemToReturnOnDestroy = item; }
+                // 원래 오리 모양 숨기고, 오리 바닥 가운데에 새 모양
+                Bounds ob = new Bounds(); bool any = false;
+                foreach (var r in b.GetComponentsInChildren<Renderer>(true)) { if (!any) { ob = r.bounds; any = true; } else ob.Encapsulate(r.bounds); r.enabled = false; }
+                var go = new GameObject("RMF_DecorModel"); go.transform.SetParent(b.transform, false);
+                if (any) { var lp = b.transform.InverseTransformPoint(new Vector3(ob.center.x, ob.min.y, ob.center.z)); go.transform.localPosition = lp; }
+                go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = mat;
+                created.Add(b.gameObject); newBlocks[i] = b;
+            }
+            Traverse.Create(item.settings_buildable).Field("blockPrefabs").SetValue(newBlocks);
+            foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockQuadType>())
+                if (q.AcceptsBlock(tpl)) Traverse.Create(q).Field("acceptableBlockTypes").GetValue<List<Item_Base>>().Add(item);
+            foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockCollisionMask>())
+                if (q.IgnoresBlock(tpl)) Traverse.Create(q).Field("blockTypesToIgnore").GetValue<List<Item_Base>>().Add(item);
+            newItems[id] = item;
             RAPI.RegisterItem(item);
         }
 
@@ -3369,6 +3433,8 @@ namespace RaftMoreFoods
                                 string op = a.Length > 1 ? a[1] : "toggle";
                                 if (op == "open" && !RmfDexUI.open) RmfDexUI.Toggle(); else if (op == "close" && RmfDexUI.open) RmfDexUI.Toggle(); else if (op == "toggle") RmfDexUI.Toggle();
                                 else if (op == "tab" && a.Length > 2) RmfDexUI.SetTab(int.Parse(a[2]), a.Length > 3 ? int.Parse(a[3]) : -1);
+                                else if (op == "reward" && a.Length > 2) { Dex.Ensure(); Dex.Rewards.Add(a[2]); Dex.GiveRewards(); }
+                                else if (op == "fx") log.AppendLine("FX 한상=" + Mathf.CeilToInt(HiddenFx.FeastLeft) + "초 골고루=" + HiddenFx.VarietyActive + " 오늘=" + HiddenFx.TodayCount + " 최대체력=" + player.Stats.stat_health.Max + " 체력=" + player.Stats.stat_health.Value.ToString("0.0") + " 배고픔=" + player.Stats.stat_hunger.Normal.Value.ToString("0.00") + " 숨은=" + string.Join(",", Dex.Hidden.ToArray()));
                                 else if (op == "pick" && a.Length > 2) { var pot = Data.Dishes.Where(d => d.station == "pot").Select(d => d.id).ToList(); int ix = pot.IndexOf(a[2]); if (ix >= 0) RmfDexUI.SetTab(0, ix); else { var ju = Data.Dishes.Where(d => d.station == "juicer").Select(d => d.id).ToList(); RmfDexUI.SetTab(1, ju.IndexOf(a[2])); } }
                                 Dex.Ensure();
                                 log.AppendLine("DEX 열림=" + RmfDexUI.open + " 앎=" + Dex.Known.Count + " 맛봄=" + Dex.TastedCount() + "/" + Data.Dishes.Length + " 본재료=" + Dex.Seen.Count + " 만든=" + string.Join(",", Dex.Cooked.Select(kv => kv.Key + ":" + kv.Value).ToArray()) + " 보상=" + string.Join(",", Dex.Rewards.ToArray()));
@@ -3479,6 +3545,51 @@ namespace RaftMoreFoods
                                 Object.Destroy(ctx); Object.Destroy(crt); Object.Destroy(cgo);
                                 log.AppendLine("TRAPCAM 물속=" + tc.InWater + " 방향=" + hd.ToString("F2") + " 물높이=" + wyc.ToString("F2"));
                                 break;
+                            }
+                        case "placeitem":
+                            {
+                                // placeitem <id> [옆칸 번호] : 플레이어와 가까운 파운데이션 위 가운데에 모드 장식을 놓음(방장만, 점검용)
+                                Item_Base pi0; if (!Main.newItems.TryGetValue(a[1], out pi0)) { log.AppendLine("PLACE 아이템 없음 " + a[1]); break; }
+                                int skip = a.Length > 2 ? int.Parse(a[2]) : 0;
+                                var fnd = Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName.StartsWith("Block_Foundation")).OrderBy(b => (b.transform.position - player.transform.position).sqrMagnitude).Skip(skip).FirstOrDefault();
+                                if (fnd == null) { log.AppendLine("PLACE 파운데이션 없음"); break; }
+                                var fcol = fnd.GetComponentInChildren<Collider>(); var ptop = fcol.bounds.center; ptop.y = fcol.bounds.max.y;
+                                var piv2 = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                                var fwd2 = player.transform.position - ptop; fwd2.y = 0; if (fwd2.sqrMagnitude < 0.01f) fwd2 = Vector3.forward;
+                                var nb2 = player.BlockCreator.CreateBlockCheat(pi0, piv2.InverseTransformPoint(ptop), (Quaternion.Inverse(piv2.rotation) * Quaternion.LookRotation(fwd2.normalized, Vector3.up)).eulerAngles, DPS.Default, -1);
+                                log.AppendLine("PLACE " + (nb2 != null ? nb2.name + " " + nb2.transform.position.ToString("F2") : "실패"));
+                                wait = 1f; break;
+                            }
+                        case "objcam":
+                            {
+                                // objcam 파일 이름일부 [거리] [높이] [옆으로 도] : 그 이름의 가장 가까운 물체를 찍음
+                                var og = Object.FindObjectsOfType<Transform>().Where(x => x.name.IndexOf(a[2], StringComparison.OrdinalIgnoreCase) >= 0).OrderBy(x => (x.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                if (og == null) { log.AppendLine("OBJCAM 없음"); break; }
+                                float od = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 1.2f;
+                                float oh = a.Length > 4 ? float.Parse(a[4], System.Globalization.CultureInfo.InvariantCulture) : 0.6f;
+                                float oy = a.Length > 5 ? float.Parse(a[5], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+                                Bounds obb = new Bounds(og.position, Vector3.zero); foreach (var r in og.GetComponentsInChildren<Renderer>()) if (r.enabled) obb.Encapsulate(r.bounds);
+                                var odir = player.transform.position - obb.center; odir.y = 0; if (odir.sqrMagnitude < 0.01f) odir = Vector3.forward; odir = Quaternion.Euler(0, oy, 0) * odir.normalized;
+                                var ogo = new GameObject("RMF_ObjCam"); var ocam = ogo.AddComponent<Camera>();
+                                ocam.transform.position = obb.center + odir * od + Vector3.up * oh; ocam.transform.LookAt(obb.center);
+                                ocam.fieldOfView = 45f; ocam.nearClipPlane = 0.02f; ocam.cullingMask = ~(1 << 5);
+                                var ort = new RenderTexture(1280, 720, 24); ocam.targetTexture = ort; ocam.Render();
+                                var oprev = RenderTexture.active; RenderTexture.active = ort;
+                                var otx = new Texture2D(1280, 720, TextureFormat.RGB24, false); otx.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); otx.Apply();
+                                RenderTexture.active = oprev; ocam.targetTexture = null;
+                                System.IO.Directory.CreateDirectory(ShotDir);
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(ShotDir, a[1] + ".png"), otx.EncodeToPNG());
+                                Object.Destroy(otx); Object.Destroy(ort); Object.Destroy(ogo);
+                                log.AppendLine("OBJCAM " + og.name + " 크기=" + obb.size.ToString("F2"));
+                                break;
+                            }
+                        case "removeplaced":
+                            {
+                                // removeplaced <이름일부> : 점검용으로 놓은 모드 블록 거두기(아이템은 플레이어에게)
+                                var rp2 = player.GetComponentInChildren<RemovePlaceables>(true); int rc2 = 0;
+                                foreach (var bk in Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).ToList())
+                                { try { Traverse.Create(rp2).Method("PickupBlock", bk).GetValue(); rc2++; } catch (Exception re) { log.AppendLine("거두기 오류 " + re.Message); } }
+                                log.AppendLine("REMOVED " + rc2); wait = 1f; break;
                             }
                         case "trapup": RmfTrap.ForceUp = a.Length < 2 || a[1] != "off"; log.AppendLine("TRAP 끌어올림=" + RmfTrap.ForceUp); break;
                         case "removetrap":
@@ -5213,6 +5324,7 @@ namespace RaftMoreFoods
         {
             var sh = baseMat != null ? baseMat.shader : null;
             if (sh == null || sh.name != "Standard") { var s2 = Shader.Find("Standard"); if (s2 != null) sh = s2; }
+            if (sh == null && baseMat == null) { var any = Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(x => x != null && x.shader != null && x.shader.name == "Standard"); if (any != null) { baseMat = any; sh = any.shader; } }
             var m = sh != null && sh.name == "Standard" ? new Material(sh) { name = n, color = c } : new Material(baseMat) { name = n, color = c };
             foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap", "_DetailNormalMap", "_ParallaxMap", "_DetailMask", "_SpecGlossMap" }) if (m.HasProperty(p)) m.SetTexture(p, null);
             m.DisableKeyword("_METALLICGLOSSMAP"); m.DisableKeyword("_EMISSION"); m.DisableKeyword("_NORMALMAP"); m.DisableKeyword("_DETAIL_MULX2"); m.DisableKeyword("_PARALLAXMAP");
@@ -5220,7 +5332,6 @@ namespace RaftMoreFoods
             if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0f);
             m.mainTexture = tex; m.mainTextureScale = Vector2.one; m.mainTextureOffset = Vector2.zero;
             Main.created.Add(m);
-            Debug.Log("[RaftMoreFoods] 통발 재질 " + n + " 그림=" + (tex != null ? tex.name + " " + tex.width + "x" + tex.height : "없음") + " 키워드=" + string.Join(" ", m.shaderKeywords) + " 셰이더=" + (m.shader != null ? m.shader.name : "?") + " 속성=" + string.Join(",", new[] { "_MainTex", "_BumpMap", "_MetallicGlossMap", "_DetailAlbedoMap", "_Color" }.Where(m.HasProperty).ToArray()));
             return m;
         }
         static Material SolidMat(Color c, string n) { return CleanMat(BaseMat, n, c, null); }
@@ -5430,7 +5541,7 @@ namespace RaftMoreFoods
     {
         public static bool On { get { return Main.Feature("v09"); } }
         static string loadedKey;
-        public static readonly HashSet<string> Known = new HashSet<string>(), Tasted = new HashSet<string>(), Seen = new HashSet<string>(), Rewards = new HashSet<string>();
+        public static readonly HashSet<string> Known = new HashSet<string>(), Tasted = new HashSet<string>(), Seen = new HashSet<string>(), Rewards = new HashSet<string>(), Given = new HashSet<string>(), Hidden = new HashSet<string>();
         public static readonly Dictionary<string, int> Cooked = new Dictionary<string, int>();
         static bool dirty; static float nextSave, nextScan;
 
@@ -5445,7 +5556,7 @@ namespace RaftMoreFoods
             var k = Key(); if (k == null) return false;
             if (k == loadedKey) return true;
             if (loadedKey != null && dirty) Save();
-            Known.Clear(); Tasted.Clear(); Seen.Clear(); Rewards.Clear(); Cooked.Clear();
+            Known.Clear(); Tasted.Clear(); Seen.Clear(); Rewards.Clear(); Given.Clear(); Hidden.Clear(); Cooked.Clear();
             loadedKey = k;
             try
             {
@@ -5460,6 +5571,8 @@ namespace RaftMoreFoods
                         else if (key == "tasted") foreach (var x in list) Tasted.Add(x);
                         else if (key == "seen") foreach (var x in list) Seen.Add(x);
                         else if (key == "reward") foreach (var x in list) Rewards.Add(x);
+                        else if (key == "given") foreach (var x in list) Given.Add(x);
+                        else if (key == "hidden") foreach (var x in list) Hidden.Add(x);
                         else if (key.StartsWith("cooked.")) { int n; if (int.TryParse(v, out n)) Cooked[key.Substring(7)] = n; }
                     }
             }
@@ -5480,6 +5593,8 @@ namespace RaftMoreFoods
                 sb.AppendLine("tasted=" + string.Join(",", Tasted.ToArray()));
                 sb.AppendLine("seen=" + string.Join(",", Seen.ToArray()));
                 sb.AppendLine("reward=" + string.Join(",", Rewards.ToArray()));
+                sb.AppendLine("given=" + string.Join(",", Given.ToArray()));
+                sb.AppendLine("hidden=" + string.Join(",", Hidden.ToArray()));
                 foreach (var kv in Cooked) sb.AppendLine("cooked." + kv.Key + "=" + kv.Value);
                 var tmp = p + ".tmp"; System.IO.File.WriteAllText(tmp, sb.ToString());
                 if (System.IO.File.Exists(p)) System.IO.File.Delete(p);
@@ -5493,6 +5608,7 @@ namespace RaftMoreFoods
         public static string IdOf(Item_Base it) { return it != null && it.UniqueName.StartsWith("RMF_") ? it.UniqueName.Substring(4) : null; }
 
         public static void MarkKnown(string id) { if (id != null && Ensure() && Known.Add(id)) { dirty = true; } }
+        public static void MarkHidden(string id) { if (Ensure() && Hidden.Add(id)) dirty = true; }
         public static void MarkSeen(string id) { if (id != null && Ensure() && Seen.Add(id)) dirty = true; }
         public static void MarkTasted(string id)
         {
@@ -5533,9 +5649,27 @@ namespace RaftMoreFoods
                 if (r + 0.0001f >= need && Rewards.Add(rd[0]))
                 {
                     dirty = true;
-                    RmfSafe.Notify(Main.Lang("요리 도감 보상 달성: " + rd[2] + " (보상 아이템은 다음 업데이트에서 받아요)", "Cookbook reward reached: " + rd[3] + " (the item arrives in a later update)"), 10);
+                    RmfSafe.Notify(Main.Lang("요리 도감 보상 달성: " + rd[2] + "!", "Cookbook reward reached: " + rd[3] + "!"), 10);
                 }
             }
+            GiveRewards();
+        }
+        // 받을 보상 아이템이 있으면 가방에 넣음(가득 차면 발밑에 떨어짐). 아이템이 아직 없는 보상(다이아 낚싯대)은 나중에 줌
+        public static void GiveRewards()
+        {
+            try
+            {
+                var me = RAPI.GetLocalPlayer(); if (me == null || me.Inventory == null) return;
+                foreach (var r in Rewards.ToArray())
+                {
+                    if (Given.Contains(r)) continue;
+                    Item_Base it; if (!Main.newItems.TryGetValue("trophy_" + r, out it) || it == null) continue;
+                    me.Inventory.AddItem(it.UniqueName, 1);
+                    Given.Add(r); dirty = true;
+                    RmfSafe.Notify(Main.Lang("보상을 받았어요: " + it.settings_Inventory.DisplayName, "Reward received: " + it.settings_Inventory.DisplayName), 8);
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 보상 지급 실패: " + e.Message); }
         }
 
         // 5초마다: 가방의 레시피 종이·재료, 붙여 둔 레시피 종이를 보고 '레시피 얻음'·'본 재료'를 기록
@@ -5544,6 +5678,7 @@ namespace RaftMoreFoods
             if (!On || Time.unscaledTime < nextScan) return;
             nextScan = Time.unscaledTime + 5f;
             if (!Ensure()) return;
+            if (Rewards.Count > Given.Count) GiveRewards();
             try
             {
                 var me = RAPI.GetLocalPlayer();
@@ -5573,6 +5708,83 @@ namespace RaftMoreFoods
         }
     }
 
+    // 0.9 숨은 효과 (사람마다, 이 컴퓨터에서만 계산. 저장하지 않는 잠깐 효과)
+    public static class HiddenFx
+    {
+        public const float FeastWindow = 600f, FeastTime = 1200f, VarietyBonus = 20f; public const int VarietyNeed = 5;
+        static float lastRice = -9999f, lastSoup = -9999f, lastSide = -9999f, feastUntil;
+        static int day = -1; static readonly HashSet<string> today = new HashSet<string>();
+        public static bool VarietyActive; static int varietyDay = -1; static float baseMax = -1f;
+        public static float FeastLeft { get { return Mathf.Max(0f, feastUntil - Time.time); } }
+        public static int TodayCount { get { return WorldManager.DayCounter == day ? today.Count : 0; } }
+        public static bool FeastOn { get { return Time.time < feastUntil; } }
+
+        static bool IsRice(DishDef d) { return d.cost.Any(c => c[0].Split('|').Contains("KK:rice")); }
+        public static void OnEat(string id, Network_Player np)
+        {
+            var d = Data.Dishes.FirstOrDefault(x => x.id == id); if (d == null || d.station != "pot") { CountVariety(id, np); return; }
+            float now = Time.time;
+            if (IsRice(d)) lastRice = now; else if (d.container == "bowl") lastSoup = now; else lastSide = now;
+            if (now - lastRice <= FeastWindow && now - lastSoup <= FeastWindow && now - lastSide <= FeastWindow)
+            {
+                feastUntil = now + FeastTime; lastRice = lastSoup = lastSide = -9999f;
+                bool first = !Dex.Hidden.Contains("feast"); Dex.MarkHidden("feast");
+                RmfSafe.Notify(Main.Lang((first ? "숨은 효과 발견! " : "") + "한 상 차림: 20분 동안 배고픔·목마름이 줄지 않고 체력이 천천히 차요.", (first ? "Hidden effect found! " : "") + "Full Table: for 20 minutes hunger and thirst stay put and health slowly recovers."), 10);
+            }
+            CountVariety(id, np);
+        }
+        static void CountVariety(string id, Network_Player np)
+        {
+            int dc = WorldManager.DayCounter;
+            if (dc != day) { day = dc; today.Clear(); }
+            today.Add(id);
+            if (!VarietyActive && today.Count >= VarietyNeed && varietyDay != dc)
+            {
+                var hp = np != null && np.Stats != null ? np.Stats.stat_health : null; if (hp == null) return;
+                baseMax = hp.Max; hp.SetMaxValue(baseMax + VarietyBonus); hp.Value += VarietyBonus;
+                VarietyActive = true; varietyDay = dc;
+                bool first = !Dex.Hidden.Contains("variety"); Dex.MarkHidden("variety");
+                RmfSafe.Notify(Main.Lang((first ? "숨은 효과 발견! " : "") + "골고루 먹기: 다음 날까지 최대 체력 +20.", (first ? "Hidden effect found! " : "") + "Balanced Diet: max health +20 until tomorrow."), 10);
+            }
+        }
+        // 매 프레임(도감 창 Update에서): 한 상 차림 체력 회복, 날이 바뀌면 골고루 먹기 끝
+        public static void Tick()
+        {
+            try
+            {
+                var me = RAPI.GetLocalPlayer(); if (me == null || me.Stats == null) return;
+                var hp = me.Stats.stat_health;
+                if (FeastOn && hp != null && hp.Value > 0f && hp.Value < hp.Max) hp.Value = Mathf.Min(hp.Max, hp.Value + 0.25f * Time.deltaTime);
+                if (VarietyActive && WorldManager.DayCounter != varietyDay) End();
+            }
+            catch { }
+        }
+        public static void End()
+        {
+            try
+            {
+                if (VarietyActive && baseMax > 0f) { var me = RAPI.GetLocalPlayer(); var hp = me != null && me.Stats != null ? me.Stats.stat_health : null; if (hp != null) { hp.SetMaxValue(baseMax); if (hp.Value > baseMax) hp.Value = baseMax; } }
+            }
+            catch { }
+            VarietyActive = false; baseMax = -1f;
+        }
+        public static void Reset() { End(); feastUntil = 0f; lastRice = lastSoup = lastSide = -9999f; day = -1; today.Clear(); varietyDay = -1; }
+    }
+
+    // 한 상 차림 중에는 내 배고픔·목마름이 줄지 않음(먹어서 오르는 것은 그대로)
+    [HarmonyPatch(typeof(Stat_Consumable), "HandleValue")]
+    static class Patch_FeastNoDecay
+    {
+        static readonly Dictionary<int, bool> mine = new Dictionary<int, bool>();
+        static bool Prefix(Stat_Consumable __instance)
+        {
+            if (!HiddenFx.FeastOn || __instance.Consuming) return true;
+            bool m; int k = __instance.GetInstanceID();
+            if (!mine.TryGetValue(k, out m)) { var np = __instance.GetComponentInParent<Network_Player>(); m = np != null && np.IsLocalPlayer; mine[k] = m; }
+            return !m;
+        }
+    }
+
     [HarmonyPatch(typeof(PlayerStats), "Consume", new[] { typeof(Item_Base) })]
     static class Patch_DexConsume
     {
@@ -5582,7 +5794,9 @@ namespace RaftMoreFoods
             {
                 if (!Dex.On || edibleItem == null) return;
                 var np = __instance.GetComponent<Network_Player>(); if (np == null || !np.IsLocalPlayer) return;
-                Dex.MarkTasted(Dex.IdOf(edibleItem));
+                var did = Dex.IdOf(edibleItem);
+                Dex.MarkTasted(did);
+                if (did != null && Dex.IsDish(did)) HiddenFx.OnEat(did, np);
             }
             catch (Exception e) { RmfSafe.Report("Patch_DexConsume", e); }
         }
@@ -5623,6 +5837,8 @@ namespace RaftMoreFoods
             {
                 Dex.Tick();
                 if (!Dex.On) return;
+                HiddenFx.Tick();
+                if (RAPI.GetLocalPlayer() == null && (HiddenFx.VarietyActive || HiddenFx.FeastOn)) HiddenFx.Reset();
                 if (Input.GetKeyDown(Hotkey) && (open || CanvasHelper.ActiveMenu == MenuType.None)) Toggle();
                 else if (open && Input.GetKeyDown(KeyCode.Escape)) Toggle();
                 if (open && RAPI.GetLocalPlayer() == null) { open = false; try { RAPI.ToggleCursor(false); } catch { } }
@@ -5761,7 +5977,16 @@ namespace RaftMoreFoods
         void DrawHidden()
         {
             GUILayout.Label(L("숨은 효과", "Hidden effects"), title);
-            GUILayout.Label(L("특별한 방법으로 먹으면 숨은 효과가 생겨요. 처음 발동하기 전에는 ??? 로 보여요.\n\n1. ???\n2. ???\n\n(숨은 효과는 다음 단계에서 켜져요)", "Eating in special ways unlocks hidden effects. They show as ??? until first triggered.\n\n1. ???\n2. ???\n\n(Hidden effects turn on in a later step)"), body);
+            GUILayout.Label(L("특별한 방법으로 먹으면 숨은 효과가 생겨요. 처음 발동하기 전에는 ??? 로 보여요.", "Eating in special ways unlocks hidden effects. They show as ??? until first triggered."), body);
+            GUILayout.Space(10);
+            GUILayout.Label("1. " + (Dex.Hidden.Contains("feast") ? L("한 상 차림", "Full Table") : "???"), title);
+            GUILayout.Label(Dex.Hidden.Contains("feast") ? L("10분 안에 밥 요리 + 국물 요리 + 반찬 요리를 하나씩 먹으면, 20분 동안 배고픔·목마름이 줄지 않고 체력이 천천히 차요.", "Eat a rice dish, a soup and a side dish within 10 minutes: for 20 minutes hunger and thirst stop dropping and health slowly recovers.") : L("힌트: 한국식 밥상을 떠올려 보세요.", "Hint: think of a Korean home-style meal."), body);
+            if (HiddenFx.FeastLeft > 0) GUILayout.Label(L("지금 효과 중: ", "Active: ") + Mathf.CeilToInt(HiddenFx.FeastLeft / 60f) + L("분 남음", " min left"), stamp);
+            GUILayout.Space(10);
+            GUILayout.Label("2. " + (Dex.Hidden.Contains("variety") ? L("골고루 먹기", "Balanced Diet") : "???"), title);
+            GUILayout.Label(Dex.Hidden.Contains("variety") ? L("게임 하루 안에 서로 다른 모드 요리 5가지를 먹으면 다음 날까지 최대 체력이 20 늘어요.", "Eat 5 different mod dishes in one in-game day: max health +20 until the next day.") : L("힌트: 편식하지 마세요.", "Hint: don't be a picky eater."), body);
+            if (HiddenFx.VarietyActive) GUILayout.Label(L("지금 효과 중 (오늘까지)", "Active (until tomorrow)"), stamp);
+            else if (HiddenFx.TodayCount > 0) GUILayout.Label(L("오늘 먹은 서로 다른 요리: ", "Different dishes today: ") + HiddenFx.TodayCount + "/5", small);
         }
 
         void DrawGuide()
@@ -6289,14 +6514,16 @@ namespace RaftMoreFoods
             }
             var go = new GameObject("RMF_Sparkle");
             go.transform.SetParent(p.transform, false);
-            go.transform.localPosition = new Vector3(0, 0.25f, 0);
+            // 키 큰 작물(사탕수수 등)은 잎 사이에 묻혀 안 보여서 작물 높이의 60% 쯤에 띄움
+            float ph = 0.4f; try { Bounds pb = new Bounds(p.transform.position, Vector3.zero); foreach (var r in p.GetComponentsInChildren<Renderer>()) if (!(r is ParticleSystemRenderer)) pb.Encapsulate(r.bounds); ph = Mathf.Clamp(pb.max.y - p.transform.position.y, 0.3f, 2f); } catch { }
+            go.transform.localPosition = new Vector3(0, Mathf.Max(0.25f, ph * 0.6f), 0);
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main; main.loop = true; main.startLifetime = 1.2f; main.startSpeed = 0.08f; main.startSize = 0.05f; main.maxParticles = 20; main.simulationSpace = ParticleSystemSimulationSpace.World;
+            var main = ps.main; main.loop = true; main.startLifetime = 1.2f; main.startSpeed = 0.08f; main.startSize = 0.045f; main.maxParticles = 30; main.simulationSpace = ParticleSystemSimulationSpace.World;
             main.startColor = bonus >= 2 ? new Color(1f, 0.82f, 0.25f, 0.9f) : new Color(1f, 1f, 1f, 0.8f);
             main.gravityModifier = -0.02f;
-            var em = ps.emission; em.rateOverTime = bonus >= 2 ? 8f : 5f;
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = 0.2f;
+            var em = ps.emission; em.rateOverTime = bonus >= 2 ? 11f : 7f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = Mathf.Clamp(ph * 0.35f, 0.2f, 0.4f);
             var col = ps.colorOverLifetime; col.enabled = true;
             var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0f, 1f) });
             col.color = gr;
