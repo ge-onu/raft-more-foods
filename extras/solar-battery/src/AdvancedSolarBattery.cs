@@ -168,6 +168,7 @@ namespace AdvancedSolarBattery
                 for (int y = h - 1; y >= 0 && top < 0; y--) for (int x = 0; x < w; x++) if (px[y * w + x].a > 0.5f) { top = y; break; }
                 for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (px[y * w + x].a > 0.5f) { if (x < minX) minX = x; if (x > maxX) maxX = x; }
                 if (top < 0 || maxX < 0) return null;
+                if (IconSkin) RecolorIcon(px, w, h);
                 // 판: 아이콘 오른쪽 위 모서리에 비스듬한 평행사변형(남색 셀 + 은색 테두리 + 진한 외곽선)
                 float pw = (maxX - minX) * IconPanelW, ph = pw * 0.5f, skew = ph * 0.55f;
                 float cx = maxX - pw * 0.5f - skew * 0.5f + IconPanelDX * w, cy = h * IconPanelY;
@@ -182,7 +183,7 @@ namespace AdvancedSolarBattery
                         bool led = !outline && !frame && (u < 0.10f || u > 0.90f || v < 0.17f || v > 0.83f);
                         if (outline) c = new Color(0.06f, 0.07f, 0.09f, 1f);
                         else if (frame) c = new Color(0.22f, 0.24f, 0.27f, 1f);
-                        else if (led) c = new Color(0.30f, 0.92f, 1.00f, 1f);
+                        else if (led) c = new Color(0.40f, 0.78f, 1.00f, 1f);
                         else
                         {
                             float gu = (u - 0.10f) / 0.8f * 4f, gv = (v - 0.17f) / 0.66f * 2f;
@@ -199,12 +200,78 @@ namespace AdvancedSolarBattery
             catch (Exception e) { Debug.LogWarning("[ASB] 아이콘 실패: " + e.Message); return null; }
         }
         public static float IconPanelW = 0.62f, IconPanelY = 0.80f, IconPanelDX = 0f;
+        // iconC: 원래 아이콘의 선·그늘은 그대로 두고 색만 포탈 스킨(흰 세라믹·흑연·파란 빛)으로 바꿈 + 번개 자리에 전원 기호
+        public static bool IconSkin = true;
+        static void RecolorIcon(Color[] px, int w, int h)
+        {
+            var cl = new int[px.Length]; float lx = 0, ly = 0; int ln = 0;
+            for (int i = 0; i < px.Length; i++)
+            {
+                var c = px[i]; if (c.a < 0.05f) continue;
+                float H, Sa, V; Color.RGBToHSV(c, out H, out Sa, out V); float hue = H * 360f;
+                int k;
+                if (c.a < 0.7f) k = 9;
+                else if (V < 0.16f) k = 7;
+                else if (Sa > 0.45f && hue >= 38f && hue < 62f && V > 0.55f) { k = 6; lx += i % w; ly += i / w; ln++; }
+                else if ((hue < 45f || hue > 330f) && Sa > 0.2f) k = (V > 0.6f && hue >= 22f && hue < 45f) ? 3 : 1;
+                else if (hue >= 150f && hue < 230f) k = (Sa < 0.25f && V > 0.6f) ? 5 : (V >= 0.42f ? 4 : 2);
+                else if (Sa < 0.2f && V > 0.6f) k = 5;
+                else k = 8;
+                cl[i] = k;
+            }
+            for (int i = 0; i < px.Length; i++)
+            {
+                var c = px[i]; int k = cl[i]; if (k == 0) continue;
+                float H, Sa, V; Color.RGBToHSV(c, out H, out Sa, out V); float g;
+                switch (k)
+                {
+                    case 1: case 4: g = Mathf.Min(0.97f, SkinWhite * (0.62f + 0.55f * V)); px[i] = new Color(g, g * 0.995f, g * 0.975f, c.a); break;
+                    case 6: g = SkinWhite * 0.98f; px[i] = new Color(g, g * 0.995f, g * 0.975f, c.a); break;
+                    case 2: g = 0.05f + 0.22f * V; px[i] = new Color(g, g, g * 1.08f, c.a); break;
+                    case 3: g = 0.06f + 0.18f * V; px[i] = new Color(g, g, g * 1.1f, c.a); break;
+                    case 5: g = 0.55f + 0.4f * V; px[i] = new Color(g, g, g * 1.02f, c.a); break;
+                    case 7: px[i] = new Color(V, V, V * 1.05f, c.a); break;
+                    case 9: g = Mathf.Min(V, 0.25f); px[i] = new Color(g, g, g * 1.05f, c.a); break;
+                    default: g = c.grayscale; px[i] = new Color(g, g, g, c.a); break;
+                }
+            }
+            // 옛 번개 그림 둘레(테두리 선 포함)는 흰 면으로 덮음
+            float lcx = ln > 0 ? lx / ln : -999f, lcy = ln > 0 ? ly / ln : -999f, LR = Mathf.Sqrt(Mathf.Max(ln, 1) / Mathf.PI) * 1.05f;
+            if (ln > 10)
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                    {
+                        int i = y * w + x; if (cl[i] == 0) continue; float dx = x - lcx, dy = y - lcy;
+                        if (dx * dx + dy * dy < LR * LR * 1.9f * 1.9f && cl[i] != 1 && cl[i] != 9) { float g0 = SkinWhite * 0.98f; px[i] = new Color(g0, g0 * 0.995f, g0 * 0.975f, px[i].a); cl[i] = 6; }
+                    }
+            // 띠 바로 아래 파란 빛 줄(3px)
+            var glow = new Color(0.45f, 0.80f, 1f, 1f);
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                {
+                    int i = y * w + x; int k = cl[i]; if (k != 2 && k != 3 && k != 7) continue;
+                    { float ddx = x - lcx, ddy = y - lcy; if (ddx * ddx + ddy * ddy < LR * LR * 4.4f) continue; }
+                    bool near = false; for (int d = 1; d <= 3 && !near; d++) if (y + d < h) { int kk = cl[(y + d) * w + x]; if (kk == 1 || kk == 6) near = true; }
+                    if (near) px[i] = glow;
+                }
+            // 번개 자리에 전원 기호(고리 + 위쪽 막대)
+            if (ln > 10)
+            {
+                float cx = lx / ln, cy = ly / ln, R = Mathf.Sqrt(ln / Mathf.PI) * 1.05f, th = Mathf.Max(1.6f, R * 0.17f);
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                    {
+                        float dx = x - cx, dy = y - cy, r = Mathf.Sqrt(dx * dx + dy * dy);
+                        float ang = Mathf.Atan2(dx, dy) * Mathf.Rad2Deg; // 0 = 위
+                        bool ring = Mathf.Abs(r - R * 0.72f) < th * 0.5f && Mathf.Abs(ang) > 38f;
+                        bool bar = Mathf.Abs(dx) < th * 0.5f && dy > -R * 0.1f && dy < R * 0.95f;
+                        if (ring || bar) { var o = px[y * w + x]; if (o.a > 0.05f) px[y * w + x] = glow; }
+                    }
+            }
+        }
 
         // ---------------- 태양광 판 모델 ----------------
         public static float PanelInset = 0.9f, PanelThick = 0.008f, PanelLift = 0.014f; // 판C: 얇은 판을 받침 기둥 2개 위에(최첨단 느낌)
         // 판C(최첨단): 검은 단결정 셀(남색 빛 살짝) + 가는 은색 선 + 건메탈 테두리 + 안쪽 테두리 청록 LED 선(빛남)
         static Material panelMat; public static Texture2D panelEmis;
-        public static Color LedCharge = new Color(0.15f, 0.85f, 1.0f), LedFull = new Color(0.25f, 1.0f, 0.45f);
+        public static Color LedCharge = new Color(0.12f, 0.55f, 1.0f), LedFull = new Color(0.25f, 1.0f, 0.45f);
         static Material PanelMat()
         {
             if (panelMat != null) return panelMat;
@@ -333,6 +400,117 @@ namespace AdvancedSolarBattery
             g.AddComponent<AsbPanelGlow>().Init(mr);
             return g;
         }
+        // ---------------- 포탈 스킨(시안 A): 원래 배터리 그림을 읽어 흰 세라믹·흑연 검정·파란 빛으로 다시 칠함 ----------------
+        // 원래 그림 구역(1024 기준, 위에서부터): 띠 x112~256(세로로 길게 = 몸통을 한 바퀴 두름), 앞 문양 중심 (193,578), 코일 x256~660 y640~835, 전선 y355~405
+        public static int SkinDebug = 0; public static bool SkinOn = true; public static float SkinWhite = 0.82f, SkinSmooth = 0.78f, SkinGlow = 1.6f, SkinBump = 0f; public static float EmblemGapDeg = -90f;
+        public static Color PortalBlue = new Color(0.10f, 0.55f, 1.00f);
+        static Material skinMat; static Material skinSrc; static Material skinOrig;
+        static Texture2D ReadTex(Texture tx)
+        {
+            var rt = RenderTexture.GetTemporary(tx.width, tx.height, 0, RenderTextureFormat.ARGB32);
+            Graphics.Blit(tx, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
+            var t = new Texture2D(tx.width, tx.height, TextureFormat.RGBA32, false); t.ReadPixels(new Rect(0, 0, tx.width, tx.height), 0, 0); t.Apply();
+            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt); return t;
+        }
+        public static void ResetSkin() { skinMat = null; skinSrc = null; }
+        public static Material SkinMat(Material orig)
+        {
+            if (skinOrig == null) skinOrig = orig;
+            if (skinMat != null && skinSrc == orig) return skinMat;
+            var src = orig.mainTexture; if (src == null) return null;
+            var rd = ReadTex(src); int w = rd.width, h = rd.height; var px = rd.GetPixels(); Object.Destroy(rd);
+            var al = new Color[px.Length]; var mg = new Color[px.Length]; var em = new Color[px.Length];
+            for (int i = 0; i < px.Length; i++)
+            {
+                var o = px[i]; int x = i % w, yTop = (h - 1) - i / w; float sx = x * 1024f / w, sy = yTop * 1024f / h;
+                float H, Sa, V; Color.RGBToHSV(o, out H, out Sa, out V); float hue = H * 360f;
+                float lum = o.r * 0.3f + o.g * 0.59f + o.b * 0.11f;
+                Color a; Color m; Color e = Color.black;
+                // skinB: 구역별 평평한 색(원래 얼룩·녹 무늬는 쓰지 않고, 밝기는 아주 약한 그늘로만)
+                float ao = Mathf.Clamp01(lum / 0.65f);
+                bool hole = V < 0.20f;
+                bool tray = sx < 110f;
+                bool band = sx >= 112f && sx < 256f && sy >= 250f;
+                bool coreFace = sx >= 250f && sx < 945f && sy >= 850f;
+                bool coil = sx >= 256f && sx < 700f && sy >= 640f && sy < 850f;
+                bool lid = sx >= 690f && sx < 950f && sy >= 640f && sy < 850f;
+                bool cable = Sa > 0.35f && ((hue >= 300f || hue < 12f) || (hue >= 35f && hue < 65f)) && sy >= 255f && sy < 420f && sx >= 256f;
+                bool strap = Sa > 0.18f && hue >= 90f && hue < 200f;
+                Color white = new Color(SkinWhite, SkinWhite * 0.995f, SkinWhite * 0.975f) * (0.93f + 0.07f * ao);
+                Color graph = new Color(0.075f, 0.078f, 0.085f) * (0.85f + 0.15f * ao);
+                if (tray) { if (hole) { a = graph * 0.8f; m = new Color(0.5f, 0, 0, 0.55f); } else { a = white; m = new Color(0, 0, 0, SkinSmooth); } }
+                else if (band) { a = new Color(SkinWhite, SkinWhite * 0.995f, SkinWhite * 0.975f); m = new Color(0, 0, 0, SkinSmooth); }
+                else if (sy >= 120f && sy < 250f && sx >= 85f && sx < 760f && !strap) { float k = 0.22f + 0.08f * ao; a = new Color(k, k, k * 1.04f); m = new Color(0.75f, 0, 0, 0.7f); }
+                else if (coreFace) { a = hole ? graph * 0.55f : graph; m = new Color(0.25f, 0, 0, 0.42f); }
+                else if (coil) { float k = 0.045f + 0.07f * ao; a = new Color(k, k, k * 1.08f); m = new Color(0.55f, 0, 0, 0.5f); }
+                else if (lid) { a = hole ? graph : white; m = hole ? new Color(0.3f, 0, 0, 0.5f) : new Color(0, 0, 0, SkinSmooth); }
+                else if (cable) { a = new Color(0.035f, 0.035f, 0.04f); m = new Color(0f, 0, 0, 0.55f); }
+                else if (strap) { a = new Color(0.10f, 0.105f, 0.115f) * (0.9f + 0.1f * ao); m = new Color(0.1f, 0, 0, 0.35f); }
+                else if (hole) { a = graph * 0.7f; m = new Color(0.4f, 0, 0, 0.5f); }
+                else if (sx >= 820f && sy < 270f) { float k = 0.78f + 0.12f * ao; a = new Color(k, k, k); m = new Color(0.9f, 0, 0, 0.75f); }
+                else { a = white; m = new Color(0, 0, 0, SkinSmooth); }
+                // 띠 위아래 파란 빛 줄 + 앞면(번개 그림 자리) 문양 하나: 전원 기호
+                if (band && sy < 1020f)
+                {
+                    float dEdge = Mathf.Min(sx - 112f, 256f - sx);
+                    if (dEdge < 6f) { a = new Color(0.55f, 0.8f, 1f); e = Color.white; m = new Color(0, 0, 0, 0.9f); }
+                    else if (dEdge < 9f) { a = graph; m = new Color(0.3f, 0, 0, 0.6f); }
+                    float dx = sx - 190f, dy = sy - 577f, r = Mathf.Sqrt(dx * dx + dy * dy);
+                    if (r < 36f) { a = Color.Lerp(a, new Color(0.88f, 0.89f, 0.9f), 0f); }
+                    float ang = Mathf.Atan2(dx, -dy) * Mathf.Rad2Deg; // 0 = 바깥쪽(가장자리 x 112 방향이 위라고 보고 아래 보정)
+                    bool ring = Mathf.Abs(r - 24f) < 4f && Mathf.Abs(Mathf.DeltaAngle(ang, EmblemGapDeg)) > 32f;
+                    var ax = new Vector2(Mathf.Sin(EmblemGapDeg * Mathf.Deg2Rad), -Mathf.Cos(EmblemGapDeg * Mathf.Deg2Rad));
+                    float along = dx * ax.x + dy * ax.y, perp = Mathf.Abs(dx * ax.y - dy * ax.x);
+                    bool bar = perp < 4f && along > 4f && along < 31f;
+                    if (ring || bar) { a = new Color(0.55f, 0.8f, 1f); e = Color.white; m = new Color(0, 0, 0, 0.9f); }
+                }
+                if (SkinDebug > 0)
+                {
+                    // 구역 찾기: 1 = 가로 128칸마다 색, 2 = 세로 128칸마다 색, 3 = 64칸 격자 체크
+                    var pal = new[] { Color.red, new Color(1f, 0.5f, 0f), Color.yellow, Color.green, Color.cyan, Color.blue, Color.magenta, Color.white };
+                    int cell = SkinDebug == 1 ? Mathf.Clamp((int)(sx / 128), 0, 7) : SkinDebug == 2 ? Mathf.Clamp((int)(sy / 128), 0, 7) : ((((int)(sx / 64)) + ((int)(sy / 64))) & 1) * 7;
+                    a = pal[cell] * (0.6f + 0.4f * lum); m = new Color(0, 0, 0, 0.2f); e = Color.black;
+                }
+                a.a = 1f; al[i] = a; mg[i] = m; em[i] = e;
+            }
+            if (SkinDebug == 0)
+            {
+                var sm = new bool[px.Length];
+                for (int i = 0; i < px.Length; i++) { float H2, S2, V2; Color.RGBToHSV(px[i], out H2, out S2, out V2); float hu = H2 * 360f; sm[i] = S2 > 0.18f && hu >= 90f && hu < 200f && (i % w) >= 112 * w / 1024; }
+                int R = Mathf.Max(2, 6 * w / 1024);
+                var grow = new bool[px.Length];
+                for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) { int i = y * w + x; if (!sm[i]) continue; for (int d = -R; d <= R; d++) { if (y + d >= 0 && y + d < h) grow[(y + d) * w + x] = true; if (x + d >= 0 && x + d < w) grow[y * w + x + d] = true; } }
+                var strapC = new Color(0.10f, 0.105f, 0.115f, 1f);
+                for (int i = 0; i < px.Length; i++) if (grow[i] && !sm[i] && al[i].grayscale > 0.5f) { al[i] = strapC; mg[i] = new Color(0.1f, 0, 0, 0.35f); em[i] = Color.black; }
+            }
+            var ta = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "ASB_SkinAlbedo" }; ta.SetPixels(al); ta.Apply(true); created.Add(ta);
+            var tm = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = "ASB_SkinMetal" }; tm.SetPixels(mg); tm.Apply(true); created.Add(tm);
+            var te = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "ASB_SkinEmis" }; te.SetPixels(em); te.Apply(true); created.Add(te);
+            var mat = new Material(orig) { name = "ASB_SkinMat" };
+            mat.mainTexture = ta; mat.color = Color.white;
+            mat.SetTexture("_MetallicGlossMap", tm); mat.EnableKeyword("_METALLICGLOSSMAP"); if (mat.HasProperty("_GlossMapScale")) mat.SetFloat("_GlossMapScale", 1f);
+            if (mat.HasProperty("_BumpScale")) mat.SetFloat("_BumpScale", SkinBump);
+            mat.EnableKeyword("_EMISSION"); mat.SetTexture("_EmissionMap", te); mat.SetColor("_EmissionColor", PortalBlue * SkinGlow); mat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
+            created.Add(mat); skinMat = mat; skinSrc = orig; Debug.Log("[ASB] 포탈 스킨 만듦 " + w + "x" + h);
+            return mat;
+        }
+        // 모델의 배터리 몸통(판·기둥 제외)에 스킨 적용
+        public static void ApplySkin(GameObject model)
+        {
+            if (!SkinOn || model == null) return;
+            foreach (var r in model.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r.name == "ASB_Panel" || r.name == "ASB_Post") continue;
+                var mats = r.sharedMaterials; bool ch = false;
+                for (int k = 0; k < mats.Length; k++)
+                {
+                    var om = mats[k]; if (om == null) continue;
+                    var orig = om.name == "ASB_SkinMat" ? skinOrig : om; if (orig == null) continue;
+                    var nm = SkinMat(orig); if (nm != null) { mats[k] = nm; ch = true; }
+                }
+                if (ch) r.sharedMaterials = mats;
+            }
+        }
         public static Bounds lastBounds;
         public static Vector3 upAxisLocal = Vector3.up; public static bool upKnown; public static string upMeshName; public static Vector3 upMesh = Vector3.up;
         // 손 모델: 같은 메시를 찾아 그 메시의 위쪽을 모델 기준으로 바꿈
@@ -404,7 +582,7 @@ namespace AdvancedSolarBattery
         public Transform src; public bool needPanel;
         void LateUpdate()
         {
-            if (needPanel) { Vector3 up; if (Main.TryHandUp(gameObject, out up)) { Main.AddPanel(gameObject, up); needPanel = false; Debug.Log("[ASB] 손 모델에 판 붙임 위=" + up.ToString("F2")); } }
+            if (needPanel) { Vector3 up; if (Main.TryHandUp(gameObject, out up)) { Main.AddPanel(gameObject, up); Main.ApplySkin(gameObject); needPanel = false; Debug.Log("[ASB] 손 모델에 판 붙임 위=" + up.ToString("F2")); } }
             if (src == null) return;
             transform.localPosition = src.localPosition; transform.localRotation = src.localRotation; transform.localScale = src.localScale;
             if (gameObject.layer != src.gameObject.layer) foreach (var t in GetComponentsInChildren<Transform>(true)) t.gameObject.layer = src.gameObject.layer;
@@ -433,6 +611,7 @@ namespace AdvancedSolarBattery
                 var big = m.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null).OrderByDescending(f => f.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
                 if (big != null && !Main.upKnown) { Main.upMeshName = big.sharedMesh.name; Main.upMesh = big.transform.InverseTransformDirection(Vector3.up); Main.upKnown = true; }
                 Main.AddPanel(m, up);
+                Main.ApplySkin(m);
                 var nc = new ItemModelConnection() { item = Main.item, model = m };
                 tr.SetValue(conns.Concat(new[] { nc }).ToArray());
             }
@@ -603,6 +782,78 @@ namespace AdvancedSolarBattery
                                     var wb = rs[0].bounds; foreach (var r in rs) if (r.name != "ASB_Panel") wb.Encapsulate(r.bounds);
                                     log.AppendLine("BOUNDS " + tr.name + " 부모=" + (tr.parent != null ? tr.parent.name : "-") + " 켜짐=" + tr.gameObject.activeInHierarchy + " 세계크기=" + wb.size.ToString("F3") + " 위치=" + tr.position.ToString("F2"));
                                 }
+                                break;
+                            }
+                        case "matdump":
+                            {
+                                var go = Object.FindObjectsOfType<Transform>().FirstOrDefault(x => x.name == Main.ItemName && x.GetComponentInParent<Battery>() != null);
+                                if (go == null) { log.AppendLine("MAT 꽂힌 모델 없음"); break; }
+                                var seen = new HashSet<Texture>();
+                                foreach (var r in go.GetComponentsInChildren<Renderer>(true))
+                                {
+                                    var mf = r.GetComponent<MeshFilter>();
+                                    log.AppendLine("REN " + r.name + " 메시=" + (mf != null && mf.sharedMesh != null ? mf.sharedMesh.name + " 정점" + mf.sharedMesh.vertexCount + " 읽기=" + mf.sharedMesh.isReadable : "-"));
+                                    foreach (var m in r.sharedMaterials)
+                                    {
+                                        if (m == null) continue;
+                                        log.AppendLine("  MAT " + m.name + " 셰이더=" + m.shader.name + " 색=" + (m.HasProperty("_Color") ? m.color.ToString() : "-") + " 키워드=" + string.Join(",", m.shaderKeywords));
+                                        foreach (var pn in m.GetTexturePropertyNames())
+                                        {
+                                            var tx = m.GetTexture(pn); if (tx == null) continue;
+                                            log.AppendLine("    TEX " + pn + " = " + tx.name + " " + tx.width + "x" + tx.height);
+                                            if (seen.Add(tx))
+                                            {
+                                                var rt = RenderTexture.GetTemporary(tx.width, tx.height, 0, RenderTextureFormat.ARGB32);
+                                                Graphics.Blit(tx, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
+                                                var t2 = new Texture2D(tx.width, tx.height, TextureFormat.RGBA32, false); t2.ReadPixels(new Rect(0, 0, tx.width, tx.height), 0, 0); t2.Apply();
+                                                RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+                                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(Main.ShotDir, "asb_tex_" + tx.name.Replace(' ', '_') + ".png"), t2.EncodeToPNG()); Object.Destroy(t2);
+                                            }
+                                        }
+                                        foreach (var fp in new[] { "_Glossiness", "_Metallic", "_BumpScale", "_Smoothness" }) if (m.HasProperty(fp)) log.Append("    " + fp + "=" + m.GetFloat(fp));
+                                        log.AppendLine();
+                                    }
+                                }
+                                break;
+                            }
+                        case "iconshot":
+                            {
+                                // iconshot [크기] [옆 각도] [위 각도] [화각] : 꽂힌 모델(판 포함)을 멀리 복사해 투명 배경으로 찍음
+                                int size = a.Length > 1 ? int.Parse(a[1]) : 512; float yaw = a.Length > 2 ? float.Parse(a[2], ci) : 35f, pitch = a.Length > 3 ? float.Parse(a[3], ci) : 22f, fov = a.Length > 4 ? float.Parse(a[4], ci) : 22f;
+                                var src = Object.FindObjectsOfType<Transform>().FirstOrDefault(x => x.name == Main.ItemName && x.GetComponentInParent<Battery>() != null);
+                                if (src == null) { log.AppendLine("ICONSHOT 꽂힌 모델 없음"); break; }
+                                const int L = 31; var root = new GameObject("ASB_IconStage"); root.transform.position = new Vector3(0, 3000, 0);
+                                var cp = Object.Instantiate(src.gameObject, root.transform.position, src.rotation, root.transform);
+                                foreach (var g0 in cp.GetComponentsInChildren<AsbPanelGlow>(true)) Object.Destroy(g0);
+                                foreach (var t0 in cp.GetComponentsInChildren<Transform>(true)) t0.gameObject.layer = L;
+                                cp.SetActive(true);
+                                var bb = new Bounds(cp.transform.position, Vector3.zero); bool any0 = false;
+                                foreach (var r in cp.GetComponentsInChildren<Renderer>()) { if (!any0) { bb = r.bounds; any0 = true; } else bb.Encapsulate(r.bounds); }
+                                var dir = Quaternion.Euler(pitch, yaw, 0) * Vector3.back;
+                                // 모델의 앞면(번개 그림)을 보도록 원본의 앞 방향 기준
+                                var fwd = src.forward; fwd.y = 0; if (fwd.sqrMagnitude < 0.01f) fwd = Vector3.forward; var baseRot = Quaternion.LookRotation(-fwd.normalized);
+                                dir = baseRot * Quaternion.Euler(pitch, yaw, 0) * Vector3.forward;
+                                float dist = bb.extents.magnitude / Mathf.Tan(fov * 0.5f * Mathf.Deg2Rad) * 1.05f;
+                                var cg = new GameObject("ASB_IconCam"); cg.transform.SetParent(root.transform); var cam = cg.AddComponent<Camera>();
+                                cam.transform.position = bb.center + dir * dist; cam.transform.LookAt(bb.center);
+                                cam.fieldOfView = fov; cam.cullingMask = 1 << L; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(0, 0, 0, 0); cam.nearClipPlane = 0.01f; cam.farClipPlane = dist * 4f;
+                                var l1 = new GameObject("k").AddComponent<Light>(); l1.transform.SetParent(root.transform); l1.type = LightType.Directional; l1.cullingMask = 1 << L; l1.intensity = 1.1f; l1.transform.rotation = Quaternion.LookRotation(-(dir + Vector3.up * 1.2f + baseRot * Vector3.right * 0.6f));
+                                var l2 = new GameObject("f").AddComponent<Light>(); l2.transform.SetParent(root.transform); l2.type = LightType.Directional; l2.cullingMask = 1 << L; l2.intensity = 0.45f; l2.transform.rotation = Quaternion.LookRotation(-(dir - baseRot * Vector3.right * 1.0f));
+                                var rtx = new RenderTexture(size, size, 24, RenderTextureFormat.ARGB32) { antiAliasing = 8 }; cam.targetTexture = rtx; cam.Render();
+                                var prv = RenderTexture.active; RenderTexture.active = rtx; var outT = new Texture2D(size, size, TextureFormat.RGBA32, false); outT.ReadPixels(new Rect(0, 0, size, size), 0, 0); outT.Apply(); RenderTexture.active = prv;
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(Main.ShotDir, "asb_render.png"), outT.EncodeToPNG());
+                                cam.targetTexture = null; Object.Destroy(rtx); Object.Destroy(outT); Object.Destroy(root);
+                                log.AppendLine("ICONSHOT " + size + " yaw " + yaw + " pitch " + pitch + " 범위 " + bb.size.ToString("F3"));
+                                break;
+                            }
+                        case "skindbg": Main.SkinDebug = int.Parse(a[1]); goto case "skin";
+                        case "skin":
+                            {
+                                if (a.Length > 5) Main.EmblemGapDeg = float.Parse(a[5], ci);
+                                if (a.Length > 4) { Main.SkinWhite = float.Parse(a[1], ci); Main.SkinSmooth = float.Parse(a[2], ci); Main.SkinGlow = float.Parse(a[3], ci); Main.SkinBump = float.Parse(a[4], ci); }
+                                Main.ResetSkin(); int n = 0;
+                                foreach (var tr in Resources.FindObjectsOfTypeAll<Transform>().Where(x => x.name == Main.ItemName && x.gameObject.scene.IsValid()).ToList()) { Main.ApplySkin(tr.gameObject); n++; }
+                                log.AppendLine("SKIN " + n + " 흰 " + Main.SkinWhite + " 매끈 " + Main.SkinSmooth + " 빛 " + Main.SkinGlow + " 요철 " + Main.SkinBump);
                                 break;
                             }
                         case "icon":
