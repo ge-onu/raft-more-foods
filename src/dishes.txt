@@ -111,7 +111,7 @@ grill.tuna=0.8
 grill.shrimp=1.0
 grill.grilled_shrimp=0.7
 grillrot.shrimp=-90,90,0
-grillrot.grilled_shrimp=0,90,90
+grillrot.grilled_shrimp=15,0,30
 grilllift.tuna=0.012
 # 0.7.35 배부름: food.<재료>=허기,보너스허기,갈증,보너스갈증 (요리 안 하고 먹는 재료·구이)
 food.shrimp=8,0,-5,0
@@ -165,3 +165,6 @@ rot.sugar=0,0,90
 scale.sugar=1.1
 curl.sugar=0,1,0;18,16,22,26,30
 slot.sugar=1.2
+# 0.7.35: 고급 석쇠는 작은 재료 칸이 뒤쪽에 몰려 있어 앞으로 10cm, 칸들 가운데 쪽으로 25% 당김
+grillshift.placeable_cookingstand_food_two=-0.10,0
+grillpull=0.25
