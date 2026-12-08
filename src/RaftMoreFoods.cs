@@ -105,9 +105,9 @@ namespace RaftMoreFoods
 
         // 석쇠 구이: 날 해산물 -> 구운 해산물 (원본 날생선의 구이 결과를 바탕으로)
         // 0.7.35: 석쇠에서 굽지 못하게 한 날 재료(참치: 큰 생선 구이 모양 품질 문제로 사용자 결정 12/05)
-        public static readonly HashSet<string> NoGrill = new HashSet<string> { "tuna" };
+        public static readonly HashSet<string> NoGrill = new HashSet<string>(); // 0.7.35: 통 참치구이 새 모델로 참치 굽기 다시 허용
         // 0.7.35: 월드에서 걷어 내는 아이템(정의는 남겨 저장 파일은 그대로 열림). 월드를 열 때 내 가방과(방장이면) 상자에서 지움
-        public static readonly HashSet<string> Retired = new HashSet<string> { "grilled_tuna" };
+        public static readonly HashSet<string> Retired = new HashSet<string>();
         public static readonly string[][] Grilled = new string[][]
         {
             new[] { "23113", "grilled_squid",   "squid",   "오징어구이", "석쇠에 노릇하게 구운 오징어." },
@@ -2250,10 +2250,53 @@ namespace RaftMoreFoods
             Vector3 r; GrillRot.TryGetValue(id, out r);
             float lift; GrillLift.TryGetValue(id, out lift);
             Vector3 gpos; GrillPos.TryGetValue(id, out gpos);
-            Apply(root, id, m, r, true, gpos);
+            var gslot = root.GetComponentInParent<CookingSlot>(); bool gbig = false;
+            try { var gconns = gslot != null ? Traverse.Create(gslot).Field("itemConnections").GetValue<List<CookItemConnection>>() : null; var gm = gconns != null ? gconns.FirstOrDefault(x => x.rawItem == root || x.cookedItem == root) : null; gbig = gm != null && gm.cookableItem != null && gm.cookableItem.settings_cookable.CookingSlotsRequired > 1; } catch { }
+            Apply(root, id, m, r, true, gbig ? gpos : Vector3.zero);
             Ground(root, lift);
+            if (!gbig) CenterOnGrillRef(root, gpos);
             if (!GrillModels.Any(x => x.Key == root)) GrillModels.Add(new KeyValuePair<GameObject, string>(root, id));
         } // slotlift.<재료>=m (바닥 맞춘 뒤 더 올리기)
+        // 0.7.35: 석쇠 칸의 원래 생선(작은 것 고등어, 큰 것 메기) 가운데에 맞춤. 석쇠 종류마다 원래 자리 모델 가운데가 달라 어긋나던 문제
+        // grillpos.<재료>=x,y,z 는 맞춘 뒤 더 옮기는 값(x 오른쪽, z 앞, 석쇠 칸 기준 cm 아닌 m)
+        static Bounds? MeshWorldBounds(GameObject go, GameObject skip = null)
+        {
+            Bounds bb = new Bounds(); bool any = false;
+            System.Action<Mesh, Transform> add = (msh, tr) => { var lb = msh.bounds; for (int cx = 0; cx < 2; cx++) for (int cy = 0; cy < 2; cy++) for (int cz = 0; cz < 2; cz++) { var p = tr.TransformPoint(new Vector3(cx == 0 ? lb.min.x : lb.max.x, cy == 0 ? lb.min.y : lb.max.y, cz == 0 ? lb.min.z : lb.max.z)); if (!any) { bb = new Bounds(p, Vector3.zero); any = true; } else bb.Encapsulate(p); } };
+            foreach (var f in go.GetComponentsInChildren<MeshFilter>(true)) { if (f.sharedMesh == null || f.GetComponent<Renderer>() == null) continue; add(f.sharedMesh, f.transform); }
+            foreach (var sk in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { if (sk.sharedMesh == null) continue; add(sk.sharedMesh, sk.transform); }
+            return any ? (Bounds?)bb : null;
+        }
+        static void CenterOnGrillRef(GameObject root, Vector3 extra)
+        {
+            try
+            {
+                var slot = root.GetComponentInParent<CookingSlot>(); if (slot == null) return;
+                var conns = Traverse.Create(slot).Field("itemConnections").GetValue<List<CookItemConnection>>(); if (conns == null) return;
+                var mine = conns.FirstOrDefault(x => x.rawItem == root || x.cookedItem == root);
+                bool big = mine != null && mine.cookableItem != null && mine.cookableItem.settings_cookable.CookingSlotsRequired > 1;
+                // 큰 재료(2칸)는 기준 메기가 뼈대 모델이라 위치를 믿을 수 없음 -> 예전 방식(원래 자리 모델 가운데 + grillpos)
+                if (big) return;
+                var refItem = Main.V(big ? "Raw_Catfish" : "Raw_Mackerel");
+                var rc = conns.FirstOrDefault(x => x.cookableItem == refItem); if (rc == null || rc.rawItem == null || rc.rawItem == root) return;
+                Bounds? rb = null; { bool was = rc.rawItem.activeSelf; rc.rawItem.SetActive(true); foreach (var rr in rc.rawItem.GetComponentsInChildren<Renderer>()) { if (!rr.enabled || rr is ParticleSystemRenderer) continue; if (rb == null) rb = rr.bounds; else { var t0 = rb.Value; t0.Encapsulate(rr.bounds); rb = t0; } } rc.rawItem.SetActive(was); }
+                var mb = MeshWorldBounds(root); if (rb == null || mb == null) return;
+                var mf = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => x.sharedMesh != null && x.sharedMesh.name.EndsWith("_fit")); if (mf == null) return;
+                // 앞·오른쪽: 원래 생선이 누운 길이 방향을 좌우로
+                var stand = root.GetComponentInParent<Block>();
+                var rmf = rc.rawItem.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => x.sharedMesh != null);
+                Vector3 right = stand != null ? Vector3.ProjectOnPlane(stand.transform.right, Vector3.up) : Vector3.right;
+                if (rmf != null) { var rs = rmf.sharedMesh.bounds.size; var ax = rs.x >= rs.y && rs.x >= rs.z ? Vector3.right : (rs.y >= rs.z ? Vector3.up : Vector3.forward); var la = Vector3.ProjectOnPlane(rmf.transform.TransformDirection(ax), Vector3.up); if (la.sqrMagnitude > 0.0001f) right = la; }
+                right.Normalize(); if (stand != null && Vector3.Dot(right, stand.transform.right) < 0) right = -right;
+                var fwd = Vector3.Cross(right, Vector3.up).normalized;
+                var d = rb.Value.center - mb.Value.center; d.y = 0;
+                d += right * extra.x + fwd * extra.z + Vector3.up * extra.y;
+                var ld = mf.transform.InverseTransformVector(d);
+                var vs = mf.sharedMesh.vertices; for (int i = 0; i < vs.Length; i++) vs[i] += ld;
+                mf.sharedMesh.vertices = vs; mf.sharedMesh.RecalculateBounds();
+            }
+            catch { }
+        }
         public static void ApplySlot(GameObject root, string id)
         {
             float m; if (!SlotScale.TryGetValue(id, out m)) m = 1f;
@@ -2730,10 +2773,42 @@ namespace RaftMoreFoods
         bool running;
         public static string ShotDir { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_shots"); } }
 
+        bool autoLoading;
+        // 0.7.35 개발용: RMF_dev/autoload.txt(월드 이름)가 있으면 메인 메뉴에서 그 월드를 바로 불러옴(한 번 쓰고 지움)
+        System.Collections.IEnumerator AutoLoad(string world)
+        {
+            autoLoading = true;
+            float until = Time.unscaledTime + 60f; LoadGameBox box = null;
+            while (Time.unscaledTime < until && box == null) { box = Resources.FindObjectsOfTypeAll<LoadGameBox>().FirstOrDefault(x => x.gameObject.scene.IsValid()); if (box == null) yield return new WaitForSecondsRealtime(1f); }
+            if (box == null) { Debug.LogWarning("[RMF] autoload: 불러오기 창 없음"); autoLoading = false; yield break; }
+            yield return new WaitForSecondsRealtime(3f);
+            try { box.Open(); } catch (Exception e) { Debug.LogWarning("[RMF] autoload open " + e.Message); }
+            LoadGame_Selection pick = null; until = Time.unscaledTime + 30f;
+            while (Time.unscaledTime < until && pick == null)
+            {
+                yield return new WaitForSecondsRealtime(1f);
+                var sels = Traverse.Create(box).Field("loadGameSelections").GetValue<List<LoadGame_Selection>>();
+                if (sels != null && sels.Count > 0) pick = sels.FirstOrDefault(x => x != null && x.text_GameName != null && x.text_GameName.text.Trim() == world) ?? (string.IsNullOrEmpty(world) ? sels[0] : null);
+            }
+            if (pick == null) { Debug.LogWarning("[RMF] autoload: 월드 못 찾음 " + world); autoLoading = false; yield break; }
+            try { box.Button_SelectLoad(pick); } catch (Exception e) { Debug.LogWarning("[RMF] autoload select " + e.Message); }
+            yield return new WaitForSecondsRealtime(1f);
+            try { box.Button_LoadGame(); Debug.Log("[RMF] autoload: " + world); } catch (Exception e) { Debug.LogWarning("[RMF] autoload load " + e.Message); }
+            autoLoading = false;
+        }
         void Update()
         {
             if (running || Time.unscaledTime < next) return;
             next = Time.unscaledTime + 1f;
+            try
+            {
+                var ap = System.IO.Path.Combine(Main.DevDir, "autoload.txt");
+                if (!autoLoading && System.IO.File.Exists(ap) && UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenuScene")
+                {
+                    var w = System.IO.File.ReadAllText(ap).Trim(); System.IO.File.Delete(ap); StartCoroutine(AutoLoad(w));
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[RMF] autoload " + e.Message); }
             try
             {
                 var p = System.IO.Path.Combine(Main.DevDir, "cmd.txt");
@@ -2745,6 +2820,7 @@ namespace RaftMoreFoods
             catch (Exception e) { Debug.LogWarning("[RMF_CMD] " + e.Message); }
         }
 
+        System.Collections.IEnumerator QuitSoon() { yield return new WaitForSecondsRealtime(4f); Application.Quit(); }
         System.Collections.IEnumerator Run(string[] lines)
         {
             running = true;
@@ -2898,6 +2974,173 @@ namespace RaftMoreFoods
                             log.AppendLine(Main.CmdDump(a.Skip(1).ToArray()));
                             try { log.AppendLine(System.IO.File.ReadAllText(System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump", "dump.txt"))); } catch { }
                             break;
+                        case "savequit":
+                            {
+                                // 0.7.35 개발용: 저장하고, 다음 실행 때 이 월드를 자동으로 불러오게 표시한 뒤 게임 끄기
+                                ComponentManager<SaveAndLoad>.Value.SaveGame(false);
+                                System.IO.File.WriteAllText(System.IO.Path.Combine(Main.DevDir, "autoload.txt"), SaveAndLoad.CurrentGameFileName ?? "");
+                                log.AppendLine("저장함, 자동 불러오기 " + SaveAndLoad.CurrentGameFileName);
+                                StartCoroutine(QuitSoon());
+                                break;
+                            }
+                        case "fitcheck":
+                            {
+                                // 0.7.35: 석쇠 위 모델을 숫자로 재기. 같은 칸의 원래 생선(작은 것 고등어, 큰 것 메기)과 비교
+                                // 출력: 아래틈(+뜸/-뚫림, cm), 가운데 어긋남(cm), 긴 변(cm, 원래 대비 배), 석쇠 밖으로 나간 길이(cm)
+                                System.Func<GameObject, Bounds?> wb = go => { Bounds b = new Bounds(); bool any = false; foreach (var r in go.GetComponentsInChildren<Renderer>()) { if (!r.enabled || r is ParticleSystemRenderer) continue; if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); } return any ? (Bounds?)b : null; };
+                                var nearSlot = Object.FindObjectsOfType<CookingSlot>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                foreach (var st in new[] { nearSlot != null ? nearSlot.GetComponentInParent<Block_CookingStand>() : null }.Where(x => x != null))
+                                {
+                                    Bounds? grate = null; foreach (var r in st.GetComponentsInChildren<MeshRenderer>()) { if (!r.enabled || r.GetComponentInParent<CookingSlot>() != null) continue; if (grate == null) grate = r.bounds; else { var g0 = grate.Value; g0.Encapsulate(r.bounds); grate = g0; } }
+                                    log.AppendLine("FIT 석쇠 " + st.name + " 칸 " + st.cookingSlots.Length);
+                                    for (int si = 0; si < st.cookingSlots.Length; si++)
+                                    {
+                                        var conns = Traverse.Create(st.cookingSlots[si]).Field("itemConnections").GetValue<List<CookItemConnection>>(); if (conns == null) continue;
+                                        foreach (var cc in conns)
+                                        {
+                                            foreach (var go in new[] { cc.rawItem, cc.cookedItem })
+                                            {
+                                                if (go == null || !go.activeInHierarchy) continue;
+                                                var mb = wb(go); if (mb == null) continue; var m = mb.Value;
+                                                bool big = cc.cookableItem != null && cc.cookableItem.settings_cookable.CookingSlotsRequired > 1;
+                                                var refItem = Main.V(big ? "Raw_Catfish" : "Raw_Mackerel");
+                                                var rc = conns.FirstOrDefault(x => x.cookableItem == refItem);
+                                                Bounds? rb = null;
+                                                if (rc != null && rc.rawItem != null && rc.rawItem != go) { bool was = rc.rawItem.activeSelf; rc.rawItem.SetActive(true); rb = wb(rc.rawItem); rc.rawItem.SetActive(was); }
+                                                var sb2 = new System.Text.StringBuilder("FIT 칸" + si + " " + go.name + ":");
+                                                float len = Mathf.Max(m.size.x, m.size.z) * 100f;
+                                                if (rb != null) { var r0 = rb.Value; float rlen = Mathf.Max(r0.size.x, r0.size.z) * 100f;
+                                                    sb2.Append(" 아래틈 " + ((m.min.y - r0.min.y) * 100f).ToString("F1") + "cm");
+                                                    sb2.Append(" 가운데어긋남 " + (Vector2.Distance(new Vector2(m.center.x, m.center.z), new Vector2(r0.center.x, r0.center.z)) * 100f).ToString("F1") + "cm");
+                                                    sb2.Append(" 긴변 " + len.ToString("F1") + "cm(원래 " + rlen.ToString("F1") + ", " + (len / Mathf.Max(0.1f, rlen)).ToString("F2") + "배)"); }
+                                                else sb2.Append(" 긴변 " + len.ToString("F1") + "cm (비교 생선 없음)");
+                                                sb2.Append(" 높이 " + (m.size.y * 100f).ToString("F1") + "cm"); sb2.Append(" 칸면기준 " + ((m.min.y - st.cookingSlots[si].transform.position.y) * 100f).ToString("F1") + "cm");
+                                                if (grate != null) { var g = grate.Value; float ov = Mathf.Max(0f, g.min.x - m.min.x) + Mathf.Max(0f, m.max.x - g.max.x) + Mathf.Max(0f, g.min.z - m.min.z) + Mathf.Max(0f, m.max.z - g.max.z); sb2.Append(" 밖으로 " + (ov * 100f).ToString("F1") + "cm"); }
+                                                try
+                                                {
+                                                    // 0.7.35: 바닥 칸별 높이(왼/가운데/오른, 앞/뒤: 지금 카메라 기준)와 무게중심 어긋남
+                                                    var camT = Camera.main != null ? Camera.main.transform : player.transform;
+                                                    var rgt = Vector3.ProjectOnPlane(camT.right, Vector3.up).normalized; var fwd = Vector3.ProjectOnPlane(camT.forward, Vector3.up).normalized;
+                                                    var ctr = rb != null ? rb.Value.center : st.cookingSlots[si].transform.position;
+                                                    float baseY = rb != null ? rb.Value.min.y : st.cookingSlots[si].transform.position.y;
+                                                    var pts = new List<Vector3>();
+                                                    foreach (var mf2 in go.GetComponentsInChildren<MeshFilter>()) { try { if (mf2.sharedMesh == null) continue; var rr = mf2.GetComponent<Renderer>(); if (rr == null || !rr.enabled) continue; foreach (var v in mf2.sharedMesh.vertices) pts.Add(mf2.transform.TransformPoint(v)); } catch { } }
+                                                    if (pts.Count > 0)
+                                                    {
+                                                        float minR = float.MaxValue, maxR = float.MinValue, minF = float.MaxValue, maxF = float.MinValue; Vector3 sum = Vector3.zero;
+                                                        foreach (var p in pts) { var d0 = p - ctr; float rr0 = Vector3.Dot(d0, rgt), ff0 = Vector3.Dot(d0, fwd); minR = Mathf.Min(minR, rr0); maxR = Mathf.Max(maxR, rr0); minF = Mathf.Min(minF, ff0); maxF = Mathf.Max(maxF, ff0); sum += p; }
+                                                        var cell = new float[2, 3]; for (int q1 = 0; q1 < 2; q1++) for (int q2 = 0; q2 < 3; q2++) cell[q1, q2] = float.MaxValue;
+                                                        foreach (var p in pts) { var d0 = p - ctr; int ci = Mathf.Clamp((int)((Vector3.Dot(d0, rgt) - minR) / (maxR - minR + 1e-5f) * 3f), 0, 2); int fi = Mathf.Clamp((int)((Vector3.Dot(d0, fwd) - minF) / (maxF - minF + 1e-5f) * 2f), 0, 1); cell[fi, ci] = Mathf.Min(cell[fi, ci], p.y - baseY); }
+                                                        // 칸마다 석쇠(그릴 살) 윗면 높이: 받침 메시 꼭짓점 중 그 칸 안에서, 문어 바닥보다 8cm 넘게 높지 않은 것 중 가장 높은 것
+                                                        var gtop = new float[2, 3]; for (int q1 = 0; q1 < 2; q1++) for (int q2 = 0; q2 < 3; q2++) gtop[q1, q2] = float.MinValue;
+                                                        foreach (var smf in st.GetComponentsInChildren<MeshFilter>())
+                                                        {
+                                                            try
+                                                            {
+                                                                if (smf.sharedMesh == null || !smf.sharedMesh.isReadable || smf.GetComponentInParent<CookingSlot>() != null) continue; var sr = smf.GetComponent<Renderer>(); if (sr == null || !sr.enabled) continue;
+                                                                foreach (var v in smf.sharedMesh.vertices)
+                                                                {
+                                                                    var wp = smf.transform.TransformPoint(v); var d0 = wp - ctr; float rr0 = Vector3.Dot(d0, rgt), ff0 = Vector3.Dot(d0, fwd);
+                                                                    if (rr0 < minR || rr0 > maxR || ff0 < minF || ff0 > maxF) continue;
+                                                                    int ci = Mathf.Clamp((int)((rr0 - minR) / (maxR - minR + 1e-5f) * 3f), 0, 2); int fi = Mathf.Clamp((int)((ff0 - minF) / (maxF - minF + 1e-5f) * 2f), 0, 1);
+                                                                    float hy = wp.y - baseY; if (cell[fi, ci] != float.MaxValue && hy > cell[fi, ci] + 0.08f) continue;
+                                                                    gtop[fi, ci] = Mathf.Max(gtop[fi, ci], hy);
+                                                                }
+                                                            }
+                                                            catch { }
+                                                        }
+                                                        // 꼭짓점을 못 읽는 경우: 부품(렌더러) 상자로 석쇠 판 찾기. 칸 가운데를 덮고 두께 4cm 미만인 부품의 윗면
+                                                        float plateTop = float.MinValue; var partList = new System.Text.StringBuilder();
+                                                        foreach (var pr in st.GetComponentsInChildren<Renderer>())
+                                                        {
+                                                            if (!pr.enabled || pr is ParticleSystemRenderer || pr.GetComponentInParent<CookingSlot>() != null) continue; var pb = pr.bounds;
+                                                            bool covers = pb.min.x <= ctr.x && ctr.x <= pb.max.x && pb.min.z <= ctr.z && ctr.z <= pb.max.z;
+                                                            if (covers) partList.Append(" [" + pr.name + " " + ((pb.min.y - baseY) * 100f).ToString("F1") + "~" + ((pb.max.y - baseY) * 100f).ToString("F1") + "]");
+                                                            if (covers && pb.size.y < 0.04f && pb.max.y - baseY < 0.3f) plateTop = Mathf.Max(plateTop, pb.max.y - baseY);
+                                                        }
+                                                        sb2.Append("\n   칸 위 부품(cm, 기준 대비 아래~위)" + partList.ToString());
+                                                        if (plateTop > float.MinValue) { for (int q1 = 0; q1 < 2; q1++) for (int q2 = 0; q2 < 3; q2++) if (gtop[q1, q2] == float.MinValue) gtop[q1, q2] = plateTop; sb2.Append("\n   석쇠판 윗면 " + (plateTop * 100f).ToString("F1") + "cm"); }
+                                                        System.Func<int, int, string> clr = (f1, c1) => (cell[f1, c1] == float.MaxValue || gtop[f1, c1] == float.MinValue) ? "-" : ((cell[f1, c1] - gtop[f1, c1]) * 100f).ToString("F1");
+                                                        sb2.Append("\n   그릴살 위 여유(cm, -면 박힘) 앞줄 왼 " + clr(0, 0) + " 가 " + clr(0, 1) + " 오 " + clr(0, 2) + " | 뒷줄 왼 " + clr(1, 0) + " 가 " + clr(1, 1) + " 오 " + clr(1, 2));
+                                                        sb2.Append("\n   그릴살 윗면(cm) 앞줄 " + string.Join("/", new[] { 0, 1, 2 }.Select(c1 => gtop[0, c1] == float.MinValue ? "-" : (gtop[0, c1] * 100f).ToString("F1")).ToArray()) + " | 뒷줄 " + string.Join("/", new[] { 0, 1, 2 }.Select(c1 => gtop[1, c1] == float.MinValue ? "-" : (gtop[1, c1] * 100f).ToString("F1")).ToArray()));
+                                                        System.Func<float, string> cm = x => x == float.MaxValue ? "-" : (x * 100f).ToString("F1");
+                                                        var cen = sum / pts.Count; var dc = cen - ctr; var db = m.center - ctr;
+                                                        sb2.Append("\n   무게중심 좌우 " + (Vector3.Dot(dc, rgt) * 100f).ToString("F1") + "cm(+오른쪽) 앞뒤 " + (Vector3.Dot(dc, fwd) * 100f).ToString("F1") + "cm(+뒤) / 상자중심 좌우 " + (Vector3.Dot(db, rgt) * 100f).ToString("F1") + " 앞뒤 " + (Vector3.Dot(db, fwd) * 100f).ToString("F1"));
+                                                        sb2.Append("\n   바닥높이(cm) 앞줄 왼 " + cm(cell[0, 0]) + " 가 " + cm(cell[0, 1]) + " 오 " + cm(cell[0, 2]) + " | 뒷줄 왼 " + cm(cell[1, 0]) + " 가 " + cm(cell[1, 1]) + " 오 " + cm(cell[1, 2]));
+                                                    }
+                                                }
+                                                catch (System.Exception ex) { sb2.Append(" (칸별 측정 실패 " + ex.GetType().Name + ")"); }
+                                                log.AppendLine(sb2.ToString());
+                                            }
+                                        }
+                                    }
+                                }
+                                break;
+                            }
+                        case "savemesh":
+                            {
+                                // 0.7.35: 손에 든 물체 모양을 OBJ로 저장 (읽기 막힌 모델은 그래픽 메모리에서 꺼냄). Meshy 껍질 입히기용
+                                var it = Main.V(a[1]);
+                                var conn = it != null ? player.PlayerItemManager.useItemController.allConnections.FirstOrDefault(x => x.inventoryItem != null && x.inventoryItem.UniqueIndex == it.UniqueIndex) : null;
+                                var dir = System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump"); System.IO.Directory.CreateDirectory(dir);
+                                if (conn == null || conn.obj == null) { log.AppendLine("없음"); break; }
+                                var sb = new System.Text.StringBuilder(); int vbase = 1; int part = 0;
+                                var root = conn.obj.transform;
+                                var parts = new List<KeyValuePair<Transform, Mesh>>();
+                                foreach (var mf in conn.obj.GetComponentsInChildren<MeshFilter>(true)) if (mf.sharedMesh != null && mf.GetComponent<Renderer>() != null) parts.Add(new KeyValuePair<Transform, Mesh>(mf.transform, mf.sharedMesh));
+                                foreach (var sk in conn.obj.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (sk.sharedMesh != null) parts.Add(new KeyValuePair<Transform, Mesh>(sk.transform, sk.sharedMesh));
+                                foreach (var kv in parts)
+                                {
+                                    var rnd = kv.Key.GetComponent<Renderer>(); if (rnd == null || !rnd.enabled || !kv.Key.gameObject.activeInHierarchy) { log.AppendLine("건너뜀(안 보임) " + kv.Value.name); continue; }
+                                    try {
+                                    var mesh = kv.Value; Vector3[] pos; Vector3[] nor = null; Vector2[] uv = null; int[] idx;
+                                    if (mesh.isReadable) { pos = mesh.vertices; nor = mesh.normals; uv = mesh.uv; idx = mesh.triangles; }
+                                    else
+                                    {
+                                        mesh.vertexBufferTarget |= GraphicsBuffer.Target.Raw; mesh.indexBufferTarget |= GraphicsBuffer.Target.Raw;
+                                        int n = mesh.vertexCount; pos = new Vector3[n]; nor = new Vector3[n]; uv = new Vector2[n];
+                                        var bufs = new Dictionary<int, byte[]>(); var strides = new Dictionary<int, int>();
+                                        foreach (var at in mesh.GetVertexAttributes())
+                                        {
+                                            if (!bufs.ContainsKey(at.stream)) { var gb = mesh.GetVertexBuffer(at.stream); var data = new byte[gb.count * gb.stride]; gb.GetData(data); bufs[at.stream] = data; strides[at.stream] = gb.stride; gb.Dispose(); }
+                                        }
+                                        foreach (var at in mesh.GetVertexAttributes())
+                                        {
+                                            if (at.attribute != UnityEngine.Rendering.VertexAttribute.Position && at.attribute != UnityEngine.Rendering.VertexAttribute.Normal && at.attribute != UnityEngine.Rendering.VertexAttribute.TexCoord0) continue;
+                                            var data = bufs[at.stream]; int st = strides[at.stream]; int off = mesh.GetVertexAttributeOffset(at.attribute);
+                                            for (int i = 0; i < n; i++)
+                                            {
+                                                int o = i * st + off; float[] f = new float[at.dimension];
+                                                for (int d = 0; d < at.dimension; d++)
+                                                {
+                                                    if (at.format == UnityEngine.Rendering.VertexAttributeFormat.Float32) f[d] = System.BitConverter.ToSingle(data, o + d * 4);
+                                                    else if (at.format == UnityEngine.Rendering.VertexAttributeFormat.Float16) f[d] = Mathf.HalfToFloat(System.BitConverter.ToUInt16(data, o + d * 2));
+                                                    else if (at.format == UnityEngine.Rendering.VertexAttributeFormat.UNorm16) f[d] = System.BitConverter.ToUInt16(data, o + d * 2) / 65535f;
+                                                    else if (at.format == UnityEngine.Rendering.VertexAttributeFormat.SNorm8) f[d] = ((sbyte)data[o + d]) / 127f;
+                                                    else if (at.format == UnityEngine.Rendering.VertexAttributeFormat.UNorm8) f[d] = data[o + d] / 255f;
+                                                }
+                                                if (at.attribute == UnityEngine.Rendering.VertexAttribute.Position) pos[i] = new Vector3(f[0], f[1], f[2]);
+                                                else if (at.attribute == UnityEngine.Rendering.VertexAttribute.Normal) nor[i] = new Vector3(f[0], f[1], f[2]);
+                                                else uv[i] = new Vector2(f[0], f[1]);
+                                            }
+                                        }
+                                        var ib = mesh.GetIndexBuffer(); var ic = ib.count; idx = new int[ic];
+                                        if (mesh.indexFormat == UnityEngine.Rendering.IndexFormat.UInt16) { var s16 = new ushort[ic]; ib.GetData(s16); for (int i = 0; i < ic; i++) idx[i] = s16[i]; } else ib.GetData(idx);
+                                        ib.Dispose();
+                                        log.AppendLine("그래픽 메모리에서 읽음 " + mesh.name + " " + n + "점 " + string.Join(",", mesh.GetVertexAttributes().Select(x => x.attribute + ":" + x.format + "x" + x.dimension + "@" + x.stream)));
+                                    }
+                                    var tr = kv.Key; sb.AppendLine("o part" + part + "_" + mesh.name);
+                                    foreach (var v in pos) { var w = root.InverseTransformPoint(tr.TransformPoint(v)); sb.AppendLine("v " + (-w.x).ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + w.y.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + w.z.ToString(System.Globalization.CultureInfo.InvariantCulture)); }
+                                    foreach (var t in uv) sb.AppendLine("vt " + t.x.ToString(System.Globalization.CultureInfo.InvariantCulture) + " " + t.y.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                                    for (int i = 0; i + 2 < idx.Length; i += 3) { int x0 = idx[i] + vbase, x1 = idx[i + 1] + vbase, x2 = idx[i + 2] + vbase; sb.AppendLine("f " + x0 + "/" + x0 + " " + x2 + "/" + x2 + " " + x1 + "/" + x1); }
+                                    vbase += pos.Length; part++;
+                                    log.AppendLine("부품 " + mesh.name + " 점 " + pos.Length + " 면 " + idx.Length / 3);
+                                    } catch (Exception pe) { log.AppendLine("부품 실패 " + kv.Value.name + " : " + pe.Message); }
+                                }
+                                var fn = System.IO.Path.Combine(dir, a[1] + ".obj"); System.IO.File.WriteAllText(fn, sb.ToString());
+                                log.AppendLine("SAVEMESH " + fn);
+                                break;
+                            }
                         case "savetex":
                             {
                                 // 손에 든 물체의 모든 재질 텍스처를 그림 파일로 저장 (분석용)

@@ -44,7 +44,7 @@ tunasteak=A thick tuna steak grilled with garlic and potatoes.
 squid=Ingredient. Sometimes caught while fishing without bait. Grill it, or use it in Spicy Stir-fried Squid and Seafood Pancake.
 shrimp=Ingredient. Sometimes caught while fishing without bait. Grill it, or use it in Shrimp Fried Rice, Seafood Pancake and Garlic Butter Shrimp.
 octopus=Ingredient. Rarely caught while fishing without bait. Grill it, or use it in Boiled Octopus.
-tuna=Ingredient. Rarely caught, only with the metal fishing rod and no bait. Too big for the grill. Use it in Tuna Gimbap and Tuna Steak, or eat it raw like sashimi.
+tuna=Ingredient. Rarely caught, only with the metal fishing rod and no bait. Grill it whole on the advanced grill, or use it in Tuna Gimbap and Tuna Steak.
 rice=Ingredient. Found in floating barrels, or grown from rice seeds. Used in Curry Rice, Tuna Gimbap, Rice Ball and Shrimp Fried Rice.
 flour=Ingredient. Found in floating barrels. Used in Seafood Pancake and Hand-torn Noodle Soup.
 laver=Ingredient. Dried seaweed sheets made from 3 Sea Vines (crafting menu). Used in Tuna Gimbap and Rice Ball.
@@ -59,5 +59,5 @@ seed_rice=Seed. Plant it on a crop plot to grow rice. Sometimes found in floatin
 # Grilled
 grilled_squid=Grilled. Squid grilled golden on the grill. Ready to eat.
 grilled_shrimp=Grilled. Whole shrimp grilled on the grill. Ready to eat.
-grilled_octopus=Grilled. Octopus tentacles grilled on the grill. Ready to eat.
-grilled_tuna=Grilled. A thick piece of tuna grilled on the grill. Ready to eat.
+grilled_octopus=Grilled. A whole octopus roasted on the grill. Ready to eat.
+grilled_tuna=Grilled. A whole tuna roasted on the grill. Ready to eat.

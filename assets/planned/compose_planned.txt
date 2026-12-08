@@ -1,0 +1,19 @@
+# 0.11 요리 배치 초안 (2026-12-08 게임 미리보기, 김밥 접시·매운탕 그릇 빌려 확인). 아이템 추가 때 dishes.txt로 옮김
+compose.bulgogi=hp_bulgogi@0,0.03,0,0,145,0,0.2,1,1,1
+compose.creampasta=hp_creampasta@0,0.03,0,0,145,0,0.2,1,1,1
+compose.fishandchips=hp_fishandchips@0,0.03,0,0,145,0,0.2,1,1,1
+compose.jeyuk=hp_jeyuk@0,0.03,0,0,145,0,0.2,1,1,1
+compose.kimchifriedrice=hp_kimchifriedrice@0,0.03,0,0,145,0,0.2,1,1,1
+compose.mandu=hp_mandu@0,0.03,0,0,145,0,0.2,1,1,1
+compose.paella=hp_paella@0,0.03,0,0,145,0,0.2,1,1,1
+compose.porkribs=hp_porkribs@0,0.03,0,0,145,0,0.2,1,1,1
+compose.pudding=hp_pudding@0,0.03,0,0,145,0,0.13,1,1,1
+compose.shrimptempura=hp_shrimptempura@0,0.03,0,0,145,0,0.17,1,1,1
+compose.strawberrycake=hp_strawberrycake@0,0.04,0,0,145,0,0.15,1,1,1
+compose.tangsuyuk=hp_tangsuyuk@0,0.03,0,0,145,0,0.2,1,1,1
+soup.bibimbap=hs_bibimbap!0.55~1~0.985@0,-0.135,0,0,180,0,2.6
+soup.borscht=hs_borscht!0.55~1~0.985@0,-0.135,0,0,180,0,2.6
+soup.kalguksu=hs_kalguksu!0.55~1~0.985@0,-0.135,0,0,180,0,2.6
+soup.tteokbokki=hs_tteokbokki!0.55~1~0.985@0,-0.135,0,0,180,0,2.6
+soup.yeonpotang=hs_yeonpotang!0.55~1~0.985@0,-0.135,0,0,180,0,2.6
+# 새우튀김: 튀김이 한 덩어리처럼 보임 -> 다시 만들기 후보
