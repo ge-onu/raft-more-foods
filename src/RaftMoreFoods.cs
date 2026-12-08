@@ -2219,6 +2219,8 @@ namespace RaftMoreFoods
                 return true;
             }
             if (k.StartsWith("grill.")) { float gv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gv)) GrillScale[k.Substring(6)] = gv; return true; }
+            if (k.StartsWith("grillhead.") || k.StartsWith("grillheadbig.")) { bool bg = k.StartsWith("grillheadbig."); var lv = new List<Vector3>(); foreach (var part in v.Split(';')) { var hp = part.Split(':'); float hy, hd; if (hp.Length == 2 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hy) && float.TryParse(hp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hd)) lv.Add(new Vector3(hd, hy / 100f, 0)); } GrillHeadDeg[(bg ? "big." : "") + k.Substring(bg ? 13 : 10)] = lv; return true; }
+            if (k.StartsWith("grillalign.")) { float ga; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ga)) GrillAlignOff[k.Substring(11)] = ga; return true; }
             if (k.StartsWith("grillsurface.")) { var lv = new List<Vector3>(); foreach (var part in v.Split(';')) { var hp = part.Split(':'); if (hp.Length != 2) continue; var xz = hp[1].Split(','); float hy, hx, hz; if (xz.Length == 2 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hy) && float.TryParse(xz[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hx) && float.TryParse(xz[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hz)) lv.Add(new Vector3(hx / 100f, hy / 100f, hz / 100f)); } GrillSurface[k.Substring(13)] = lv; return true; }
             if (k.StartsWith("grillbigshift.")) { var gq = v.Split(','); float bx, bz; if (gq.Length >= 2 && float.TryParse(gq[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out bx) && float.TryParse(gq[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out bz)) GrillBigShift[k.Substring(14)] = new Vector2(bx, bz); return true; }
             if (k.StartsWith("grillshift.")) { var gp2 = v.Split(','); float sx, sz; if (gp2.Length >= 2 && float.TryParse(gp2[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sx) && float.TryParse(gp2[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out sz)) GrillShift[k.Substring(11)] = new Vector2(sx, sz); return true; }
@@ -2756,6 +2758,70 @@ namespace RaftMoreFoods
             var bc = s.GetComponent<BoxCollider>();
             return st.InverseTransformPoint(bc != null ? s.transform.TransformPoint(bc.center) : s.transform.position);
         }
+        public static readonly Dictionary<string, List<Vector3>> GrillHeadDeg = new Dictionary<string, List<Vector3>>(); // x=각도, y=층 높이(m)
+        public static readonly Dictionary<string, float> GrillAlignOff = new Dictionary<string, float>();
+        public static string LastAlign = "";
+        // 원래 게임 고등어(Raw_Mackerel)가 이 칸에서 머리를 두는 각도(조리대 블록 기준, 0=+x 90=+z). 정점을 읽을 수 있으면 꼬리 쪽 치우침으로 머리를 찾고, 못 읽으면 긴 축 + 방향
+        public static bool MackerelHeadDeg(CookingSlot slot, Transform st, out float deg, out string how, string fish = "Raw_Mackerel")
+        {
+            deg = 0; how = "";
+            var cn = Traverse.Create(slot).Field("itemConnections").GetValue<List<CookItemConnection>>(); if (cn == null) return false;
+            var mc = cn.FirstOrDefault(x => x.cookableItem != null && x.cookableItem.UniqueName == fish && x.rawItem != null && x.rawItem.GetComponentInChildren<Renderer>(true) != null); if (mc == null || mc.rawItem == null) return false;
+            var mf = mc.rawItem.GetComponentsInChildren<MeshFilter>(true).Where(x => x.sharedMesh != null).OrderByDescending(x => x.sharedMesh.bounds.size.sqrMagnitude).FirstOrDefault();
+            Mesh mesh = mf != null ? mf.sharedMesh : null; Transform mt = mf != null ? mf.transform : null;
+            if (mesh == null) { var sk = mc.rawItem.GetComponentInChildren<SkinnedMeshRenderer>(true); if (sk == null || sk.sharedMesh == null) return false; mesh = sk.sharedMesh; mt = sk.transform; }
+            if (mesh.isReadable)
+            {
+                var vw = mesh.vertices; var tri = mesh.triangles; double W = 0, cx = 0, cz = 0; var cs = new List<KeyValuePair<double, Vector2>>();
+                for (int i = 0; i + 2 < tri.Length; i += 3)
+                {
+                    var p0 = st.InverseTransformPoint(mt.TransformPoint(vw[tri[i]])); var p1 = st.InverseTransformPoint(mt.TransformPoint(vw[tri[i + 1]])); var p2 = st.InverseTransformPoint(mt.TransformPoint(vw[tri[i + 2]]));
+                    double ar = System.Math.Abs((p1.x - p0.x) * (p2.z - p0.z) - (p2.x - p0.x) * (p1.z - p0.z)) * 0.5; if (ar <= 0) continue;
+                    var cc = new Vector2((p0.x + p1.x + p2.x) / 3f, (p0.z + p1.z + p2.z) / 3f); cs.Add(new KeyValuePair<double, Vector2>(ar, cc)); W += ar; cx += ar * cc.x; cz += ar * cc.y;
+                }
+                if (W > 1e-9)
+                {
+                    cx /= W; cz /= W; double sxx = 0, szz = 0, sxz = 0; foreach (var kv in cs) { double dx = kv.Value.x - cx, dz = kv.Value.y - cz; sxx += kv.Key * dx * dx; szz += kv.Key * dz * dz; sxz += kv.Key * dx * dz; }
+                    double th = 0.5 * System.Math.Atan2(2 * sxz, sxx - szz); double ux = System.Math.Cos(th), uz = System.Math.Sin(th);
+                    double m3 = 0; foreach (var kv in cs) { double d = (kv.Value.x - cx) * ux + (kv.Value.y - cz) * uz; m3 += kv.Key * d * d * d; }
+                    if (m3 > 0) { ux = -ux; uz = -uz; }
+                    deg = (float)(System.Math.Atan2(uz, ux) * 180 / System.Math.PI); how = "정점"; return true;
+                }
+            }
+            var bs = mesh.bounds.size; Vector3 ax = bs.x >= bs.y && bs.x >= bs.z ? Vector3.right : (bs.y >= bs.z ? Vector3.up : Vector3.forward);
+            var la = st.InverseTransformDirection(mt.TransformDirection(ax)); deg = Mathf.Atan2(la.z, la.x) * Mathf.Rad2Deg; how = "긴축"; return true;
+        }
+        static void RotateFootprint(MeshFilter mf, Transform st, float headDeg)
+        {
+            var mesh = mf.sharedMesh; var vw = mesh.vertices; var tri = mesh.triangles; var nm = mesh.normals;
+            var pl = new Vector3[vw.Length]; for (int i = 0; i < vw.Length; i++) pl[i] = st.InverseTransformPoint(mf.transform.TransformPoint(vw[i]));
+            double W = 0, cx = 0, cz = 0; var cs = new List<KeyValuePair<double, Vector2>>();
+            for (int i = 0; i + 2 < tri.Length; i += 3)
+            {
+                var p0 = pl[tri[i]]; var p1 = pl[tri[i + 1]]; var p2 = pl[tri[i + 2]];
+                double ar = System.Math.Abs((p1.x - p0.x) * (p2.z - p0.z) - (p2.x - p0.x) * (p1.z - p0.z)) * 0.5; if (ar <= 0) continue;
+                var c = new Vector2((p0.x + p1.x + p2.x) / 3f, (p0.z + p1.z + p2.z) / 3f); cs.Add(new KeyValuePair<double, Vector2>(ar, c)); W += ar; cx += ar * c.x; cz += ar * c.y;
+            }
+            if (W <= 1e-9) return; cx /= W; cz /= W;
+            double sxx = 0, szz = 0, sxz = 0; foreach (var kv in cs) { double dx = kv.Value.x - cx, dz = kv.Value.y - cz; sxx += kv.Key * dx * dx; szz += kv.Key * dz * dz; sxz += kv.Key * dx * dz; }
+            double th = 0.5 * System.Math.Atan2(2 * sxz, sxx - szz); double ux = System.Math.Cos(th), uz = System.Math.Sin(th);
+            double tr = sxx + szz, det = sxx * szz - sxz * sxz, disc = System.Math.Sqrt(System.Math.Max(0, tr * tr / 4 - det)); double l1 = tr / 2 + disc, l2 = System.Math.Max(1e-12, tr / 2 - disc);
+            if (System.Math.Sqrt(l1 / l2) < 1.25) { LastAlign = "둥근 모양이라 그대로"; return; }
+            // 가는 꼬리(더듬이·꼬리·다리) 쪽으로 치우침(3차 모멘트) -> 굵은 쪽은 반대
+            double m3 = 0; foreach (var kv in cs) { double d = (kv.Value.x - cx) * ux + (kv.Value.y - cz) * uz; m3 += kv.Key * d * d * d; }
+            if (m3 > 0) { ux = -ux; uz = -uz; }
+            double cur = System.Math.Atan2(uz, ux); double want = headDeg * System.Math.PI / 180.0; double dlt = want - cur;
+            double co = System.Math.Cos(dlt), si = System.Math.Sin(dlt);
+            LastAlign = "긴축/짧은축 " + System.Math.Sqrt(l1 / l2).ToString("0.00") + " 돌림 " + (dlt * 180 / System.Math.PI).ToString("0");
+            for (int i = 0; i < vw.Length; i++)
+            {
+                double dx = pl[i].x - cx, dz = pl[i].z - cz;
+                var np = new Vector3((float)(cx + dx * co - dz * si), pl[i].y, (float)(cz + dx * si + dz * co));
+                vw[i] = mf.transform.InverseTransformPoint(st.TransformPoint(np));
+                if (nm != null && i < nm.Length) { var nl = st.InverseTransformDirection(mf.transform.TransformDirection(nm[i])); nm[i] = mf.transform.InverseTransformDirection(st.TransformDirection(new Vector3((float)(nl.x * co - nl.z * si), nl.y, (float)(nl.x * si + nl.z * co)))).normalized; }
+            }
+            mesh.vertices = vw; if (nm != null && nm.Length == vw.Length) mesh.normals = nm; mesh.RecalculateBounds();
+        }
         public static bool CenterOnSurface(GameObject root, bool big)
         {
             try
@@ -2771,6 +2837,21 @@ namespace RaftMoreFoods
                 { var best = sl.OrderBy(v => Mathf.Abs(v.y - mine.y)).First(); if (Mathf.Abs(best.y - mine.y) < 0.1f) surf = new Vector3(best.x, cen.y, best.z); }
                 var target = big ? surf : surf + (mine - cen);
                 var mf = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => x.sharedMesh != null && x.sharedMesh.name.EndsWith("_fit")); if (mf == null) return false;
+                // 0.7.35: 방향 맞추기. 위에서 본 모양의 긴 축과 굵은 쪽(머리·몸통)을 찾아, 굵은 쪽이 grillhead(작은 재료)/grillheadbig(큰 재료) 각도를 보게 돌림
+                // 각도는 조리대 블록 기준(0=+x, 90=+z), 층마다 "높이cm:각도;..." . 둥근 재료(긴 축/짧은 축 < 1.25)와 grillalign.<재료>=0 은 그대로
+                string sname = stand.name.Replace("(Clone)", "").Trim().ToLowerInvariant(); List<Vector3> hl; float alignOn;
+                string rid = root.name.StartsWith("RMF_") ? root.name.Substring(4).Replace("_raw", "").Replace("_cooked", "") : "";
+                if (GrillHeadDeg.TryGetValue((big ? "big." : "") + sname, out hl) && hl.Count > 0 && !(GrillAlignOff.TryGetValue(rid, out alignOn) && alignOn == 0f))
+                {
+                    var bh = hl.OrderBy(v => Mathf.Abs(v.y - mine.y)).First();
+                    if (Mathf.Abs(bh.y - mine.y) < 0.1f)
+                    {
+                        float hd = bh.x; string how;
+                        if (hd >= 999f) { bool got = false; if (big) { foreach (var lv2 in stand.cookingSlots) if (lv2 != null && MackerelHeadDeg(lv2, st, out hd, out how, "Raw_Salmon")) { got = true; break; } } else got = MackerelHeadDeg(slot, st, out hd, out how); if (!got) hd = 90f; }
+                        if (GrillAlignOff.TryGetValue(rid, out alignOn) && alignOn != 0f && alignOn != 1f) hd += alignOn;
+                        RotateFootprint(mf, st, hd);
+                    }
+                }
                 // 위에서 본 모양의 넓이 가중 가운데(눈에 보이는 무게 중심). 더듬이·다리처럼 가는 부분은 넓이가 작아 거의 무시됨
                 var vw = mf.sharedMesh.vertices; var tri = mf.sharedMesh.triangles;
                 var pl = new Vector3[vw.Length]; for (int i = 0; i < vw.Length; i++) pl[i] = st.InverseTransformPoint(mf.transform.TransformPoint(vw[i]));
@@ -2903,8 +2984,9 @@ namespace RaftMoreFoods
                     {
                         // 0.7.35: 석쇠는 종류마다 앞뒤·좌우 축이 달라서, 같은 칸의 원래 생선이 누운 길이 방향을 좌우로 삼고
                         // 그에 수직을 앞으로 삼음. 석쇠 종류별 차이는 grillyaw.<석쇠 이름>=각도 하나로만 보정
-                        var la = Vector3.ProjectOnPlane(mf.transform.TransformDirection(taxis), Vector3.up);
-                        if (la.sqrMagnitude < 0.0001f) la = Vector3.ProjectOnPlane(table.transform.right, Vector3.up);
+                        // 0.7.35: 칸마다 원래 고등어 방향이 달라 재료 방향이 칸마다 달랐음 -> 조리대 블록 x축으로 통일 (방향은 CenterOnSurface가 다시 맞춤)
+                        var la = Vector3.ProjectOnPlane(table.transform.right, Vector3.up);
+                        if (la.sqrMagnitude < 0.0001f) la = Vector3.ProjectOnPlane(mf.transform.TransformDirection(taxis), Vector3.up);
                         la.Normalize();
                         float gy; GrillYaw.TryGetValue(table.name.Replace("(Clone)", "").Trim().ToLowerInvariant(), out gy);
                         fwd = Quaternion.AngleAxis(gy, Vector3.up) * Vector3.Cross(la, Vector3.up);
@@ -3619,6 +3701,51 @@ namespace RaftMoreFoods
                                 cam10.targetTexture = null; Object.Destroy(rt10); Object.Destroy(tx10); Object.Destroy(cg10);
                                 foreach (var o in hidden10) o.SetActive(true);
                                 log.AppendLine("TOPSHOT " + a[2] + " " + st10.name + " 가운데=" + a[3] + "," + a[4] + " 높이=" + a[5] + " 폭=" + (w10 * 100).ToString("0"));
+                                break;
+                            }
+                        case "fishhead":
+                            {
+                                var sl13 = Object.FindObjectsOfType<Block_CookingStand>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
+                                var st13 = sl13[int.Parse(a[1])];
+                                for (int i13 = 0; i13 < st13.cookingSlots.Length; i13++) { float d13; string h13; bool ok13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out d13, out h13); float s13; string hs13; bool oks13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out s13, out hs13, "Raw_Salmon"); log.AppendLine("FISH 칸" + i13 + " 고등어 " + (ok13 ? d13.ToString("0") + "도 " + h13 : "없음") + " / 연어 " + (oks13 ? s13.ToString("0") + "도 " + hs13 : "없음")); }
+                                break;
+                            }
+                        case "standshow":
+                            {
+                                // standshow <번호> <칸0재료,칸1재료,...|x> [cooked] : 그 조리대 칸 모양만 바꿔 보여 줌(칸 자료는 그대로). restore 로 원래대로
+                                var sl11 = Object.FindObjectsOfType<Block_CookingStand>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
+                                var st11 = sl11[int.Parse(a[1])];
+                                if (a[2] == "restore") { log.AppendLine("SHOW 원래대로는 게임 다시 불러오기로 (칸 자료는 바뀌지 않음)"); break; }
+                                var nm11 = a[2].Split(','); bool ck11 = a.Length > 3 && a[3] == "cooked";
+                                for (int i11 = 0; i11 < st11.cookingSlots.Length; i11++)
+                                {
+                                    var cn11 = Traverse.Create(st11.cookingSlots[i11]).Field("itemConnections").GetValue<List<CookItemConnection>>(); if (cn11 == null) continue;
+                                    foreach (var c in cn11) { if (c.rawItem != null) c.rawItem.SetActive(false); if (c.cookedItem != null) c.cookedItem.SetActive(false); }
+                                    if (i11 >= nm11.Length || nm11[i11] == "x") continue;
+                                    var w11 = Main.V("RMF_" + nm11[i11]) ?? Main.V(nm11[i11]); var cc11 = cn11.FirstOrDefault(c => c.cookableItem == w11);
+                                    if (cc11 != null) { var o = ck11 ? cc11.cookedItem : cc11.rawItem; if (o != null) o.SetActive(true); }
+                                }
+                                log.AppendLine("SHOW " + st11.name + " " + a[2] + (ck11 ? " cooked" : ""));
+                                break;
+                            }
+                        case "standcam":
+                            {
+                                // standcam <번호> <파일> <앞쪽각도(블록 기준, 0=+x 90=+z)> <거리cm> <높이cm> [가운데x,z cm] : 사람이 서는 쪽에서 원근 사진 1280x720
+                                var sl12 = Object.FindObjectsOfType<Block_CookingStand>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
+                                var st12 = sl12[int.Parse(a[1])]; var tt12 = st12.transform;
+                                float fd = float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) * Mathf.Deg2Rad, ds = float.Parse(a[4], System.Globalization.CultureInfo.InvariantCulture) / 100f, hg = float.Parse(a[5], System.Globalization.CultureInfo.InvariantCulture) / 100f;
+                                Vector3 cen12 = Vector3.zero; foreach (var s in st12.cookingSlots) { var bc = s.GetComponent<BoxCollider>(); cen12 += tt12.InverseTransformPoint(bc != null ? s.transform.TransformPoint(bc.center) : s.transform.position); } cen12 /= Mathf.Max(1, st12.cookingSlots.Length);
+                                if (a.Length > 6) { var xz = a[6].Split(','); cen12.x = float.Parse(xz[0], System.Globalization.CultureInfo.InvariantCulture) / 100f; cen12.z = float.Parse(xz[1], System.Globalization.CultureInfo.InvariantCulture) / 100f; }
+                                var eye = cen12 + new Vector3(Mathf.Cos(fd), 0, Mathf.Sin(fd)) * ds + Vector3.up * hg;
+                                var cg12 = new GameObject("RMF_StandCam"); var cam12 = cg12.AddComponent<Camera>(); cam12.fieldOfView = 55f; cam12.nearClipPlane = 0.02f; cam12.farClipPlane = 50f; cam12.enabled = false;
+                                cg12.transform.position = tt12.TransformPoint(eye); cg12.transform.LookAt(tt12.TransformPoint(cen12), tt12.up);
+                                bool hid12 = false; var pr = player.currentModel != null ? player.currentModel.GetComponentsInChildren<Renderer>() : new Renderer[0]; foreach (var r in pr) if (r.enabled) { r.enabled = false; hid12 = true; }
+                                var rt12 = new RenderTexture(1280, 720, 24); cam12.targetTexture = rt12; cam12.Render();
+                                if (hid12) foreach (var r in pr) r.enabled = true;
+                                var prev12 = RenderTexture.active; RenderTexture.active = rt12; var tx12 = new Texture2D(1280, 720, TextureFormat.RGB24, false); tx12.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); tx12.Apply(); RenderTexture.active = prev12;
+                                System.IO.Directory.CreateDirectory(ShotDir); System.IO.File.WriteAllBytes(System.IO.Path.Combine(ShotDir, a[2] + ".png"), tx12.EncodeToPNG());
+                                cam12.targetTexture = null; Object.Destroy(rt12); Object.Destroy(tx12); Object.Destroy(cg12);
+                                log.AppendLine("STANDCAM " + a[2]);
                                 break;
                             }
                         case "invlist":
@@ -4529,7 +4656,7 @@ namespace RaftMoreFoods
         {
             try
             {
-                Models.TplOverride.Clear(); Models.Curl.Clear(); Models.SlotRot.Clear(); Models.SlotLift.Clear(); Models.GrillScale.Clear(); Models.GrillRot.Clear(); Models.GrillLift.Clear(); Models.GrillPos.Clear(); Models.SlotPos.Clear(); Models.TexFx.Clear(); Models.GrillYaw.Clear(); Models.GrillShift.Clear(); Models.GrillBigShift.Clear(); Models.GrillSurface.Clear();
+                Models.TplOverride.Clear(); Models.Curl.Clear(); Models.SlotRot.Clear(); Models.SlotLift.Clear(); Models.GrillScale.Clear(); Models.GrillRot.Clear(); Models.GrillLift.Clear(); Models.GrillPos.Clear(); Models.SlotPos.Clear(); Models.TexFx.Clear(); Models.GrillYaw.Clear(); Models.GrillShift.Clear(); Models.GrillBigShift.Clear(); Models.GrillSurface.Clear(); Models.GrillHeadDeg.Clear(); Models.GrillAlignOff.Clear();
                 var b = Main.Embedded("dishes.txt");
                 if (b == null) return;
                 foreach (var raw in System.Text.Encoding.UTF8.GetString(b).Split('\n'))
