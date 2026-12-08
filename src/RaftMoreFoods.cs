@@ -2219,6 +2219,9 @@ namespace RaftMoreFoods
                 return true;
             }
             if (k.StartsWith("grill.")) { float gv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out gv)) GrillScale[k.Substring(6)] = gv; return true; }
+            if (k.StartsWith("grillheadi.")) { var lv = new List<Vector3>(); foreach (var part in v.Split(';')) { var hp = part.Split(':'); float hy, hd; if (hp.Length == 2 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hy) && float.TryParse(hp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hd)) lv.Add(new Vector3(hd, hy / 100f, 0)); else if (hp.Length == 1 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hd)) lv.Add(new Vector3(hd, -1f, 0)); } GrillHeadDeg["i." + k.Substring(11)] = lv; return true; }
+            if (k.StartsWith("grillmodel.")) { GrillModelAlias[k.Substring(11)] = v.Trim(); return true; }
+            if (k.StartsWith("grilltophead.")) { float th; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out th)) GrillTopHead[k.Substring(13)] = th; return true; }
             if (k.StartsWith("grillhead.") || k.StartsWith("grillheadbig.")) { bool bg = k.StartsWith("grillheadbig."); var lv = new List<Vector3>(); foreach (var part in v.Split(';')) { var hp = part.Split(':'); float hy, hd; if (hp.Length == 2 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hy) && float.TryParse(hp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hd)) lv.Add(new Vector3(hd, hy / 100f, 0)); } GrillHeadDeg[(bg ? "big." : "") + k.Substring(bg ? 13 : 10)] = lv; return true; }
             if (k.StartsWith("grillalign.")) { float ga; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out ga)) GrillAlignOff[k.Substring(11)] = ga; return true; }
             if (k.StartsWith("grillsurface.")) { var lv = new List<Vector3>(); foreach (var part in v.Split(';')) { var hp = part.Split(':'); if (hp.Length != 2) continue; var xz = hp[1].Split(','); float hy, hx, hz; if (xz.Length == 2 && float.TryParse(hp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hy) && float.TryParse(xz[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hx) && float.TryParse(xz[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hz)) lv.Add(new Vector3(hx / 100f, hy / 100f, hz / 100f)); } GrillSurface[k.Substring(13)] = lv; return true; }
@@ -2720,10 +2723,12 @@ namespace RaftMoreFoods
             Vector3 gpos; GrillPos.TryGetValue(id, out gpos);
             var gslot = root.GetComponentInParent<CookingSlot>(); bool gbig = false;
             try { var gconns = gslot != null ? Traverse.Create(gslot).Field("itemConnections").GetValue<List<CookItemConnection>>() : null; var gm = gconns != null ? gconns.FirstOrDefault(x => x.rawItem == root || x.cookedItem == root) : null; gbig = gm != null && gm.cookableItem != null && gm.cookableItem.settings_cookable.CookingSlotsRequired > 1; } catch { }
-            Apply(root, id, m, r, true, Vector3.zero);
+            // grillmodel.<재료>=<다른 모델 id> : 석쇠 위에서만 다른 모델을 빌려 씀(예: 구운새우 = 날새우 모양 + 익은 색 texfx)
+            string gmid; if (!GrillModelAlias.TryGetValue(id, out gmid)) gmid = id;
+            Apply(root, gmid, m, r, true, Vector3.zero);
             Ground(root, lift);
             // 0.7.35: 조리 면(석쇠·판) 가운데에 모델 정점 상자의 가운데를 정확히 맞춤 (grillsurface.<조리대>, 없으면 칸 충돌체 가운데)
-            if (!CenterOnSurface(root, gbig)) { if (!gbig) CenterOnGrillRef(root, gpos); }
+            if (!CenterOnSurface(root, gbig, id)) { if (!gbig) CenterOnGrillRef(root, gpos); }
             else if (false)
             {
                 // grillbigshift.<석쇠 이름>=x,z : 큰 재료(2칸)를 그 석쇠에서만 블록 기준으로 더 옮김(m). 석쇠마다 원래 메기 자리가 달라서
@@ -2760,6 +2765,8 @@ namespace RaftMoreFoods
         }
         public static readonly Dictionary<string, List<Vector3>> GrillHeadDeg = new Dictionary<string, List<Vector3>>(); // x=각도, y=층 높이(m)
         public static readonly Dictionary<string, float> GrillAlignOff = new Dictionary<string, float>();
+        public static readonly Dictionary<string, float> GrillTopHead = new Dictionary<string, float>();
+        public static readonly Dictionary<string, string> GrillModelAlias = new Dictionary<string, string>();
         public static string LastAlign = "";
         // 원래 게임 고등어(Raw_Mackerel)가 이 칸에서 머리를 두는 각도(조리대 블록 기준, 0=+x 90=+z). 정점을 읽을 수 있으면 꼬리 쪽 치우침으로 머리를 찾고, 못 읽으면 긴 축 + 방향
         public static bool MackerelHeadDeg(CookingSlot slot, Transform st, out float deg, out string how, string fish = "Raw_Mackerel")
@@ -2791,7 +2798,7 @@ namespace RaftMoreFoods
             var bs = mesh.bounds.size; Vector3 ax = bs.x >= bs.y && bs.x >= bs.z ? Vector3.right : (bs.y >= bs.z ? Vector3.up : Vector3.forward);
             var la = st.InverseTransformDirection(mt.TransformDirection(ax)); deg = Mathf.Atan2(la.z, la.x) * Mathf.Rad2Deg; how = "긴축"; return true;
         }
-        static void RotateFootprint(MeshFilter mf, Transform st, float headDeg)
+        static void RotateFootprint(MeshFilter mf, Transform st, float headDeg, bool topHead = false)
         {
             var mesh = mf.sharedMesh; var vw = mesh.vertices; var tri = mesh.triangles; var nm = mesh.normals;
             var pl = new Vector3[vw.Length]; for (int i = 0; i < vw.Length; i++) pl[i] = st.InverseTransformPoint(mf.transform.TransformPoint(vw[i]));
@@ -2806,10 +2813,15 @@ namespace RaftMoreFoods
             double sxx = 0, szz = 0, sxz = 0; foreach (var kv in cs) { double dx = kv.Value.x - cx, dz = kv.Value.y - cz; sxx += kv.Key * dx * dx; szz += kv.Key * dz * dz; sxz += kv.Key * dx * dz; }
             double th = 0.5 * System.Math.Atan2(2 * sxz, sxx - szz); double ux = System.Math.Cos(th), uz = System.Math.Sin(th);
             double tr = sxx + szz, det = sxx * szz - sxz * sxz, disc = System.Math.Sqrt(System.Math.Max(0, tr * tr / 4 - det)); double l1 = tr / 2 + disc, l2 = System.Math.Max(1e-12, tr / 2 - disc);
-            if (System.Math.Sqrt(l1 / l2) < 1.25) { LastAlign = "둥근 모양이라 그대로"; return; }
+            if (topHead)
+            {
+                var ys = pl.Select(p => p.y).OrderByDescending(y => y).ToList(); float yc = ys[Mathf.Clamp((int)(ys.Count * 0.15f), 0, ys.Count - 1)];
+                double hx = 0, hz = 0; int hn = 0; foreach (var p in pl) if (p.y >= yc) { hx += p.x; hz += p.z; hn++; }
+                if (hn > 0) { ux = hx / hn - cx; uz = hz / hn - cz; double ln = System.Math.Sqrt(ux * ux + uz * uz); if (ln > 1e-6) { ux /= ln; uz /= ln; l1 = 4; l2 = 1; } }
+            }
+            else if (System.Math.Sqrt(l1 / l2) < 1.25) { LastAlign = "둥근 모양이라 그대로"; return; }
             // 가는 꼬리(더듬이·꼬리·다리) 쪽으로 치우침(3차 모멘트) -> 굵은 쪽은 반대
-            double m3 = 0; foreach (var kv in cs) { double d = (kv.Value.x - cx) * ux + (kv.Value.y - cz) * uz; m3 += kv.Key * d * d * d; }
-            if (m3 > 0) { ux = -ux; uz = -uz; }
+            if (!topHead) { double m3 = 0; foreach (var kv in cs) { double d = (kv.Value.x - cx) * ux + (kv.Value.y - cz) * uz; m3 += kv.Key * d * d * d; } if (m3 > 0) { ux = -ux; uz = -uz; } }
             double cur = System.Math.Atan2(uz, ux); double want = headDeg * System.Math.PI / 180.0; double dlt = want - cur;
             double co = System.Math.Cos(dlt), si = System.Math.Sin(dlt);
             LastAlign = "긴축/짧은축 " + System.Math.Sqrt(l1 / l2).ToString("0.00") + " 돌림 " + (dlt * 180 / System.Math.PI).ToString("0");
@@ -2822,7 +2834,7 @@ namespace RaftMoreFoods
             }
             mesh.vertices = vw; if (nm != null && nm.Length == vw.Length) mesh.normals = nm; mesh.RecalculateBounds();
         }
-        public static bool CenterOnSurface(GameObject root, bool big)
+        public static bool CenterOnSurface(GameObject root, bool big, string gid = "")
         {
             try
             {
@@ -2841,7 +2853,13 @@ namespace RaftMoreFoods
                 // 각도는 조리대 블록 기준(0=+x, 90=+z), 층마다 "높이cm:각도;..." . 둥근 재료(긴 축/짧은 축 < 1.25)와 grillalign.<재료>=0 은 그대로
                 string sname = stand.name.Replace("(Clone)", "").Trim().ToLowerInvariant(); List<Vector3> hl; float alignOn;
                 string rid = root.name.StartsWith("RMF_") ? root.name.Substring(4).Replace("_raw", "").Replace("_cooked", "") : "";
-                if (GrillHeadDeg.TryGetValue((big ? "big." : "") + sname, out hl) && hl.Count > 0 && !(GrillAlignOff.TryGetValue(rid, out alignOn) && alignOn == 0f))
+                List<Vector3> hi;
+                if (!string.IsNullOrEmpty(gid) && (GrillHeadDeg.TryGetValue("i." + gid + "." + sname, out hi) || GrillHeadDeg.TryGetValue("i." + gid + ".*", out hi)) && hi.Count > 0)
+                {
+                    var bi = hi.OrderBy(v => Mathf.Abs(v.y - mine.y)).First();
+                    if (bi.y < 0 || Mathf.Abs(bi.y - mine.y) < 0.1f) { float tm; RotateFootprint(mf, st, bi.x, GrillTopHead.TryGetValue(gid, out tm) && tm != 0f); }
+                }
+                else if (GrillHeadDeg.TryGetValue((big ? "big." : "") + sname, out hl) && hl.Count > 0 && !(GrillAlignOff.TryGetValue(rid, out alignOn) && alignOn == 0f))
                 {
                     var bh = hl.OrderBy(v => Mathf.Abs(v.y - mine.y)).First();
                     if (Mathf.Abs(bh.y - mine.y) < 0.1f)
@@ -3707,7 +3725,7 @@ namespace RaftMoreFoods
                             {
                                 var sl13 = Object.FindObjectsOfType<Block_CookingStand>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
                                 var st13 = sl13[int.Parse(a[1])];
-                                for (int i13 = 0; i13 < st13.cookingSlots.Length; i13++) { float d13; string h13; bool ok13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out d13, out h13); float s13; string hs13; bool oks13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out s13, out hs13, "Raw_Salmon"); log.AppendLine("FISH 칸" + i13 + " 고등어 " + (ok13 ? d13.ToString("0") + "도 " + h13 : "없음") + " / 연어 " + (oks13 ? s13.ToString("0") + "도 " + hs13 : "없음")); }
+                                for (int i13 = 0; i13 < st13.cookingSlots.Length; i13++) { float d13; string h13; bool ok13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out d13, out h13); float s13; string hs13; bool oks13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out s13, out hs13, "Raw_Salmon"); float cf13; string hc13; bool okc13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out cf13, out hc13, "Raw_Catfish"); log.AppendLine("FISH 칸" + i13 + " 메기 " + (okc13 ? cf13.ToString("0") + "도" : "없음") + " 고등어 " + (ok13 ? d13.ToString("0") + "도 " + h13 : "없음") + " / 연어 " + (oks13 ? s13.ToString("0") + "도 " + hs13 : "없음")); }
                                 break;
                             }
                         case "standshow":
@@ -4656,7 +4674,7 @@ namespace RaftMoreFoods
         {
             try
             {
-                Models.TplOverride.Clear(); Models.Curl.Clear(); Models.SlotRot.Clear(); Models.SlotLift.Clear(); Models.GrillScale.Clear(); Models.GrillRot.Clear(); Models.GrillLift.Clear(); Models.GrillPos.Clear(); Models.SlotPos.Clear(); Models.TexFx.Clear(); Models.GrillYaw.Clear(); Models.GrillShift.Clear(); Models.GrillBigShift.Clear(); Models.GrillSurface.Clear(); Models.GrillHeadDeg.Clear(); Models.GrillAlignOff.Clear();
+                Models.TplOverride.Clear(); Models.Curl.Clear(); Models.SlotRot.Clear(); Models.SlotLift.Clear(); Models.GrillScale.Clear(); Models.GrillRot.Clear(); Models.GrillLift.Clear(); Models.GrillPos.Clear(); Models.SlotPos.Clear(); Models.TexFx.Clear(); Models.GrillYaw.Clear(); Models.GrillShift.Clear(); Models.GrillBigShift.Clear(); Models.GrillSurface.Clear(); Models.GrillHeadDeg.Clear(); Models.GrillAlignOff.Clear(); Models.GrillTopHead.Clear(); Models.GrillModelAlias.Clear();
                 var b = Main.Embedded("dishes.txt");
                 if (b == null) return;
                 foreach (var raw in System.Text.Encoding.UTF8.GetString(b).Split('\n'))

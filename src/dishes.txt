@@ -109,9 +109,13 @@ grill.octopus=0.45
 grill.grilled_octopus=0.45
 grill.tuna=0.8
 grill.shrimp=1.0
-grill.grilled_shrimp=0.7
+grill.grilled_shrimp=1.0
+# (구운새우 이전 값: grill.grilled_shrimp=0.7)
 grillrot.shrimp=-90,90,0
-grillrot.grilled_shrimp=15,0,30
+# 2026-12-09 사용자: 구운새우도 날새우처럼 누운 자세 -> 석쇠에서만 날새우 모양 + 익은 주황색(크레딧 없음). 되돌리기: 아래 3줄 지우고 grillrot.grilled_shrimp=15,0,30
+grillmodel.grilled_shrimp=grilled_shrimp_grill
+texfx.grilled_shrimp_grill=shrimp;#E8602C;0.65;0.3;1.05;0
+grillrot.grilled_shrimp=-90,90,0
 grilllift.tuna=0.012
 # 0.7.35 배부름: food.<재료>=허기,보너스허기,갈증,보너스갈증 (요리 안 하고 먹는 재료·구이)
 food.shrimp=8,0,-5,0
@@ -171,5 +175,18 @@ grillsurface.placeable_cookingstand_food_electric=81:0,2.5;105:0,-37
 grillhead.placeable_cookingstand_food_one_wall=34:999
 grillhead.placeable_cookingstand_food_two=87:999
 grillhead.placeable_cookingstand_food_electric=81:999;105:999
-grillheadbig.placeable_cookingstand_food_two=87:999
-grillheadbig.placeable_cookingstand_food_electric=81:999;105:999
+grillheadbig.placeable_cookingstand_food_two=87:115
+grillheadbig.placeable_cookingstand_food_electric=81:23;105:163
+# 재료별 덮어쓰기(2026-12-09 사용자): 화로 날새우 B(0), 구운새우 날새우처럼 누워 0, 구운오징어 A(180). 문어는 가장 높은 부분(머리)을 머리로 보고 오른쪽 위(45)
+# 문어 "머리 오른쪽 위, 눈 왼쪽 아래"는 서서 보는 방향 기준: 전기그릴은 +z 쪽에서 봄(오른쪽=-x, 먼쪽=-z) -> 225, 석쇠는 -x 쪽에서 봄(오른쪽=-z, 먼쪽=+x) -> 315
+# 큰 재료(참치)는 원래 메기 각도: 석쇠 115, 전기 아래 23, 위 163 (fishhead로 측정)
+grillheadi.shrimp.placeable_cookingstand_food_one_wall=0
+grillheadi.grilled_shrimp.placeable_cookingstand_food_one_wall=0
+grillheadi.grilled_squid.placeable_cookingstand_food_one_wall=180
+grillheadi.squid.placeable_cookingstand_food_one_wall=180
+grilltophead.octopus=1
+grilltophead.grilled_octopus=1
+grillheadi.octopus.placeable_cookingstand_food_two=315
+grillheadi.octopus.placeable_cookingstand_food_electric=225
+grillheadi.grilled_octopus.placeable_cookingstand_food_two=315
+grillheadi.grilled_octopus.placeable_cookingstand_food_electric=225
