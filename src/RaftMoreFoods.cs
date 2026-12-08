@@ -3591,6 +3591,15 @@ namespace RaftMoreFoods
                                 { try { Traverse.Create(rp2).Method("PickupBlock", bk).GetValue(); rc2++; } catch (Exception re) { log.AppendLine("거두기 오류 " + re.Message); } }
                                 log.AppendLine("REMOVED " + rc2); wait = 1f; break;
                             }
+                        case "journal":
+                            {
+                                var ch = ComponentManager<CanvasHelper>.Value;
+                                var nb = Object.FindObjectsOfType<NoteBookUI>().FirstOrDefault(x => Traverse.Create(x).Field("player").GetValue<Network_Player>() == player);
+                                bool wantOpen = !(a.Length > 1 && a[1] == "close");
+                                if (nb != null && nb.isDisplayed != wantOpen) nb.ToggleBookActivity();
+                                log.AppendLine("JOURNAL 수첩=" + (nb != null) );
+                                log.AppendLine("JOURNAL 메뉴=" + CanvasHelper.ActiveMenu); wait = 0.8f; break;
+                            }
                         case "trapup": RmfTrap.ForceUp = a.Length < 2 || a[1] != "off"; log.AppendLine("TRAP 끌어올림=" + RmfTrap.ForceUp); break;
                         case "removetrap":
                             {
@@ -4027,6 +4036,7 @@ namespace RaftMoreFoods
                             }
                         case "showgrill":
                         case "grillcam":
+                        case "grillinfo":
                             {
                                 // 0.7.35: 가장 가까운 석쇠 칸들: showgrill squid,shrimp [cooked] / grillcam 파일이름 [거리] [높이]
                                 var gslots = Object.FindObjectsOfType<CookingSlot>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
@@ -4047,6 +4057,32 @@ namespace RaftMoreFoods
                                     }
                                     break;
                                 }
+                                if (a[0] == "grillinfo")
+                                {
+                                    // 석쇠 칸마다: 칸 위치, 원래 고등어(작은 생선) 가운데, 지금 켜진 음식 가운데 (석쇠 블록 기준 cm)
+                                    var stb = first.GetComponentInParent<Block>(); var stt = stb != null ? stb.transform : first.transform;
+                                    log.AppendLine("GINFO 석쇠 " + (stb != null ? stb.buildableItem.UniqueName : "?"));
+                                    System.Func<Vector3, string> P = w => { var l = stt.InverseTransformPoint(w) * 100f; return "(" + l.x.ToString("0") + "," + l.y.ToString("0") + "," + l.z.ToString("0") + ")"; };
+                                    foreach (var rnd in stt.GetComponentsInChildren<Renderer>()) if (rnd.enabled && rnd.GetComponentInParent<CookingSlot>() == null) log.AppendLine("GINFO 몸통 " + rnd.name + " 가운데=" + P(rnd.bounds.center) + " 크기=" + (rnd.bounds.size * 100).ToString("0"));
+                                    for (int gi = 0; gi < group.Count; gi++)
+                                    {
+                                        var conns3 = Traverse.Create(group[gi]).Field("itemConnections").GetValue<List<CookItemConnection>>(); if (conns3 == null) continue;
+                                        string gline = "GINFO 칸" + gi + " 위치=" + P(group[gi].transform.position);
+                                        foreach (var c in conns3)
+                                        {
+                                            if (c.cookableItem == null || c.rawItem == null) continue;
+                                            bool isRef = c.cookableItem.UniqueName == "Raw_Mackerel";
+                                            bool on = c.rawItem.activeInHierarchy || (c.cookedItem != null && c.cookedItem.activeInHierarchy);
+                                            if (!isRef && !on) continue;
+                                            var o = c.rawItem.activeInHierarchy || isRef ? c.rawItem : c.cookedItem; bool was = o.activeSelf; o.SetActive(true);
+                                            Bounds fb = new Bounds(); bool fa = false; foreach (var r in o.GetComponentsInChildren<Renderer>()) { if (!fa) { fb = r.bounds; fa = true; } else fb.Encapsulate(r.bounds); }
+                                            o.SetActive(was);
+                                            if (fa) gline += " | " + c.cookableItem.UniqueName + " 가운데=" + P(fb.center) + " 크기=" + (fb.size * 100).ToString("0");
+                                        }
+                                        log.AppendLine(gline);
+                                    }
+                                    break;
+                                }
                                 var gcen = Vector3.zero; foreach (var g in group) gcen += g.transform.position; gcen /= group.Count;
                                 float gd = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 0.8f;
                                 float gh = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 0.6f;
@@ -4056,7 +4092,23 @@ namespace RaftMoreFoods
                                 var ggo = new GameObject("RMF_GrillCam"); var gcam = ggo.AddComponent<Camera>();
                                 gcam.transform.position = gcen - gf * gd + Vector3.up * gh; gcam.transform.LookAt(gcen);
                                 gcam.fieldOfView = 40f; gcam.nearClipPlane = 0.02f; gcam.cullingMask = ~(1 << 5);
+                                if (a.Length > 5 && a[5] == "top") { gcam.transform.position = gcen + Vector3.up * gh + gf * 0.05f; gcam.transform.LookAt(gcen); }
+                                // 내 몸·손이 가리지 않게 촬영하는 동안 잠깐 숨김
+                                var hideR = player.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToList(); foreach (var r in hideR) r.enabled = false;
+                                // 칸 가운데와 음식 가운데의 차이(가로 cm), 음식 바닥 높이
+                                foreach (var g in group)
+                                {
+                                    var conns2 = Traverse.Create(g).Field("itemConnections").GetValue<List<CookItemConnection>>(); if (conns2 == null) continue;
+                                    foreach (var c in conns2) foreach (var o in new[] { c.rawItem, c.cookedItem })
+                                    {
+                                        if (o == null || !o.activeInHierarchy) continue;
+                                        Bounds fb = new Bounds(); bool fa = false; foreach (var r in o.GetComponentsInChildren<Renderer>()) { if (!fa) { fb = r.bounds; fa = true; } else fb.Encapsulate(r.bounds); }
+                                        if (!fa) continue; var off = fb.center - g.transform.position;
+                                        log.AppendLine("GRILLFOOD " + o.name + " 칸과 차이 x=" + (off.x * 100).ToString("0") + " z=" + (off.z * 100).ToString("0") + "cm 바닥=" + ((fb.min.y - g.transform.position.y) * 100).ToString("0.0") + "cm 크기=" + (fb.size * 100).ToString("0"));
+                                    }
+                                }
                                 var grt = new RenderTexture(1280, 720, 24); gcam.targetTexture = grt; gcam.Render();
+                                foreach (var r in hideR) if (r != null) r.enabled = true;
                                 var gprev = RenderTexture.active; RenderTexture.active = grt;
                                 var gtx = new Texture2D(1280, 720, TextureFormat.RGB24, false); gtx.ReadPixels(new Rect(0, 0, 1280, 720), 0, 0); gtx.Apply();
                                 RenderTexture.active = gprev; gcam.targetTexture = null;
@@ -5863,8 +5915,24 @@ namespace RaftMoreFoods
         static bool Ko { get { return Main.Lang("1", "0") == "1"; } }
         static string L(string ko, string en) { return Main.Lang(ko, en); }
 
+        GUIStyle journalBtn;
         void OnGUI()
         {
+            // T 수첩(Journal)이 열려 있으면 오른쪽 위에 '요리 도감' 버튼
+            if (!open && Dex.On && CanvasHelper.ActiveMenu == MenuType.Journal)
+            {
+                try
+                {
+                    Styles();
+                    if (journalBtn == null) { journalBtn = new GUIStyle(GUI.skin.button) { fontSize = 18, fontStyle = FontStyle.Bold }; journalBtn.normal.background = bgSel; journalBtn.hover.background = bgTab; journalBtn.normal.textColor = journalBtn.hover.textColor = Color.white; }
+                    if (GUI.Button(new Rect(Screen.width - 250, 24, 220, 44), L("요리 도감 (", "Cookbook (") + Hotkey + ")", journalBtn))
+                    {
+                        try { var me = RAPI.GetLocalPlayer(); var nb = Object.FindObjectsOfType<NoteBookUI>().FirstOrDefault(x => Traverse.Create(x).Field("player").GetValue<Network_Player>() == me); if (nb != null && nb.isDisplayed) nb.ToggleBookActivity(); } catch { }
+                        if (!open) Toggle();
+                    }
+                }
+                catch { }
+            }
             if (!open || !Dex.On) return;
             try
             {
