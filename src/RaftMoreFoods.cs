@@ -974,6 +974,68 @@ namespace RaftMoreFoods
                 "요리 도감에서 모드 요리를 33% 맛보면 받는 장식이에요. 바닥이나 선반에 놓을 수 있어요.", "Reward for tasting 33% of the mod dishes in the cookbook. Place it as a decoration.");
             CreateDecor("trophy_apron", 23301, "trophy_apron", 0.42f, "앞치마 트로피", "Apron Trophy",
                 "요리 도감에서 모드 요리를 66% 맛보면 받는 장식이에요. 바닥이나 선반에 놓을 수 있어요.", "Reward for tasting 66% of the mod dishes in the cookbook. Place it as a decoration.");
+            CreateDiamondRod();
+        }
+        // 0.9 도감 100% 보상: 다이아 낚싯대(23302). 원래 금속 낚싯대를 복제해 손 모양은 그대로 빌리고(낚시 기능 포함) 청록 광택 색만 입힘. 닳지 않음(Patch_DiamondRod)
+        void CreateDiamondRod()
+        {
+            var tpl = V("FishingRod_Metal");
+            if (tpl == null) { RmfSafe.Missing("FishingRod_Metal", "diamondrod"); return; }
+            var item = CloneItem(tpl, 23302, "RMF_diamondrod");
+            SetName(item, "다이아 낚싯대", "Diamond Fishing Rod",
+                "요리 도감을 100% 채우면 받는 낚싯대예요. 금속 낚싯대처럼 낚이고, 아무리 써도 닳지 않아요.", "Reward for completing the cookbook. Fishes like a metal rod and never wears out.");
+            var ic = Icon("diamondrod"); if (ic == null) ic = DiamondSprite(tpl.settings_Inventory.Sprite); if (ic != null) item.settings_Inventory.Sprite = ic;
+            Traverse.Create(item.settings_recipe).Field("craftingCategory").SetValue(CraftingCategory.Nothing);
+            Traverse.Create(item.settings_recipe).Field("learnedFromBeginning").SetValue(false);
+            item.settings_recipe.NewCost = new CostMultiple[0];
+            heldSpecs.Add(new HeldSpec() { item = item, template = tpl });
+            newItems["diamondrod"] = item; newItems["trophy_diamondrod"] = item;
+            RAPI.RegisterItem(item);
+        }
+        public static readonly Color DiamondColor = new Color(0.55f, 0.95f, 1f);
+        // 원래 아이콘을 복사해 청록으로 물들임(원래 그림은 읽을 수 없어 화면 버퍼로 옮겨 읽음)
+        Sprite DiamondSprite(Sprite sp)
+        {
+            try
+            {
+                if (sp == null) return null;
+                var r = sp.textureRect; var src = sp.texture;
+                var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32);
+                Graphics.Blit(src, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
+                var t = new Texture2D((int)r.width, (int)r.height, TextureFormat.RGBA32, false);
+                t.ReadPixels(new Rect(r.x, r.y, r.width, r.height), 0, 0); t.Apply(); RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+                var px = t.GetPixels();
+                for (int i = 0; i < px.Length; i++)
+                {
+                    var c = px[i]; if (c.a < 0.05f) continue;
+                    float g = c.r * 0.3f + c.g * 0.59f + c.b * 0.11f;
+                    var d = new Color(DiamondColor.r * (0.35f + g), DiamondColor.g * (0.35f + g), DiamondColor.b * (0.35f + g), c.a);
+                    px[i] = Color.Lerp(c, d, 0.7f);
+                }
+                t.SetPixels(px); t.Apply(); created.Add(t);
+                var ns = Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), sp.pixelsPerUnit); created.Add(ns);
+                return ns;
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 다이아 아이콘 실패: " + e.Message); return null; }
+        }
+        // 손에 든 낚싯대 모양을 청록 광택으로 (복제본 재질만 바꿈, 원래 금속 낚싯대는 그대로)
+        public static void DiamondTint(GameObject o)
+        {
+            if (o == null) return;
+            foreach (var r in o.GetComponentsInChildren<Renderer>(true))
+            {
+                if (r is LineRenderer || r is ParticleSystemRenderer || r is TrailRenderer) continue;
+                var ms = r.materials;
+                foreach (var m in ms)
+                {
+                    if (m == null) continue;
+                    if (m.HasProperty("_Color")) m.color = Color.Lerp(m.color, DiamondColor, 0.75f);
+                    if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.9f);
+                    if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 0.6f);
+                    if (m.HasProperty("_EmissionColor")) { m.EnableKeyword("_EMISSION"); m.SetColor("_EmissionColor", new Color(0.04f, 0.16f, 0.2f)); }
+                }
+                r.materials = ms;
+            }
         }
         void CreateDecor(string id, int index, string glbName, float height, string ko, string en, string dko, string den)
         {
@@ -3726,6 +3788,29 @@ namespace RaftMoreFoods
                                 var sl13 = Object.FindObjectsOfType<Block_CookingStand>().OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).ToList();
                                 var st13 = sl13[int.Parse(a[1])];
                                 for (int i13 = 0; i13 < st13.cookingSlots.Length; i13++) { float d13; string h13; bool ok13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out d13, out h13); float s13; string hs13; bool oks13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out s13, out hs13, "Raw_Salmon"); float cf13; string hc13; bool okc13 = Models.MackerelHeadDeg(st13.cookingSlots[i13], st13.transform, out cf13, out hc13, "Raw_Catfish"); log.AppendLine("FISH 칸" + i13 + " 메기 " + (okc13 ? cf13.ToString("0") + "도" : "없음") + " 고등어 " + (ok13 ? d13.ToString("0") + "도 " + h13 : "없음") + " / 연어 " + (oks13 ? s13.ToString("0") + "도 " + hs13 : "없음")); }
+                                break;
+                            }
+                        case "hotswap":
+                            {
+                                // hotswap <아이템이름> <단축칸 0~9> : 가방의 그 아이템과 단축칸 내용을 서로 바꾸고 그 칸을 손에 듦 (다시 하면 원래대로)
+                                var inv14 = player.Inventory as PlayerInventory; int hs14 = int.Parse(a[2]);
+                                Slot rs14 = null; for (int i14 = 0; i14 < 60; i14++) { Slot s; try { s = inv14.GetSlot(i14); } catch { break; } if (s != null && !s.IsEmpty && s.itemInstance.baseItem.UniqueName == a[1]) { rs14 = s; break; } }
+                                var hs = inv14.GetSlot(hs14);
+                                if (rs14 == null || hs == null) { log.AppendLine("HOTSWAP 못찾음 " + a[1]); break; }
+                                if (rs14 != hs) { var t1 = hs.itemInstance; var t2 = rs14.itemInstance; hs.itemInstance = t2; rs14.itemInstance = t1; hs.RefreshComponents(); rs14.RefreshComponents(); }
+                                inv14.hotbar.SetSelectedSlotIndex(hs14); inv14.hotbar.ReselectCurrentSlot();
+                                log.AppendLine("HOTSWAP 칸" + hs14 + " = " + (hs.IsEmpty ? "빈칸" : hs.itemInstance.baseItem.UniqueName + " 남은=" + hs.itemInstance.Uses + "/" + hs.itemInstance.baseItem.MaxUses));
+                                break;
+                            }
+                        case "durtest":
+                            {
+                                // durtest [횟수] : 손에 든 도구의 내구도를 게임 함수로 깎아 보고 전후 비교 (다이아 낚싯대 확인용)
+                                var inv15 = player.Inventory as PlayerInventory; var it15 = inv15.GetSelectedHotbarItem(); int n15 = a.Length > 1 ? int.Parse(a[1]) : 3;
+                                if (it15 == null || it15.baseItem == null) { log.AppendLine("DUR 손에 든 것 없음"); break; }
+                                if (it15.baseItem.UniqueName != "RMF_diamondrod") { log.AppendLine("DUR 다이아 낚싯대가 아니라 안 함: " + it15.baseItem.UniqueName); break; }
+                                int u0 = it15.Uses; bool br = false; for (int i15 = 0; i15 < n15; i15++) br |= inv15.RemoveDurabillityFromHotSlot(1);
+                                var it15b = inv15.GetSelectedHotbarItem();
+                                log.AppendLine("DUR " + it15.baseItem.UniqueName + " " + u0 + " -> " + (it15b != null ? it15b.Uses.ToString() : "없음") + " 부러짐=" + br + " 최대=" + it15.baseItem.MaxUses);
                                 break;
                             }
                         case "standshow":
@@ -6706,6 +6791,22 @@ namespace RaftMoreFoods
         }
     }
 
+    // 0.9: 다이아 낚싯대는 닳지 않음 (false = 부러지지 않음, 사용 횟수도 줄이지 않음)
+    [HarmonyPatch(typeof(PlayerInventory), "RemoveDurabillityFromHotSlot")]
+    static class Patch_DiamondRod
+    {
+        static bool Prefix(PlayerInventory __instance, ref bool __result)
+        {
+            try
+            {
+                var it = __instance.GetSelectedHotbarItem();
+                if (it != null && it.baseItem != null && it.baseItem.UniqueName == "RMF_diamondrod") { __result = false; return false; }
+            }
+            catch { }
+            return true;
+        }
+    }
+
     // 손에 드는 모습: 비슷한 원본 아이템의 모습을 복제 (2단계에서 새 모델로 교체 예정)
     [HarmonyPatch(typeof(Network_Player), "Start")]
     static class Patch_HeldItems
@@ -6749,12 +6850,15 @@ namespace RaftMoreFoods
                 if (src == null || src.obj == null) { Fallback(controller, dict, spec, null); continue; }
                 var obj = Object.Instantiate(src.obj, src.obj.transform.parent, false);
                 obj.name = spec.item.UniqueName;
+                if (spec.item.UniqueName == "RMF_diamondrod") Main.DiamondTint(obj);
                 obj.SetActive(false);
                 // 3인칭 동작은 원본 이름(예: Raw_Herring)으로 위치를 움직이므로, 복제본은 원본의 위치·회전을 매 프레임 따라감
                 var fol = obj.AddComponent<RmfFollow>();
                 fol.src = src.obj.transform;
                 fol.id = spec.item.UniqueName.StartsWith("RMF_") ? spec.item.UniqueName.Substring(4) : spec.item.UniqueName;
                 fol.snap = Models.DefaultSnap.Contains(fol.id);
+                // 0.9: 다이아 낚싯대는 원래 낚싯대와 같은 자리·같은 부모라 따라가기 없이 그대로 둠(음식용 손바닥 맞춤이 낚싯대를 밀어냄)
+                bool rodLike = spec.item.UniqueName == "RMF_diamondrod"; if (rodLike) Object.DestroyImmediate(fol);
                 var extra = new List<GameObject>();
                 if (src.objs != null)
                     foreach (var o in src.objs)
@@ -6770,7 +6874,7 @@ namespace RaftMoreFoods
                                 extra.Add(oc);
                                 continue;
                             }
-                            oc.AddComponent<RmfFollow>().src = o.transform;
+                            if (!rodLike) oc.AddComponent<RmfFollow>().src = o.transform; else Main.DiamondTint(oc);
                             if (spec.isDish && oc.GetComponentInChildren<ParticleSystem>(true) != null)
                                 oc.AddComponent<RmfSteam>();
                             extra.Add(oc);
