@@ -360,8 +360,16 @@ namespace RaftMoreFoods
         public static Dictionary<CookingRecipeType, List<Item_Base>> neededIngredients = new Dictionary<CookingRecipeType, List<Item_Base>>();
         public static List<CustomCrop> crops = new List<CustomCrop>();
         public static List<CustomCrop> islandCrops = new List<CustomCrop>();
-        public static bool Feature(string name) { try { return System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_" + name)); } catch { return false; } }
-        public static bool Farm08 { get { try { return System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_farm08")); } catch { return false; } } }
+        static readonly Dictionary<string, bool> featureCache = new Dictionary<string, bool>();
+        // 개발 중 기능: 개발 폴더(RMF_dev)에 feature_<이름> 파일이 있을 때만 켜짐. 시작 때 한 번 확인(reload 명령으로 다시 확인)
+        public static bool Feature(string name)
+        {
+            bool b; if (featureCache.TryGetValue(name, out b)) return b;
+            try { b = System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_" + name)); } catch { b = false; }
+            featureCache[name] = b; return b;
+        }
+        public static void ResetFeatures() { featureCache.Clear(); }
+        public static bool Farm08 { get { return Feature("farm08"); } }
         static readonly Dictionary<int, bool> otherCropCache = new Dictionary<int, bool>();
         // 다른 모드(Cultivation 등)가 같은 재료를 이미 심을 수 있게 했으면 이 모드는 그 작물을 등록하지 않음(같은 재료가 두 번 심기는 문제 방지)
         public static bool IslandActive(CustomCrop c)
@@ -372,11 +380,17 @@ namespace RaftMoreFoods
             {
                 other = Resources.FindObjectsOfTypeAll<Plant>().Any(p => p != null && p.item != null && p.item.UniqueIndex == c.seed.UniqueIndex && !p.name.StartsWith("RMF_"));
                 otherCropCache[c.seed.UniqueIndex] = other;
-                if (other) Debug.Log("[RaftMoreFoods] " + c.seed.UniqueName + " 은 다른 모드 작물이 있어 등록하지 않음");
+                if (other) { Debug.Log("[RaftMoreFoods] " + c.seed.UniqueName + " 은 다른 모드 작물이 있어 등록하지 않음"); skippedCrops.Add(c.seed.settings_Inventory.DisplayName); }
             }
             return !other;
         }
         public static IEnumerable<CustomCrop> ActiveCrops() { return crops.Concat(islandCrops.Where(IslandActive)); }
+        public static readonly List<string> skippedCrops = new List<string>(); static bool skippedNotified;
+        public static void NotifySkipped()
+        {
+            if (skippedNotified || skippedCrops.Count == 0) return; skippedNotified = true;
+            RmfSafe.Notify(Lang("Raft More Foods: 다른 모드가 이미 심게 해 주는 작물은 겹치지 않게 건너뛰었어요 (" + string.Join(", ", skippedCrops.Distinct().ToArray()) + ").", "Raft More Foods: crops another mod already lets you plant were skipped to avoid duplicates (" + string.Join(", ", skippedCrops.Distinct().ToArray()) + ")."), 12);
+        }
         static readonly Dictionary<string, Sprite> sprites = new Dictionary<string, Sprite>();
 
         public class HeldSpec
@@ -434,6 +448,7 @@ namespace RaftMoreFoods
                     created.Add(watcher);
                     DevReload();
                 });
+            Step("cookbook", () => { if (Dex.On) { var dg = new GameObject("RMF_Dex"); DontDestroyOnLoad(dg); dg.AddComponent<RmfDexUI>(); created.Add(dg); } });
             Step("recipes", Patch_CookingRecipes.Inject);
             Step("recipe loot", RecipeLoot.InjectAllLoaded);
             Step("localize", () =>
@@ -1532,6 +1547,7 @@ namespace RaftMoreFoods
                     else if (k == "platesub") { float hv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out hv)) PlateRelief.PlateSub = (int)hv; }
                     else if (k.StartsWith("flat.")) { float fv; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out fv)) Models.FlatScale[k.Substring(5)] = fv; }
                     else if (k.StartsWith("anim.")) Models.ApplyAnim(k.Substring(5), v);
+                    else if (k == "dexkey") { try { RmfDexUI.Hotkey = (KeyCode)Enum.Parse(typeof(KeyCode), v, true); } catch { } }
                     else if (k.StartsWith("wild.")) { var wp = v.Split(','); float w0, w1, w2; if (wp.Length == 3 && float.TryParse(wp[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w0) && float.TryParse(wp[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w1) && float.TryParse(wp[2], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out w2)) Models.WildTune[k.Substring(5)] = new Vector3(w0, w1, w2); }
                     else if (Models.ParseExtra(k, v)) { }
                     else if (k == "palmlerp") { float pl; if (float.TryParse(v, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out pl)) RmfFollow.PalmLerp = pl; }
@@ -3172,7 +3188,7 @@ namespace RaftMoreFoods
                         case "wait":
                             wait = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); break;
                         case "reload":
-                            log.AppendLine(Main.DevReload()); wait = 0.5f; break;
+                            Main.ResetFeatures(); log.AppendLine(Main.DevReload()); wait = 0.5f; break;
                         case "fingers":
                             log.AppendLine(RmfFollow.FingerInfo(player));
                             break;
@@ -3276,6 +3292,42 @@ namespace RaftMoreFoods
                                 foreach (var r in Main.newRecipes.Where(x => x.Result != null && (a.Length < 2 || x.Result.UniqueName.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0)))
                                     log.AppendLine("RR " + r.Result.UniqueName + " #" + r.RecipeIndex + " " + r.RecipeType + " 인분=" + r.Portions + " 재료=" + string.Join(" + ", r.RecipeCost.Select(c => string.Join("|", c.items.Select(i => i.UniqueName).ToArray()) + "x" + c.amount).ToArray()));
                                 Item_Base sg; if (Main.newItems.TryGetValue("sugar", out sg)) log.AppendLine("SUGAR 만들기=" + string.Join(",", sg.settings_recipe.NewCost.Select(c => string.Join("|", c.items.Select(i => i.UniqueName).ToArray()) + "x" + c.amount).ToArray()) + " 분류=" + sg.settings_recipe.CraftingCategory + " 처음부터=" + sg.settings_recipe.LearnedFromBeginning);
+                                break;
+                            }
+                        case "dex":
+                            {
+                                // dex [open|close|reset] : 도감 창 열고 닫기(점검용)
+                                string op = a.Length > 1 ? a[1] : "toggle";
+                                if (op == "open" && !RmfDexUI.open) RmfDexUI.Toggle(); else if (op == "close" && RmfDexUI.open) RmfDexUI.Toggle(); else if (op == "toggle") RmfDexUI.Toggle();
+                                else if (op == "tab" && a.Length > 2) RmfDexUI.SetTab(int.Parse(a[2]), a.Length > 3 ? int.Parse(a[3]) : -1);
+                                else if (op == "pick" && a.Length > 2) { var pot = Data.Dishes.Where(d => d.station == "pot").Select(d => d.id).ToList(); int ix = pot.IndexOf(a[2]); if (ix >= 0) RmfDexUI.SetTab(0, ix); else { var ju = Data.Dishes.Where(d => d.station == "juicer").Select(d => d.id).ToList(); RmfDexUI.SetTab(1, ju.IndexOf(a[2])); } }
+                                Dex.Ensure();
+                                log.AppendLine("DEX 열림=" + RmfDexUI.open + " 앎=" + Dex.Known.Count + " 맛봄=" + Dex.TastedCount() + "/" + Data.Dishes.Length + " 본재료=" + Dex.Seen.Count + " 만든=" + string.Join(",", Dex.Cooked.Select(kv => kv.Key + ":" + kv.Value).ToArray()) + " 보상=" + string.Join(",", Dex.Rewards.ToArray()));
+                                wait = 0.6f; break;
+                            }
+                        case "cooktest":
+                            {
+                                // cooktest <요리> : 가장 가까운 빈 냄비에서 '조리 끝' 함수만 실제로 불러 도감 '만든 횟수'가 오르는지 확인. 끝나면 냄비를 비움
+                                var pot = Object.FindObjectsOfType<CookingTable>().Where(x => x.cookingType == CookingRecipeType.CookingPot).OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                var want = Main.V("RMF_" + a[1]);
+                                var rc = want == null ? null : Resources.FindObjectsOfTypeAll<SO_CookingTable_Recipe>().FirstOrDefault(x => x.Result == want);
+                                if (pot == null || rc == null) { log.AppendLine("COOKTEST 냄비 또는 레시피 없음"); break; }
+                                var tr = Traverse.Create(pot);
+                                if (tr.Field("currentRecipe").GetValue<SO_CookingTable_Recipe>() != null) { log.AppendLine("COOKTEST 냄비가 비어 있지 않아 건너뜀"); break; }
+                                int before; Dex.Cooked.TryGetValue(a[1], out before);
+                                tr.Field("currentRecipe").SetValue(rc);
+                                try { tr.Method("FinishCooking").GetValue(); } catch (Exception ce) { log.AppendLine("COOKTEST 호출 오류 " + ce.Message); }
+                                tr.Field("finishedPortions").SetValue(0u); tr.Field("currentRecipe").SetValue(null);
+                                try { tr.Field("finishedModel").GetValue<GameObject>().SetActive(false); tr.Field("gooModel").GetValue<GameObject>().SetActive(false); } catch { }
+                                int after; Dex.Cooked.TryGetValue(a[1], out after);
+                                log.AppendLine("COOKTEST " + a[1] + " 만든 횟수 " + before + " -> " + after);
+                                wait = 1f; break;
+                            }
+                        case "consume":
+                            {
+                                // consume <아이템> : 실제 먹기 함수로 먹기(점검용, 가방에서 빼지 않음)
+                                var ci2 = Main.V(a[1]) ?? Main.V("RMF_" + a[1]);
+                                if (ci2 != null) { player.Stats.Consume(ci2); log.AppendLine("먹음 " + ci2.UniqueName); }
                                 break;
                             }
                         case "rewild": Models.Rewild(); log.AppendLine("rewild"); break;
@@ -3696,7 +3748,9 @@ namespace RaftMoreFoods
                                 var gcen = Vector3.zero; foreach (var g in group) gcen += g.transform.position; gcen /= group.Count;
                                 float gd = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 0.8f;
                                 float gh = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 0.6f;
-                                var gf = player.Camera != null ? player.Camera.transform.forward : player.transform.forward; gf.y = 0; gf.Normalize();
+                                // 플레이어에서 석쇠 쪽을 보는 방향(뚜껑에 가리지 않게). a[4]=좌우로 돌리기(도)
+                                var gf = gcen - player.transform.position; gf.y = 0; if (gf.sqrMagnitude < 0.01f) gf = player.transform.forward; gf.Normalize();
+                                if (a.Length > 4) gf = Quaternion.Euler(0, float.Parse(a[4], System.Globalization.CultureInfo.InvariantCulture), 0) * gf;
                                 var ggo = new GameObject("RMF_GrillCam"); var gcam = ggo.AddComponent<Camera>();
                                 gcam.transform.position = gcen - gf * gd + Vector3.up * gh; gcam.transform.LookAt(gcen);
                                 gcam.fieldOfView = 40f; gcam.nearClipPlane = 0.02f; gcam.cullingMask = ~(1 << 5);
@@ -4897,6 +4951,354 @@ namespace RaftMoreFoods
         }
     }
 
+    // ------------------------------------------------------------------
+    // 0.9 요리 도감 (개발 중: RMF_dev/feature_v09). 월드마다(이 컴퓨터 기준) 따로 저장, 원래 게임 저장 파일은 건드리지 않음
+    // ------------------------------------------------------------------
+    public static class Dex
+    {
+        public static bool On { get { return Main.Feature("v09"); } }
+        static string loadedKey;
+        public static readonly HashSet<string> Known = new HashSet<string>(), Tasted = new HashSet<string>(), Seen = new HashSet<string>(), Rewards = new HashSet<string>();
+        public static readonly Dictionary<string, int> Cooked = new Dictionary<string, int>();
+        static bool dirty; static float nextSave, nextScan;
+
+        static string Key()
+        {
+            try { var g = SaveAndLoad.WorldGuid; return g == Guid.Empty ? null : g.ToString("N"); } catch { return null; }
+        }
+        static string FilePath(string key) { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dex", key + ".txt"); }
+
+        public static bool Ensure()
+        {
+            var k = Key(); if (k == null) return false;
+            if (k == loadedKey) return true;
+            if (loadedKey != null && dirty) Save();
+            Known.Clear(); Tasted.Clear(); Seen.Clear(); Rewards.Clear(); Cooked.Clear();
+            loadedKey = k;
+            try
+            {
+                var p = FilePath(k);
+                if (System.IO.File.Exists(p))
+                    foreach (var line in System.IO.File.ReadAllLines(p))
+                    {
+                        int eq = line.IndexOf('='); if (eq <= 0) continue;
+                        string key = line.Substring(0, eq), v = line.Substring(eq + 1);
+                        var list = v.Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+                        if (key == "known") foreach (var x in list) Known.Add(x);
+                        else if (key == "tasted") foreach (var x in list) Tasted.Add(x);
+                        else if (key == "seen") foreach (var x in list) Seen.Add(x);
+                        else if (key == "reward") foreach (var x in list) Rewards.Add(x);
+                        else if (key.StartsWith("cooked.")) { int n; if (int.TryParse(v, out n)) Cooked[key.Substring(7)] = n; }
+                    }
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 읽기 실패: " + e.Message); }
+            return true;
+        }
+
+        public static void Save()
+        {
+            if (loadedKey == null) return;
+            try
+            {
+                var p = FilePath(loadedKey);
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(p));
+                var sb = new StringBuilder();
+                sb.AppendLine("# Raft More Foods 요리 도감 (월드 " + loadedKey + ")");
+                sb.AppendLine("known=" + string.Join(",", Known.ToArray()));
+                sb.AppendLine("tasted=" + string.Join(",", Tasted.ToArray()));
+                sb.AppendLine("seen=" + string.Join(",", Seen.ToArray()));
+                sb.AppendLine("reward=" + string.Join(",", Rewards.ToArray()));
+                foreach (var kv in Cooked) sb.AppendLine("cooked." + kv.Key + "=" + kv.Value);
+                var tmp = p + ".tmp"; System.IO.File.WriteAllText(tmp, sb.ToString());
+                if (System.IO.File.Exists(p)) System.IO.File.Delete(p);
+                System.IO.File.Move(tmp, p);
+                dirty = false;
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 저장 실패: " + e.Message); }
+        }
+
+        public static bool IsDish(string id) { return Data.Dishes.Any(d => d.id == id); }
+        public static string IdOf(Item_Base it) { return it != null && it.UniqueName.StartsWith("RMF_") ? it.UniqueName.Substring(4) : null; }
+
+        public static void MarkKnown(string id) { if (id != null && Ensure() && Known.Add(id)) { dirty = true; } }
+        public static void MarkSeen(string id) { if (id != null && Ensure() && Seen.Add(id)) dirty = true; }
+        public static void MarkTasted(string id)
+        {
+            if (id == null || !IsDish(id) || !Ensure()) return;
+            Known.Add(id);
+            if (Tasted.Add(id))
+            {
+                dirty = true;
+                var d = Data.Dishes.First(x => x.id == id);
+                RmfSafe.Notify(Main.Lang("요리 도감: " + d.ko + " 맛봄! (" + TastedCount() + "/" + Data.Dishes.Length + ")", "Cookbook: tasted " + d.en + "! (" + TastedCount() + "/" + Data.Dishes.Length + ")"), 5);
+                CheckRewards();
+            }
+        }
+        public static void AddCooked(string id)
+        {
+            if (id == null || !IsDish(id) || !Ensure()) return;
+            int n; Cooked.TryGetValue(id, out n); n++; Cooked[id] = n; dirty = true;
+            Known.Add(id);
+            int s0 = Stars(n - 1), s1 = Stars(n);
+            if (s1 > s0)
+            {
+                var d = Data.Dishes.First(x => x.id == id);
+                RmfSafe.Notify(Main.Lang("숙련도: " + d.ko + " 별 " + s1 + "개!", "Mastery: " + d.en + " " + s1 + " star" + (s1 > 1 ? "s" : "") + "!"), 5);
+            }
+        }
+        public static int Stars(int cooked) { return cooked >= 10 ? 3 : cooked >= 3 ? 2 : cooked >= 1 ? 1 : 0; }
+        public static int TastedCount() { return Data.Dishes.Count(d => Tasted.Contains(d.id)); }
+        public static float Ratio() { return Data.Dishes.Length == 0 ? 0 : (float)TastedCount() / Data.Dishes.Length; }
+
+        // 보상: 맛본 비율 33%·66%·100%. 한 번 받으면 유지 (요리가 늘어 비율이 내려가도)
+        public static readonly string[][] RewardDefs = { new[] { "chefhat", "0.33", "요리사 모자 트로피", "Chef Hat Trophy" }, new[] { "apron", "0.66", "앞치마 트로피", "Apron Trophy" }, new[] { "diamondrod", "1", "다이아 낚싯대", "Diamond Fishing Rod" } };
+        static void CheckRewards()
+        {
+            float r = Ratio();
+            foreach (var rd in RewardDefs)
+            {
+                float need = float.Parse(rd[1], System.Globalization.CultureInfo.InvariantCulture);
+                if (r + 0.0001f >= need && Rewards.Add(rd[0]))
+                {
+                    dirty = true;
+                    RmfSafe.Notify(Main.Lang("요리 도감 보상 달성: " + rd[2] + " (보상 아이템은 다음 업데이트에서 받아요)", "Cookbook reward reached: " + rd[3] + " (the item arrives in a later update)"), 10);
+                }
+            }
+        }
+
+        // 5초마다: 가방의 레시피 종이·재료, 붙여 둔 레시피 종이를 보고 '레시피 얻음'·'본 재료'를 기록
+        public static void Tick()
+        {
+            if (!On || Time.unscaledTime < nextScan) return;
+            nextScan = Time.unscaledTime + 5f;
+            if (!Ensure()) return;
+            try
+            {
+                var me = RAPI.GetLocalPlayer();
+                if (me != null && me.Inventory != null)
+                {
+                    foreach (var kv in Main.newItems)
+                    {
+                        if (kv.Value == null) continue;
+                        if (me.Inventory.GetItemCount(kv.Value) <= 0) continue;
+                        if (kv.Key.StartsWith("Recipe_")) MarkKnown(kv.Key.Substring(7));
+                        else if (!IsDish(kv.Key)) MarkSeen(kv.Key);
+                    }
+                    foreach (var d in Data.Dishes)
+                    {
+                        var p = Main.V("RMF_Recipe_" + d.id);
+                        if (p != null && me.Inventory.GetItemCount(p) > 0) MarkKnown(d.id);
+                    }
+                }
+                foreach (var ui in Object.FindObjectsOfType<CookingTable_Recipe_UI>())
+                {
+                    var rc = Traverse.Create(ui).Field("recipe").GetValue<SO_CookingTable_Recipe>();
+                    if (rc != null && rc.Result != null) { var id = IdOf(rc.Result); if (id != null && IsDish(id)) MarkKnown(id); }
+                }
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 확인 실패: " + e.Message); }
+            if (dirty && Time.unscaledTime > nextSave) { nextSave = Time.unscaledTime + 10f; Save(); }
+        }
+    }
+
+    [HarmonyPatch(typeof(PlayerStats), "Consume", new[] { typeof(Item_Base) })]
+    static class Patch_DexConsume
+    {
+        static void Postfix(PlayerStats __instance, Item_Base edibleItem)
+        {
+            try
+            {
+                if (!Dex.On || edibleItem == null) return;
+                var np = __instance.GetComponent<Network_Player>(); if (np == null || !np.IsLocalPlayer) return;
+                Dex.MarkTasted(Dex.IdOf(edibleItem));
+            }
+            catch (Exception e) { RmfSafe.Report("Patch_DexConsume", e); }
+        }
+    }
+
+    [HarmonyPatch(typeof(CookingTable), "FinishCooking")]
+    static class Patch_DexCooked
+    {
+        static void Prefix(CookingTable __instance)
+        {
+            try
+            {
+                if (!Dex.On) return;
+                var rc = Traverse.Create(__instance).Field("currentRecipe").GetValue<SO_CookingTable_Recipe>();
+                if (rc != null && rc.Result != null) Dex.AddCooked(Dex.IdOf(rc.Result));
+            }
+            catch (Exception e) { RmfSafe.Report("Patch_DexCooked", e); }
+        }
+    }
+
+    // 도감 창 (F7, 설정 dexkey=키이름으로 바꿀 수 있음). 게임 화면 위 간단한 창
+    public class RmfDexUI : MonoBehaviour
+    {
+        public static KeyCode Hotkey = KeyCode.F7;
+        public static bool open;
+        int tab, sel = -1; Vector2 scroll, scroll2; bool scrollToSel;
+        GUIStyle title, body, small, card, cardSel, tabOn, tabOff, stamp;
+        static readonly string[] tabsKo = { "냄비", "주서기", "구이·재료", "숨은 효과", "모드 안내" };
+        static readonly string[] tabsEn = { "Pot", "Juicer", "Grill & Ingredients", "Hidden effects", "Guide" };
+        Texture2D bg, bgCard, bgSel, bgTab;
+        public static void Toggle() { open = !open; try { RAPI.ToggleCursor(open); } catch { } }
+        static int pendTab = -1, pendSel = -1;
+        public static void SetTab(int t, int s) { pendTab = t; pendSel = s; }
+
+        void Update()
+        {
+            try
+            {
+                Dex.Tick();
+                if (!Dex.On) return;
+                if (Input.GetKeyDown(Hotkey) && (open || CanvasHelper.ActiveMenu == MenuType.None)) Toggle();
+                else if (open && Input.GetKeyDown(KeyCode.Escape)) Toggle();
+                if (open && RAPI.GetLocalPlayer() == null) { open = false; try { RAPI.ToggleCursor(false); } catch { } }
+            }
+            catch { }
+        }
+
+        static Texture2D Solid(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
+        void Styles()
+        {
+            if (title != null) return;
+            bg = Solid(new Color(0.16f, 0.12f, 0.08f, 0.96f)); bgCard = Solid(new Color(0.32f, 0.25f, 0.17f, 1f)); bgSel = Solid(new Color(0.55f, 0.42f, 0.22f, 1f)); bgTab = Solid(new Color(0.42f, 0.32f, 0.2f, 1f));
+            title = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold }; title.normal.textColor = new Color(1f, 0.92f, 0.75f);
+            body = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true }; body.normal.textColor = new Color(0.97f, 0.93f, 0.85f);
+            small = new GUIStyle(body) { fontSize = 14 }; small.normal.textColor = new Color(0.85f, 0.78f, 0.65f);
+            card = new GUIStyle(GUI.skin.button) { fontSize = 13, alignment = TextAnchor.LowerCenter, wordWrap = true }; card.normal.background = bgCard; card.hover.background = bgSel; card.normal.textColor = card.hover.textColor = new Color(0.97f, 0.93f, 0.85f);
+            cardSel = new GUIStyle(card); cardSel.normal.background = bgSel;
+            tabOn = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold }; tabOn.normal.background = bgSel; tabOn.normal.textColor = Color.white;
+            tabOff = new GUIStyle(GUI.skin.button) { fontSize = 16 }; tabOff.normal.background = bgTab; tabOff.normal.textColor = new Color(0.9f, 0.85f, 0.75f);
+            stamp = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight }; stamp.normal.textColor = new Color(0.95f, 0.45f, 0.3f);
+        }
+        static bool Ko { get { return Main.Lang("1", "0") == "1"; } }
+        static string L(string ko, string en) { return Main.Lang(ko, en); }
+
+        void OnGUI()
+        {
+            if (!open || !Dex.On) return;
+            try
+            {
+                if (pendTab >= 0) { tab = pendTab; sel = pendSel; pendTab = -1; scrollToSel = sel >= 0; }
+                Dex.Ensure();
+                Styles();
+                float w = Mathf.Min(1100, Screen.width - 80), h = Mathf.Min(720, Screen.height - 80);
+                var r = new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);
+                GUI.DrawTexture(r, bg);
+                GUILayout.BeginArea(new Rect(r.x + 20, r.y + 14, w - 40, h - 28));
+                GUILayout.BeginHorizontal();
+                GUILayout.Label(L("요리 도감", "Cookbook"), title);
+                GUILayout.FlexibleSpace();
+                GUILayout.Label(L("맛본 요리 ", "Tasted ") + Dex.TastedCount() + " / " + Data.Dishes.Length + "  (" + Mathf.FloorToInt(Dex.Ratio() * 100) + "%)", body, GUILayout.Width(260));
+                if (GUILayout.Button(L("닫기 (", "Close (") + Hotkey + ")", tabOff, GUILayout.Width(110), GUILayout.Height(30))) Toggle();
+                GUILayout.EndHorizontal();
+                // 보상 줄
+                var rw = new StringBuilder();
+                foreach (var rd in Dex.RewardDefs) rw.Append((Dex.Rewards.Contains(rd[0]) ? "[O] " : "[  ] ") + Mathf.RoundToInt(float.Parse(rd[1], System.Globalization.CultureInfo.InvariantCulture) * 100) + "% " + L(rd[2], rd[3]) + "     ");
+                GUILayout.Label(rw.ToString(), small);
+                GUILayout.BeginHorizontal();
+                for (int i = 0; i < tabsKo.Length; i++) if (GUILayout.Button(L(tabsKo[i], tabsEn[i]), i == tab ? tabOn : tabOff, GUILayout.Height(32))) { tab = i; sel = -1; }
+                GUILayout.EndHorizontal();
+                GUILayout.Space(8);
+                if (tab <= 2) DrawGrid(w - 40, h - 150); else if (tab == 3) DrawHidden(); else DrawGuide();
+                GUILayout.EndArea();
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 창 오류: " + e.Message); open = false; try { RAPI.ToggleCursor(false); } catch { } }
+        }
+
+        List<string> Entries()
+        {
+            if (tab == 0) return Data.Dishes.Where(d => d.station == "pot").Select(d => d.id).ToList();
+            if (tab == 1) return Data.Dishes.Where(d => d.station == "juicer").Select(d => d.id).ToList();
+            return Data.Grilled.Select(g => g[1]).Concat(Data.Ingredients.Select(x => x.id)).ToList();
+        }
+
+        void DrawGrid(float w, float h)
+        {
+            var ids = Entries();
+            GUILayout.BeginHorizontal();
+            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Width(w * 0.58f), GUILayout.Height(h));
+            int cols = 5, i = 0; float cw = (w * 0.58f - 40) / cols;
+            if (scrollToSel && sel >= 0) { scroll.y = (sel / cols) * (cw + 18 + 4) - 10; scrollToSel = false; }
+            while (i < ids.Count)
+            {
+                GUILayout.BeginHorizontal();
+                for (int c = 0; c < cols && i < ids.Count; c++, i++)
+                {
+                    var id = ids[i]; bool dish = Dex.IsDish(id);
+                    bool known = dish ? Dex.Known.Contains(id) || Dex.Tasted.Contains(id) : Dex.Seen.Contains(id);
+                    Item_Base it; Main.newItems.TryGetValue(id, out it);
+                    string label = known && it != null ? it.settings_Inventory.DisplayName : "???";
+                    var rect = GUILayoutUtility.GetRect(cw, cw + 18, GUILayout.Width(cw), GUILayout.Height(cw + 18));
+                    if (GUI.Button(rect, label, sel == i ? cardSel : card)) sel = i;
+                    if (it != null && it.settings_Inventory.Sprite != null)
+                    {
+                        var sp = it.settings_Inventory.Sprite; var tr = sp.textureRect; var tx = sp.texture;
+                        var ir = new Rect(rect.x + 10, rect.y + 6, rect.width - 20, rect.width - 20);
+                        var old = GUI.color; if (!known) GUI.color = new Color(0, 0, 0, 0.85f);
+                        GUI.DrawTextureWithTexCoords(ir, tx, new Rect(tr.x / tx.width, tr.y / tx.height, tr.width / tx.width, tr.height / tx.height));
+                        GUI.color = old;
+                    }
+                    if (dish && Dex.Tasted.Contains(id)) GUI.Label(new Rect(rect.x, rect.y + 2, rect.width - 6, 20), L("맛봄", "Tasted"), stamp);
+                    int n; Dex.Cooked.TryGetValue(id, out n); int st = Dex.Stars(n);
+                    if (dish && st > 0) GUI.Label(new Rect(rect.x + 6, rect.y + 2, 80, 20), new string('*', st), stamp);
+                }
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.EndScrollView();
+            GUILayout.Space(12);
+            GUILayout.BeginVertical(GUILayout.Width(w * 0.4f));
+            scroll2 = GUILayout.BeginScrollView(scroll2, GUILayout.Height(h));
+            if (sel >= 0 && sel < ids.Count) DrawDetail(ids[sel]); else GUILayout.Label(L("왼쪽에서 요리를 골라 보세요.\n\n모름(???) -> 레시피를 얻으면 재료와 설명이 보이고, 직접 먹어 보면 수치와 '맛봄' 도장이 찍혀요.\n\n별(*)은 그 월드에서 만든 횟수예요: 1번, 3번, 10번.", "Pick a dish on the left.\n\nUnknown (???) -> get its recipe to see ingredients and description; eat it to reveal stats and the 'Tasted' stamp.\n\nStars (*) count how often it was cooked in this world: 1, 3, 10 times."), body);
+            GUILayout.EndScrollView();
+            GUILayout.EndVertical();
+            GUILayout.EndHorizontal();
+        }
+
+        void DrawDetail(string id)
+        {
+            Item_Base it; Main.newItems.TryGetValue(id, out it);
+            var d = Data.Dishes.FirstOrDefault(x => x.id == id);
+            if (d == null)
+            {
+                bool seen = Dex.Seen.Contains(id);
+                GUILayout.Label(seen && it != null ? it.settings_Inventory.DisplayName : "???", title);
+                GUILayout.Label(seen && it != null ? it.settings_Inventory.Description : L("아직 가져 본 적 없는 재료예요.", "You have not had this yet."), body);
+                return;
+            }
+            bool known = Dex.Known.Contains(id) || Dex.Tasted.Contains(id), tasted = Dex.Tasted.Contains(id);
+            GUILayout.Label(known ? L(d.ko, d.en) : "???", title);
+            GUILayout.Label((d.station == "juicer" ? L("주서기", "Juicer") : L("냄비", "Cooking pot")) + " · " + (d.container == "bowl" ? L("국그릇", "Bowl") : d.container == "glass" ? L("잔", "Glass") : L("접시", "Plate")), small);
+            if (!known) { GUILayout.Label(L("레시피 종이를 얻으면 재료가 보여요. 떠다니는 나무통, 수수께끼 상자, 낚시에서 나와요.", "Find its recipe paper (floating barrels, mystery packages, fishing) to see the ingredients."), body); return; }
+            var ing = new StringBuilder();
+            foreach (var c in d.cost)
+            {
+                var names = c[0].Split('|').Select(t => { var x = t.StartsWith("KK:") ? (Main.newItems.ContainsKey(t.Substring(3)) ? Main.newItems[t.Substring(3)] : null) : Main.V(t); return x != null ? x.settings_Inventory.DisplayName : t; }).ToArray();
+                ing.AppendLine("- " + string.Join(L(" 또는 ", " or "), names) + " x" + c[1]);
+            }
+            GUILayout.Label(L("재료", "Ingredients"), small);
+            GUILayout.Label(ing.ToString().TrimEnd(), body);
+            if (it != null) GUILayout.Label(it.settings_Inventory.Description, small);
+            int n; Dex.Cooked.TryGetValue(id, out n);
+            GUILayout.Space(6);
+            GUILayout.Label(L("이 월드에서 만든 횟수: ", "Cooked in this world: ") + n + "  " + new string('*', Dex.Stars(n)), body);
+            GUILayout.Label(tasted ? L("맛봄", "Tasted") : L("아직 맛보지 않았어요. 먹어 보면 도장이 찍혀요.", "Not tasted yet. Eat it to stamp it."), tasted ? stamp : small);
+        }
+
+        void DrawHidden()
+        {
+            GUILayout.Label(L("숨은 효과", "Hidden effects"), title);
+            GUILayout.Label(L("특별한 방법으로 먹으면 숨은 효과가 생겨요. 처음 발동하기 전에는 ??? 로 보여요.\n\n1. ???\n2. ???\n\n(숨은 효과는 다음 단계에서 켜져요)", "Eating in special ways unlocks hidden effects. They show as ??? until first triggered.\n\n1. ???\n2. ???\n\n(Hidden effects turn on in a later step)"), body);
+        }
+
+        void DrawGuide()
+        {
+            GUILayout.Label(L("모드 안내", "Guide"), title);
+            GUILayout.Label(L("- 레시피 종이: 떠다니는 나무통, 수수께끼 상자, 낚시에서 얻어요. 레시피 판이나 벽에 붙이면 냄비·주서기에서 만들 수 있어요.\n- 쌀·밀가루·씨앗: 떠다니는 나무통에서 나와요. 씨앗은 밭에 심어요.\n- 오징어·새우·문어: 낚시로 잡아요. 참치는 금속 낚싯대로만 드물게 잡혀요.\n- 김: 만들기 메뉴에서 바다덩굴 3개로 만들어요.\n- 모드 요리는 2인분이에요. 그릇이나 잔으로 두 번 뜰 수 있어요.\n- 도감은 이 컴퓨터에 월드마다 따로 저장돼요.", "- Recipe papers: floating barrels, mystery packages and fishing. Put them on a recipe board or wall to cook them.\n- Rice, flour and seeds: floating barrels. Plant seeds in crop plots.\n- Squid, shrimp, octopus: fishing. Tuna only with a metal rod, rarely.\n- Gim: craft from 3 sea vines.\n- Mod dishes make 2 portions.\n- The cookbook is saved per world on this computer."), body);
+        }
+    }
+
     public class RmfDevWatcher : MonoBehaviour
     {
         float next;
@@ -5527,6 +5929,7 @@ namespace RaftMoreFoods
             {
             if (modified.Contains(__instance)) return;
             if (Models.PendingWild.Count > 0) Models.RetryWild();
+            if (Main.Farm08) { Main.ActiveCrops().ToList(); Main.NotifySkipped(); }
             foreach (var c in Main.ActiveCrops())
                 if (!___allPlants.Contains(c.plant))
                     ___allPlants.Add(c.plant);
