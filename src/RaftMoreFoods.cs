@@ -1031,7 +1031,7 @@ namespace RaftMoreFoods
         // 2026-12-09 사용자 확정 시안 G1(진홍 바로크 손잡이, 왕관 릴, 진홍->다이아 몸통)을 Meshy로 만든 모델로 낚싯대 몸통을 통째로 바꿈.
         // 원래 몸통(휘는 모델)과 같은 공간·같은 뼈에 붙여서 던지기·끌어올리기·힘겨루기 때 원래처럼 휘고, 낚싯줄은 원래 끝(LineStartPosition)에서 나옴.
         // 맞춤: 길이 = 원래 길이(1.874), 단면 RodModelScale배(손잡이 지름 4.8 -> 3.2cm), 왕관 릴이 원래 릴 방향(+z)을 보게 돌림
-        public static float RodModelScale = 0.667f, RodModelSpin = 0f; public static Vector2 RodAxisXZ = new Vector2(-0.004f, -0.0033f), RodReelDirXZ = new Vector2(0.04f, 1f); public static float RodBaseY = -0.009f;
+        public static float RodModelScale = 0.667f, RodModelSpin = -90f; // 릴 손잡이 왼쪽(오른손으로 쥐고 왼손으로 감음, rodR1) public static Vector2 RodAxisXZ = new Vector2(-0.004f, -0.0033f), RodReelDirXZ = new Vector2(0.04f, 1f); public static float RodBaseY = -0.009f;
         public static bool UseRodModel = true;
         // 뼈대(bindposes)가 다른 복제본(1인칭·3인칭)마다 따로 맞춘 메시를 씀 (3인칭 위치 어긋남 수정)
         static readonly Dictionary<string, Mesh> rodModelMeshes = new Dictionary<string, Mesh>();
