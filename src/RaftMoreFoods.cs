@@ -982,8 +982,8 @@ namespace RaftMoreFoods
             var tpl = V("FishingRod_Metal");
             if (tpl == null) { RmfSafe.Missing("FishingRod_Metal", "diamondrod"); return; }
             var item = CloneItem(tpl, 23302, "RMF_diamondrod");
-            SetName(item, "다이아 낚싯대", "Diamond Fishing Rod",
-                "요리 도감을 100% 채우면 받는 낚싯대예요. 금속 낚싯대처럼 낚이고, 아무리 써도 닳지 않아요.", "Reward for completing the cookbook. Fishes like a metal rod and never wears out.");
+            SetName(item, "전설의 낚싯대", "Legendary Fishing Rod",
+                "요리 도감을 100% 채우면 받는 전설의 낚싯대예요. 금속 낚싯대처럼 낚이고, 아무리 써도 닳지 않아요.", "Legendary reward for completing the cookbook. Fishes like a metal rod and never wears out.");
             var ic = Icon("diamondrod"); if (ic == null) ic = DiamondSprite(tpl.settings_Inventory.Sprite); if (ic != null) item.settings_Inventory.Sprite = ic;
             Traverse.Create(item.settings_recipe).Field("craftingCategory").SetValue(CraftingCategory.Nothing);
             Traverse.Create(item.settings_recipe).Field("learnedFromBeginning").SetValue(false);
@@ -1246,10 +1246,129 @@ namespace RaftMoreFoods
                 }
                 sk.sharedMesh = mesh; sk.sharedMaterials = new[] { rodModelMat };
                 sk.updateWhenOffscreen = true; sk.enabled = true; if (sk.GetComponent<RmfKeepOn>() == null) sk.gameObject.AddComponent<RmfKeepOn>().r = sk;
+                if (sk.GetComponent<RmfRodBend>() == null) sk.gameObject.AddComponent<RmfRodBend>().Init(sk, bp);
                 Debug.Log("[RaftMoreFoods] 다이아 모델 붙임 " + o.name + "/" + sk.name + " 층=" + LayerMask.LayerToName(sk.gameObject.layer) + " 뿌리뼈=" + (sk.rootBone != null ? sk.rootBone.name : "-") + " 크기=" + sk.transform.lossyScale.ToString("F2") + " 원래경계=" + ob.size.ToString("F3") + " 메시종류=" + rodModelMeshes.Count);
                 done = true;
             }
             return done;
+        }
+        // 전설의 낚싯대 기본 미끼: 물고기는 반짝이는 금속 금, 바늘은 검은 크롬 (lureB)
+        // 미끼 모델을 붙어 있는 조각별로 나눠 가장 큰 조각 = 물고기, 나머지 = 바늘·고리. 각 조각이 쓰는 그림 영역을 따로 칠함
+        public static int LureFishComp = -1; public static Bounds LureFishBounds; public static bool LureStandard = true; public static float LureMetal = 1f, LureSmooth = 0.8f, LureEmis = 0f, LureEnv = 1f; public static Color LureGold = new Color(1.00f, 0.80f, 0.42f);
+        static List<int>[] LureComps(Mesh mesh, out int fish)
+        {
+            var vs = mesh.vertices; var tri = mesh.triangles; int n = vs.Length; var par = new int[n]; for (int i = 0; i < n; i++) par[i] = i;
+            System.Func<int, int> find = null; find = x => { while (par[x] != x) { par[x] = par[par[x]]; x = par[x]; } return x; };
+            System.Action<int, int> uni = (x, y) => { x = find(x); y = find(y); if (x != y) par[x] = y; };
+            var weld = new Dictionary<Vector3Int, int>();
+            for (int i = 0; i < n; i++) { var k = new Vector3Int(Mathf.RoundToInt(vs[i].x * 20000), Mathf.RoundToInt(vs[i].y * 20000), Mathf.RoundToInt(vs[i].z * 20000)); int o; if (weld.TryGetValue(k, out o)) uni(i, o); else weld[k] = i; }
+            for (int i = 0; i + 2 < tri.Length; i += 3) { uni(tri[i], tri[i + 1]); uni(tri[i], tri[i + 2]); }
+            var map = new Dictionary<int, int>(); var comps = new List<List<int>>(); var area = new List<float>();
+            for (int i = 0; i + 2 < tri.Length; i += 3)
+            {
+                int r = find(tri[i]); int c; if (!map.TryGetValue(r, out c)) { c = comps.Count; map[r] = c; comps.Add(new List<int>()); area.Add(0); }
+                comps[c].Add(i); area[c] += Vector3.Cross(vs[tri[i + 1]] - vs[tri[i]], vs[tri[i + 2]] - vs[tri[i]]).magnitude * 0.5f;
+            }
+            fish = 0; for (int c = 1; c < comps.Count; c++) if (area[c] > area[fish]) fish = c;
+            var sb = new System.Text.StringBuilder(); for (int c = 0; c < comps.Count; c++) { var bb = new Bounds(vs[tri[comps[c][0]]], Vector3.zero); foreach (var t0 in comps[c]) for (int q = 0; q < 3; q++) bb.Encapsulate(vs[tri[t0 + q]]); if (c == fish) LureFishBounds = bb; sb.Append(c + ":" + comps[c].Count + "삼각 넓이" + area[c].ToString("F4") + " 중심" + bb.center.ToString("F3") + " 크기" + bb.size.ToString("F3") + " | "); }
+            Debug.Log("[RaftMoreFoods] 미끼 조각 " + comps.Count + "개, 물고기=" + fish + " : " + sb);
+            return comps.ToArray();
+        }
+        static void RasterTris(Mesh mesh, List<int> tris, int w, int h, System.Action<int> put)
+        {
+            var uv = mesh.uv; var tri = mesh.triangles;
+            foreach (var i in tris)
+            {
+                Vector2 p0 = uv[tri[i]], p1 = uv[tri[i + 1]], p2 = uv[tri[i + 2]];
+                p0 = new Vector2(Mathf.Repeat(p0.x, 1f), Mathf.Repeat(p0.y, 1f)); p1 = new Vector2(Mathf.Repeat(p1.x, 1f), Mathf.Repeat(p1.y, 1f)); p2 = new Vector2(Mathf.Repeat(p2.x, 1f), Mathf.Repeat(p2.y, 1f));
+                int x0 = Mathf.Clamp((int)(Mathf.Min(p0.x, Mathf.Min(p1.x, p2.x)) * w) - 2, 0, w - 1), x1 = Mathf.Clamp((int)(Mathf.Max(p0.x, Mathf.Max(p1.x, p2.x)) * w) + 2, 0, w - 1);
+                int y0 = Mathf.Clamp((int)(Mathf.Min(p0.y, Mathf.Min(p1.y, p2.y)) * h) - 2, 0, h - 1), y1 = Mathf.Clamp((int)(Mathf.Max(p0.y, Mathf.Max(p1.y, p2.y)) * h) + 2, 0, h - 1);
+                if ((x1 - x0) * (y1 - y0) > 250000) continue;
+                float d = (p1.y - p2.y) * (p0.x - p2.x) + (p2.x - p1.x) * (p0.y - p2.y); if (Mathf.Abs(d) < 1e-12f) continue;
+                for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++)
+                {
+                    float qx = (x + 0.5f) / w, qy = (y + 0.5f) / h;
+                    float l1 = ((p1.y - p2.y) * (qx - p2.x) + (p2.x - p1.x) * (qy - p2.y)) / d, l2 = ((p2.y - p0.y) * (qx - p2.x) + (p0.x - p2.x) * (qy - p2.y)) / d, l3 = 1 - l1 - l2;
+                    float e = -2.5f / Mathf.Max(w, h) / Mathf.Max(1e-4f, Mathf.Sqrt(Mathf.Abs(d))); // 경계 2~3칸 여유(번짐 방지)
+                    if (l1 >= e && l2 >= e && l3 >= e) put(y * w + x);
+                }
+            }
+        }
+        public static Material MakeGoldLure(Material def, Mesh mesh)
+        {
+            var m = new Material(def) { name = "RMF_GoldLure" }; Texture2D src = null; string prop = null;
+            foreach (var pn in new[] { "_MainTex", "_Diffuse", "_BaseMap", "_Albedo" }) if (def.HasProperty(pn) && def.GetTexture(pn) is Texture2D) { src = (Texture2D)def.GetTexture(pn); prop = pn; break; }
+            if (src == null) { m.color = new Color(1f, 0.76f, 0.3f); created.Add(m); return m; }
+            var rt = RenderTexture.GetTemporary(src.width, src.height, 0, RenderTextureFormat.ARGB32); Graphics.Blit(src, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
+            var nt = new Texture2D(src.width, src.height, TextureFormat.RGBA32, true); nt.ReadPixels(new Rect(0, 0, src.width, src.height), 0, 0); nt.Apply(); RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
+            int w = nt.width, h = nt.height; var px = nt.GetPixels(); var mk = new Color[w * h]; for (int i = 0; i < mk.Length; i++) mk[i] = new Color(0.9f, 0f, 0f, 0.8f);
+            var orig = (Color[])px.Clone();
+            Color gold = LureGold, goldDk = new Color(0.62f, 0.38f, 0.08f), ruby = new Color(0.80f, 0.04f, 0.10f);
+            int fish = -1, nFish = 0, nHook = 0;
+            if (mesh != null && mesh.isReadable && mesh.uv != null && mesh.uv.Length == mesh.vertexCount)
+            {
+                var comps = LureComps(mesh, out fish); LureFishComp = fish;
+                for (int c = 0; c < comps.Length; c++)
+                {
+                    bool isFish = c == fish;
+                    RasterTris(mesh, comps[c], w, h, idx =>
+                    {
+                        var o = orig[idx]; float v = o.r * 0.3f + o.g * 0.59f + o.b * 0.11f;
+                        if (isFish)
+                        {
+                            // 금속 금: 금속은 바탕색이 반사색이 되므로 밝고 진한 금색, 무늬는 명암으로만 살림. 아주 어두운 점(눈)은 루비
+                            var g = Color.Lerp(goldDk, gold, Mathf.Clamp01(0.25f + v * 1.1f)); if (v < 0.1f) g = ruby; g.a = o.a; px[idx] = g;
+                            mk[idx] = v < 0.1f ? new Color(0.2f, 0f, 0f, 0.9f) : new Color(LureMetal, 0f, 0f, LureSmooth); nFish++;
+                        }
+                        else
+                        {
+                            // 바늘: 검은 크롬(아주 어두운 바탕 + 강한 반사)
+                            float k = Mathf.Lerp(0.018f, 0.07f, Mathf.Clamp01(v * 1.3f)); px[idx] = new Color(k, k, k * 1.1f, o.a);
+                            mk[idx] = new Color(0.95f, 0f, 0f, 0.93f); nHook++;
+                        }
+                    });
+                }
+            }
+            else
+            {
+                // 모델이 읽기 금지일 때: 원래 그림(Purifier2 1024)에서 물고기 무늬가 그려진 두 영역을 물고기로 봄 (위에서부터 잰 좌표)
+                // 물고기 영역 = 무늬 없는 순금(눈만 검은 크롬), 그 밖의 무채색(바늘) = 검은 크롬
+                var boxes = new[] { new RectInt(395, 70, 200, 112), new RectInt(592, 332, 192, 118) };
+                for (int i = 0; i < px.Length; i++)
+                {
+                    var o = orig[i]; int x = i % w, yTop = (h - 1) - i / w; float sx = x * 1024f / w, sy = yTop * 1024f / h;
+                    bool inFish = false; foreach (var bx in boxes) if (sx >= bx.x && sx < bx.x + bx.width && sy >= bx.y && sy < bx.y + bx.height) inFish = true;
+                    float H, Sa, V; Color.RGBToHSV(o, out H, out Sa, out V);
+                    if (inFish)
+                    {
+                        if (V < 0.13f) { px[i] = new Color(0.03f, 0.03f, 0.035f, o.a); mk[i] = new Color(0.95f, 0f, 0f, 0.93f); continue; } // 눈
+                        var g = gold * (0.94f + 0.06f * V); g.a = o.a; px[i] = g; mk[i] = new Color(LureMetal, 0f, 0f, LureSmooth); nFish++;
+                    }
+                    else if (Sa < 0.2f) { float k = Mathf.Lerp(0.018f, 0.075f, Mathf.Clamp01(V * 1.2f)); px[i] = new Color(k, k, k * 1.1f, o.a); mk[i] = new Color(0.95f, 0f, 0f, 0.93f); nHook++; }
+                    else { var g = gold * (0.94f + 0.06f * V); g.a = o.a; px[i] = g; mk[i] = new Color(LureMetal, 0f, 0f, LureSmooth); }
+                }
+            }
+            if (false)
+            {
+                // 모델을 못 읽으면 전체를 금으로
+                for (int i = 0; i < px.Length; i++) { var o = orig[i]; float v = o.r * 0.3f + o.g * 0.59f + o.b * 0.11f; var g = Color.Lerp(goldDk, gold, Mathf.Clamp01(0.25f + v * 1.1f)); g.a = o.a; px[i] = g; mk[i] = new Color(1f, 0f, 0f, 0.86f); }
+            }
+            nt.SetPixels(px); nt.Apply(); nt.name = "RMF_GoldLureTex"; created.Add(nt); m.SetTexture(prop, nt);
+            if (m.HasProperty("_MetallicRPaintMaskGSmoothnessA")) { var mt = new Texture2D(w, h, TextureFormat.RGBA32, true); mt.SetPixels(mk); mt.Apply(); mt.name = "RMF_GoldLureMask"; created.Add(mt); m.SetTexture("_MetallicRPaintMaskGSmoothnessA", mt); }
+            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", 1f); if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.86f);
+            // 게임 미끼 재질(BlockPaint)은 나뭇결 요철 그림이 있고 금속감 값이 약하게 먹어 플라스틱처럼 보임 -> 표준 재질로 바꿔 매끈한 순금 (lureC)
+            var std = Shader.Find("Standard");
+            if (std != null && LureStandard)
+            {
+                var sm = new Material(std) { name = "RMF_GoldLureStd", color = Color.white }; sm.mainTexture = nt;
+                var mt2 = new Texture2D(w, h, TextureFormat.RGBA32, true); mt2.SetPixels(mk); mt2.Apply(); mt2.name = "RMF_GoldLureMetal"; created.Add(mt2);
+                sm.SetTexture("_MetallicGlossMap", mt2); sm.EnableKeyword("_METALLICGLOSSMAP"); if (sm.HasProperty("_GlossMapScale")) sm.SetFloat("_GlossMapScale", 1f); if (sm.HasProperty("_SmoothnessTextureChannel")) sm.SetFloat("_SmoothnessTextureChannel", 0f);
+                if (LureEmis > 0f) { sm.EnableKeyword("_EMISSION"); sm.SetTexture("_EmissionMap", nt); sm.SetColor("_EmissionColor", new Color(LureEmis, LureEmis, LureEmis)); sm.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None; }
+                created.Add(sm); Debug.Log("[RaftMoreFoods] 황금 루어 표준 재질 사용 금속 " + LureMetal + " 매끈 " + LureSmooth + " 방출 " + LureEmis + " 색 " + LureGold); m = sm;
+            }
+            else if (m.HasProperty("_Normal")) { var fl = new Texture2D(4, 4, TextureFormat.RGBA32, false); var fc = new Color[16]; for (int i = 0; i < 16; i++) fc[i] = new Color(0.5f, 0.5f, 1f, 0.5f); fl.SetPixels(fc); fl.Apply(); created.Add(fl); m.SetTexture("_Normal", fl); }
+            created.Add(m); Debug.Log("[RaftMoreFoods] 황금 루어 만듦: 질감 " + w + "x" + h + " 속성 " + prop + " 물고기 점 " + nFish + " 바늘 점 " + nHook + " 모델읽기=" + (mesh != null && mesh.isReadable));
+            return m;
         }
         public static void DiamondTint(GameObject o)
         {
@@ -4568,6 +4687,45 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     else { Main.RodBandOn = true; Main.RodBandZones.Clear(); for (int z = 1; z + 1 < a.Length; z += 2) Main.RodBandZones.Add(new Vector2(float.Parse(a[z], System.Globalization.CultureInfo.InvariantCulture), float.Parse(a[z + 1], System.Globalization.CultureInfo.InvariantCulture))); }
                     Main.RebuildDiamondRods(); log.AppendLine("RODBAND " + Main.RodBandOn + " " + string.Join(",", Main.RodBandZones.Select(z => z.x + "~" + z.y))); break;
                 }
+                case "cast":
+                {
+                    // cast 1 = 던지기 시작(게임처럼 동작 변수만 켬), cast 0 = 거두기
+                    var fr = player.GetComponentsInChildren<FishingRod>(false).FirstOrDefault();
+                    if (fr == null) { log.AppendLine("CAST 낚싯대 안 듦"); break; }
+                    var pa = player.Animator;
+                    var th0 = fr.GetComponent<Throwable>();
+                    if (a[1] == "1") { pa.anim.SetBool("HookThrow", true); fr.rodAnimator.SetBool("HookThrow", true); }
+                    else if (a[1] == "2")
+                    {
+                        // 실제 던지기: 게임이 왼쪽 버튼을 뗄 때 하는 것과 같이 힘을 정하고 던짐(충전 0.8)
+                        var mul = Traverse.Create(th0).Field("throwForceMultiplier").GetValue<Vector3>();
+                        var cam = Camera.main.transform; var force = cam.forward * (0.8f * mul.z) + cam.right * (0.8f * mul.x) + Vector3.up * (0.8f * mul.y);
+                        Traverse.Create(th0).Field("lastThrowForce").SetValue(force);
+                        bool byEvent = Traverse.Create(th0).Field("thrownByAnimationEvent").GetValue<bool>();
+                        if (!byEvent) Traverse.Create(th0).Method("Animation_HookThrow").GetValue(); else if (th0.Action_OnThrow != null) th0.Action_OnThrow();
+                        log.AppendLine("CAST 힘=" + force.ToString("F1") + " 애니이벤트=" + byEvent);
+                    }
+                    else if (a[1] == "i")
+                    {
+                        var bd = th0.throwableObject; var bb = fr.bobber.transform; var bm = Traverse.Create(fr).Field("bobberMeshFilter").GetValue<MeshFilter>();
+                        log.AppendLine("CASTI 던질물체=" + (bd != null ? bd.name + "@" + bd.position.ToString("F2") + " 부모=" + (bd.parent != null ? bd.parent.name : "-") : "-") + " 찌=" + bb.name + "@" + bb.position.ToString("F2") + " 미끼모양=" + (bm != null ? bm.name + " 층=" + LayerMask.LayerToName(bm.gameObject.layer) + "@" + bm.transform.position.ToString("F2") + " 부모=" + (bm.transform.parent != null ? bm.transform.parent.name : "-") : "-"));
+                        break;
+                    }
+                    else { Traverse.Create(fr).Method("ResetRod").GetValue(); pa.SetAnimation(PlayerAnimation.Trigger_FishingRetract); fr.rodAnimator.SetTrigger("FishingRetract"); }
+                    var th = fr.GetComponent<Throwable>();
+                    log.AppendLine("CAST " + a[1] + " 낚싯대=" + fr.gameObject.name + " 손=" + th.InHand + " 물=" + th.InWater + " 미끼위치=" + fr.bobber.transform.position.ToString("F2") + " 줄시작=" + fr.fishingLineStart.position.ToString("F2"));
+                    var rope = Traverse.Create(fr).Field("rope").GetValue<Component>(); log.AppendLine("   줄 물체=" + (rope != null ? rope.gameObject.name + " 켜짐=" + rope.gameObject.activeInHierarchy + " 부모=" + (rope.transform.parent != null ? rope.transform.parent.name : "-") : "-"));
+                    break;
+                }
+                case "rodbend": RmfRodBend.On = a[1] != "0"; if (a.Length > 2) RmfRodBend.Scale = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); if (a.Length > 3) RmfRodBend.MaxDeg = float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture); log.AppendLine("RODBEND " + RmfRodBend.On + " " + RmfRodBend.Scale + " " + RmfRodBend.MaxDeg); break;
+                case "lurecfg":
+                {
+                    var ci = System.Globalization.CultureInfo.InvariantCulture;
+                    Main.LureMetal = float.Parse(a[1], ci); Main.LureSmooth = float.Parse(a[2], ci); Main.LureEmis = float.Parse(a[3], ci);
+                    if (a.Length > 6) Main.LureGold = new Color(float.Parse(a[4], ci), float.Parse(a[5], ci), float.Parse(a[6], ci)); if (a.Length > 7) Main.LureEnv = float.Parse(a[7], ci);
+                    Patch_LegendLure.Reset(); log.AppendLine("LURECFG " + Main.LureMetal + " " + Main.LureSmooth + " " + Main.LureEmis + " " + Main.LureGold); break;
+                }
+                case "lure": Patch_LegendLure.On = a[1] != "0"; RmfGlint.On = a[1] != "0"; if (a.Length > 2) RmfGlint.Size = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); log.AppendLine("LURE " + a[1] + " 반짝임크기 " + RmfGlint.Size); break;
                 case "rodtint": Main.RodTint = int.Parse(a[1]); Main.RebuildDiamondRods(); log.AppendLine("RODTINT " + a[1]); break;
                 case "rodspin": Main.RodModelSpin = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); Main.RebuildDiamondRods(); log.AppendLine("RODSPIN " + a[1]); break;
                 case "rodalign": Main.RodAlignGuides = a[1] == "1"; Main.RebuildDiamondRods(); log.AppendLine("RODALIGN " + a[1]); break;
@@ -5056,7 +5214,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             foreach (var kv in Dishes.Drinks) if (kv.Key != null) { Dishes.ApplyDrink(kv.Key, kv.Value); log.AppendLine(Dishes.Info); }
                             break;
                         case "info":
-                            log.AppendLine("INFO " + RmfFollow.LastInfo);
+                            if (a.Length > 1 && Main.V(a[1]) != null) { var ii = Main.V(a[1]); log.AppendLine("ITEMNAME " + ii.UniqueName + " = " + ii.settings_Inventory.DisplayName + " / " + ii.settings_Inventory.Description); }
+                            else log.AppendLine("INFO " + RmfFollow.LastInfo);
                             break;
                         case "saveicon":
                             {
@@ -6770,7 +6929,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public static float Ratio() { return Data.Dishes.Length == 0 ? 0 : (float)TastedCount() / Data.Dishes.Length; }
 
         // 보상: 맛본 비율 33%·66%·100%. 한 번 받으면 유지 (요리가 늘어 비율이 내려가도)
-        public static readonly string[][] RewardDefs = { new[] { "chefhat", "0.33", "요리사 모자 트로피", "Chef Hat Trophy" }, new[] { "apron", "0.66", "앞치마 트로피", "Apron Trophy" }, new[] { "diamondrod", "1", "다이아 낚싯대", "Diamond Fishing Rod" } };
+        public static readonly string[][] RewardDefs = { new[] { "chefhat", "0.33", "요리사 모자 트로피", "Chef Hat Trophy" }, new[] { "apron", "0.66", "앞치마 트로피", "Apron Trophy" }, new[] { "diamondrod", "1", "전설의 낚싯대", "Legendary Fishing Rod" } };
         static void CheckRewards()
         {
             float r = Ratio();
@@ -7401,9 +7560,11 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             transform.localPosition = src.localPosition; transform.localRotation = src.localRotation; transform.localScale = src.localScale;
             if (hc < 0) { hc = LayerMask.NameToLayer("HandCamera"); df = LayerMask.NameToLayer("Default"); }
             if (srcR == null) srcR = src.GetComponentInChildren<Renderer>(true);
-            if (mine == null) mine = GetComponentsInChildren<Transform>(true);
+            // 미끼(Bobber, I_Bobber) 아래는 게임(FishingRod)이 던질 때 층을 직접 바꾸므로 건드리지 않음.
+            // (전에는 날아가는 미끼까지 손 카메라 층으로 되돌려 줄 끝에서 떨어져 보였음, 던지면 부모도 바뀌므로 매번 우리 아래인지 확인)
+            if (mine == null) mine = GetComponentsInChildren<Transform>(true).Where(x => x.GetComponentInParent<Bobber>() == null && x.name != "I_Bobber" && (x.parent == null || x.parent.name != "I_Bobber")).ToArray();
             if (srcR == null) return; int L = srcR.gameObject.layer; if (L != hc && L != df) return;
-            for (int i = 0; i < mine.Length; i++) { var t = mine[i]; if (t == null) continue; int l = t.gameObject.layer; if (l != L && (l == hc || l == df)) t.gameObject.layer = L; }
+            for (int i = 0; i < mine.Length; i++) { var t = mine[i]; if (t == null || !t.IsChildOf(transform)) continue; int l = t.gameObject.layer; if (l != L && (l == hc || l == df)) t.gameObject.layer = L; }
         }
     }
 
@@ -7448,6 +7609,149 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 if (Models.ApplyPlant(__instance.gameObject, look)) { var mk = new GameObject("RMF_LookDone"); mk.transform.SetParent(__instance.transform, false); }
             }
             catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 식물 모양 바꾸기 실패: " + e.Message); }
+        }
+    }
+
+    // 전설의 낚싯대 휨: 게임 동작이 정한 전체 휨 각도는 그대로 두고, 마디별로 손잡이 쪽은 적게·끝으로 갈수록 많이 나눠
+    // 늘 한 방향의 부드러운 활 모양으로 만듦(입질 동작의 끝 출렁임 때문에 S자로 꺾여 보이던 것, rodM5)
+    public class RmfRodBend : MonoBehaviour
+    {
+        public static bool On = true; public static float[] Share = { 0.08f, 0.14f, 0.20f, 0.26f, 0.32f }; public static float Scale = 0.7f, MaxDeg = 110f;
+        Transform[] bones; Quaternion[] rest; Quaternion[] written;
+        public void Init(SkinnedMeshRenderer sk, Matrix4x4[] bp)
+        {
+            var bs = sk.bones; var list = new List<KeyValuePair<int, float>>();
+            for (int i = 0; i < bs.Length; i++) { if (bs[i] == null) continue; var nm = bs[i].name; if (!nm.StartsWith("Bone") || nm.EndsWith("_end")) continue; list.Add(new KeyValuePair<int, float>(i, bp[i].inverse.MultiplyPoint3x4(Vector3.zero).y)); }
+            list = list.OrderBy(x => x.Value).ToList();
+            if (list.Count < 3) return;
+            bones = new Transform[list.Count]; rest = new Quaternion[list.Count];
+            for (int k = 0; k < list.Count; k++)
+            {
+                bones[k] = bs[list[k].Key];
+                var wk = bp[list[k].Key].inverse.rotation;
+                var wp = k > 0 ? bp[list[k - 1].Key].inverse.rotation : Quaternion.identity;
+                rest[k] = Quaternion.Inverse(wp) * wk;
+            }
+        }
+        void LateUpdate()
+        {
+            if (!On || bones == null) return;
+            // 동작(Animator)이 이번 프레임에 뼈를 새로 쓰지 않았으면(우리가 쓴 값 그대로면) 다시 줄이지 않음 -> 휨이 점점 펴지는 것 방지
+            if (written != null) { bool same = true; for (int k = 1; k < bones.Length; k++) if (bones[k] == null || Quaternion.Angle(bones[k].localRotation, written[k]) > 0.01f) { same = false; break; } if (same) return; }
+            var total = Quaternion.identity;
+            for (int k = 1; k < bones.Length; k++) { if (bones[k] == null) return; total = total * (Quaternion.Inverse(rest[k]) * bones[k].localRotation); }
+            float A; Vector3 ax; total.ToAngleAxis(out A, out ax); if (A > 180f) A -= 360f; if (Mathf.Abs(A) < 0.05f || float.IsNaN(ax.x)) return; A = Mathf.Clamp(A * Scale, -MaxDeg, MaxDeg); // 단단한 낚싯대: 전체 휨을 줄이고 상한 (rodM5)
+            int n = bones.Length - 1; float sum = 0; for (int k = 0; k < n; k++) sum += Share[Mathf.Min(k, Share.Length - 1)];
+            if (written == null) written = new Quaternion[bones.Length];
+            for (int k = 1; k < bones.Length; k++) { bones[k].localRotation = rest[k] * Quaternion.AngleAxis(A * Share[Mathf.Min(k - 1, Share.Length - 1)] / sum, ax); written[k] = bones[k].localRotation; }
+        }
+    }
+
+    // 황금 루어 반짝임: 물고기 겉면 몇 곳에 카메라를 보는 작은 별빛(✦)이 번갈아 짧게 번쩍
+    public class RmfGlint : MonoBehaviour
+    {
+        public static bool On = false; public static int N = 4; public static float Size = 0.035f; // 사용자: 번쩍임은 섬광탄 같아 끔(순금 재질만)
+        Transform[] st; float[] ph, sp; Renderer host;
+        static Mesh star; static Material mat;
+        public void Init(Renderer r, MeshFilter f)
+        {
+            host = r; if (f == null || f.sharedMesh == null) return;
+            if (star == null)
+            {
+                var v = new List<Vector3> { Vector3.zero }; var t = new List<int>();
+                for (int i = 0; i < 8; i++) { float an = i * Mathf.PI / 4f; float rr = i % 2 == 0 ? 1f : 0.16f; v.Add(new Vector3(Mathf.Cos(an) * rr, Mathf.Sin(an) * rr, 0)); }
+                for (int i = 0; i < 8; i++) { int a0 = 1 + i, a1 = 1 + (i + 1) % 8; t.Add(0); t.Add(a0); t.Add(a1); t.Add(0); t.Add(a1); t.Add(a0); }
+                star = new Mesh { name = "RMF_GlintStar" }; star.SetVertices(v); star.SetTriangles(t, 0); star.RecalculateNormals(); Main.created.Add(star);
+            }
+            if (mat == null)
+            {
+                var sh = Shader.Find("Standard"); mat = sh != null ? new Material(sh) : new Material(r.sharedMaterial); mat.name = "RMF_GlintMat"; mat.color = Color.white;
+                if (mat.HasProperty("_EmissionColor")) { mat.EnableKeyword("_EMISSION"); mat.SetColor("_EmissionColor", new Color(2.2f, 2.0f, 1.5f)); }
+                Main.created.Add(mat);
+            }
+            var b = Main.LureFishBounds.size.sqrMagnitude > 0 ? Main.LureFishBounds : f.sharedMesh.bounds;
+            st = new Transform[N]; ph = new float[N]; sp = new float[N]; var rnd = new System.Random(7);
+            for (int i = 0; i < N; i++)
+            {
+                var g = new GameObject("RMF_Glint"); g.transform.SetParent(transform, false);
+                g.transform.localPosition = b.center + Vector3.Scale(b.extents, new Vector3((float)rnd.NextDouble() * 1.4f - 0.7f, (float)rnd.NextDouble() * 1.2f - 0.6f, (i % 2 == 0 ? 1f : -1f) * 1.05f));
+                g.AddComponent<MeshFilter>().sharedMesh = star; var mr = g.AddComponent<MeshRenderer>(); mr.sharedMaterial = mat; mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; mr.receiveShadows = false;
+                st[i] = g.transform; ph[i] = (float)rnd.NextDouble(); sp[i] = 0.28f + (float)rnd.NextDouble() * 0.3f;
+            }
+        }
+        void LateUpdate()
+        {
+            if (st == null) return; var cam = Camera.main; float t = Time.time;
+            for (int i = 0; i < st.Length; i++)
+            {
+                var s = st[i]; if (s == null) continue; s.gameObject.layer = gameObject.layer;
+                float f = Mathf.Repeat(t * sp[i] + ph[i], 1f); float k = On && host != null && host.enabled ? (f < 0.14f ? Mathf.Sin(f / 0.14f * Mathf.PI) : 0f) : 0f;
+                if (cam != null) s.rotation = Quaternion.LookRotation(s.position - cam.transform.position) * Quaternion.Euler(0, 0, t * 40f);
+                float ls = Mathf.Max(1e-4f, transform.lossyScale.x); s.localScale = Vector3.one * (Size * k / ls);
+            }
+        }
+    }
+
+    // 황금 루어 전용 반사 환경: 게임 하늘 반사가 흐려 금속 금이 탁해 보이므로, 루어 둘레 0.3m에만 사진관 조명 같은 반사(위 밝음, 수평 밝은 띠, 아래 어두움)를 씌움 (lureD)
+    public class RmfLureProbe : MonoBehaviour
+    {
+        static Cubemap cube; static float cubeEnv = -1f;
+        ReflectionProbe pr; Renderer host;
+        public static Cubemap Cube()
+        {
+            if (cube != null && cubeEnv == Main.LureEnv) return cube;
+            const int N = 64; var c = new Cubemap(N, TextureFormat.RGBA32, true) { name = "RMF_GoldEnv" };
+            var faces = new[] { CubemapFace.PositiveX, CubemapFace.NegativeX, CubemapFace.PositiveY, CubemapFace.NegativeY, CubemapFace.PositiveZ, CubemapFace.NegativeZ };
+            var key1 = new Vector3(0.6f, 0.7f, 0.4f).normalized; var key2 = new Vector3(-0.7f, 0.3f, -0.5f).normalized;
+            foreach (var f in faces)
+            {
+                var px = new Color[N * N];
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                {
+                    float u = (x + 0.5f) / N * 2f - 1f, v = (y + 0.5f) / N * 2f - 1f; Vector3 d;
+                    switch (f) { case CubemapFace.PositiveX: d = new Vector3(1, -v, -u); break; case CubemapFace.NegativeX: d = new Vector3(-1, -v, u); break; case CubemapFace.PositiveY: d = new Vector3(u, 1, v); break; case CubemapFace.NegativeY: d = new Vector3(u, -1, -v); break; case CubemapFace.PositiveZ: d = new Vector3(u, -v, 1); break; default: d = new Vector3(-u, -v, -1); break; }
+                    d.Normalize();
+                    float up = d.y; float k = up > 0 ? Mathf.Lerp(0.55f, 0.85f, up) : Mathf.Lerp(0.55f, 0.06f, Mathf.Clamp01(-up * 2.2f)); // 위 밝음, 아래 어두움
+                    k += 0.9f * Mathf.Exp(-up * up * 90f); // 수평선 밝은 띠
+                    k += 1.6f * Mathf.Pow(Mathf.Max(0, Vector3.Dot(d, key1)), 40f) + 0.9f * Mathf.Pow(Mathf.Max(0, Vector3.Dot(d, key2)), 30f); // 조명 두 개
+                    k *= Main.LureEnv; px[y * N + x] = new Color(k, k, k, 1);
+                }
+                c.SetPixels(px, f);
+            }
+            c.Apply(true); Main.created.Add(c); cube = c; cubeEnv = Main.LureEnv; return c;
+        }
+        public void Init(Renderer r) { host = r; Rebuild(); }
+        public void Rebuild()
+        {
+            if (pr == null) { var g = new GameObject("RMF_GoldProbe"); g.transform.SetParent(transform, false); pr = g.AddComponent<ReflectionProbe>(); }
+            pr.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom; pr.customBakedTexture = Cube(); pr.size = Vector3.one * 0.3f; pr.importance = 100; pr.blendDistance = 0f; pr.boxProjection = false; pr.intensity = 1f;
+            if (host != null) host.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Simple;
+        }
+        void LateUpdate() { if (pr != null) pr.transform.localScale = Vector3.one / Mathf.Max(1e-4f, transform.lossyScale.x); }
+    }
+
+    // 전설의 낚싯대 기본 미끼: 미끼를 안 끼웠을 때 보이는 기본 물고기 미끼를 이 낚싯대에서만 황금 물고기 루어로 (lureA)
+    [HarmonyPatch(typeof(FishingBaitHandler), "SetBaitModelFromCurrentBait")]
+    static class Patch_LegendLure
+    {
+        static Material gold; static Material srcMat;
+        public static bool On = true;
+        public static void Reset() { gold = null; srcMat = null; foreach (var lp in Object.FindObjectsOfType<RmfLureProbe>()) lp.Rebuild(); }
+        static void Postfix(FishingBaitHandler __instance, MeshRenderer renderer, MeshFilter filter)
+        {
+            try
+            {
+                if (!On || renderer == null) return;
+                var def = Traverse.Create(__instance).Field("defaultBobberMaterial").GetValue<Material>();
+                if (def == null || renderer.sharedMaterial != def) return;
+                var t = renderer.transform; bool ours = false; while (t != null) { if (t.name == "RMF_diamondrod") { ours = true; break; } t = t.parent; }
+                if (!ours) return;
+                if (gold == null || srcMat != def) { gold = Main.MakeGoldLure(def, filter != null ? filter.sharedMesh : null); srcMat = def; }
+                if (gold != null) renderer.sharedMaterial = gold;
+                { var lp = renderer.GetComponent<RmfLureProbe>(); if (lp == null) renderer.gameObject.AddComponent<RmfLureProbe>().Init(renderer); }
+                if (RmfGlint.On && renderer.GetComponent<RmfGlint>() == null) renderer.gameObject.AddComponent<RmfGlint>().Init(renderer, filter);
+            }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 황금 루어 실패: " + e.Message); On = false; }
         }
     }
 
@@ -7524,6 +7828,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     foreach (var o in src.objs)
                         if (o != null)
                         {
+                            // 낚싯대 부속(줄 등)은 복사하지 않고 원래 것을 같이 씀: 게임(FishingRod)은 원래 줄만 매 순간 미끼에 맞춰 다시 그리므로,
+                            // 복사본 줄은 처음 모양으로 멈춰 있어 던질 때 미끼가 줄에서 떨어져 보였음
+                            if (rodLike) { Debug.Log("[RaftMoreFoods] 다이아 낚싯대 부속 공유: " + o.name + " 부모=" + (o.transform.parent != null ? o.transform.parent.name : "-")); extra.Add(o); continue; }
                             var oc = Object.Instantiate(o, o.transform.parent, false);
                             oc.SetActive(false);
                             // 차가운 요리(김밥)는 김이 나지 않게
