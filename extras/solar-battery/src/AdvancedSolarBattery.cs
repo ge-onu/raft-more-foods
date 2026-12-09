@@ -42,7 +42,10 @@ namespace AdvancedSolarBattery
         public const int ItemIndex = 24001;
         public const string ItemName = "ASB_SolarBattery";
         public static Main instance;
-        public static Item_Base item, baseBattery;
+        public static Item_Base item, baseBattery, infItem, energyItem;
+        public const int InfIndex = 24002; public const string InfName = "ASB_InfiniteBattery";
+        public const int EnergyIndex = 24003; public const string EnergyName = "ASB_EnergySource";
+        public static float EnergyChance = 0.002f; public static bool ForceDrop;
         public static readonly List<Object> created = new List<Object>();
         public static readonly List<Battery> batteries = new List<Battery>();
         static LanguageSourceData language;
@@ -88,10 +91,10 @@ namespace AdvancedSolarBattery
         {
             harmony?.UnpatchAll(harmony.Id);
             if (language != null) LocalizationManager.Sources.Remove(language);
-            ItemManager.GetAllItems().RemoveAll(x => x != null && x.UniqueIndex == ItemIndex);
+            ItemManager.GetAllItems().RemoveAll(x => x != null && (x.UniqueIndex == ItemIndex || x.UniqueIndex == InfIndex || x.UniqueIndex == EnergyIndex));
             foreach (var o in created) if (o) Destroy(o);
             created.Clear(); batteries.Clear();
-            item = null; baseBattery = null;
+            item = null; baseBattery = null; infItem = null; energyItem = null;
         }
 
         public static bool IsKorean
@@ -152,9 +155,9 @@ namespace AdvancedSolarBattery
             baseBattery = ItemManager.GetItemByName("Battery_Advanced");
             if (baseBattery == null) { Debug.LogError("[ASB] Battery_Advanced 없음"); return; }
             item = CloneItem(baseBattery, ItemIndex, ItemName);
-            SetName(item, "고급 자가발전 배터리", "Advanced Solar Battery",
-                "작은 태양광 판이 달린 고급 배터리예요. 기계에 꽂아 두면 비가 오지 않는 낮 동안 스스로 충전되고, 낮 한 번이면 빈 배터리가 가득 차요. 지붕 아래에서도 충전돼요.",
-                "An advanced battery with a small solar panel. While installed in a machine it charges itself during the day when it isn't raining; one full day fills an empty battery. Works under a roof too.");
+            SetName(item, "태양광 배터리", "Solar Battery",
+                "태양광 판이 달린 배터리예요. 기계에 꽂아 두면 비가 오지 않는 낮 동안 스스로 충전돼요. 낮 한 번 충전이면 기계를 켜 둔 채로 밤까지 쓸 수 있어요. 지붕 아래에서도 충전돼요.",
+                "A battery with a solar panel. While installed in a machine it charges itself during the day when it isn't raining. One day of charging keeps a running machine powered through the night. Works under a roof too.");
             var ic = MakeIcon(baseBattery.settings_Inventory.Sprite); if (ic != null) item.settings_Inventory.Sprite = ic;
             var r = Traverse.Create(item.settings_recipe);
             r.Field("amountToCraft").SetValue(1);
@@ -168,11 +171,91 @@ namespace AdvancedSolarBattery
             }
             item.settings_recipe.NewCost = costs.ToArray();
             RAPI.RegisterItem(item);
+            try { CreateEnergy(); CreateInfinite(); } catch (Exception e) { Debug.LogError("[ASB] 무한 동력 배터리·에너지원 만들기 실패: " + e); }
+        }
+
+        // 정체불명의 에너지원: 낚시로만 얻는 재료(제작 불가). 쌓이는 재료 아이템(고철)을 바탕으로 복제
+        void CreateEnergy()
+        {
+            var src = ItemManager.GetItemByName("Scrap") ?? ItemManager.GetItemByName("Plastic");
+            if (src == null) { Debug.LogError("[ASB] 에너지원 바탕 아이템 없음"); return; }
+            energyItem = CloneItem(src, EnergyIndex, EnergyName);
+            SetName(energyItem, "정체불명의 에너지원", "Mysterious Energy Source",
+                "낚시를 하다 아주 드물게 걸려 올라오는, 정체를 알 수 없는 에너지 덩어리예요. 무한 동력 배터리를 만드는 데 써요.",
+                "A strange lump of energy that very rarely comes up while fishing. Nobody knows what it is. Used to make the Infinite Power Battery.");
+            var ic = MakeOrbIcon(); if (ic != null) energyItem.settings_Inventory.Sprite = ic;
+            var r = Traverse.Create(energyItem.settings_recipe);
+            r.Field("learnedFromBeginning").SetValue(false);
+            r.Field("craftingCategory").SetValue(CraftingCategory.Nothing);
+            energyItem.settings_recipe.NewCost = new CostMultiple[0];
+            RAPI.RegisterItem(energyItem);
+        }
+
+        // 무한 동력 배터리: 고급 배터리 1 + 에너지원 1. 기계에 꽂으면 닳지 않음(방장이 늘 가득 채움). 태양광 판 없음
+        void CreateInfinite()
+        {
+            if (energyItem == null) return;
+            infItem = CloneItem(baseBattery, InfIndex, InfName);
+            SetName(infItem, "무한 동력 배터리", "Infinite Power Battery",
+                "깊은 바다에서 낚은 정체불명의 에너지원으로 움직이는 배터리예요. 기계에 꽂아 두면 닳지 않고 항상 동력을 줘요.",
+                "A battery powered by a mysterious energy source fished up from the deep sea. Installed in a machine, it never runs out.");
+            var ic = MakeIcon(baseBattery.settings_Inventory.Sprite, false); if (ic != null) infItem.settings_Inventory.Sprite = ic;
+            var r = Traverse.Create(infItem.settings_recipe);
+            r.Field("amountToCraft").SetValue(1);
+            r.Field("learnedFromBeginning").SetValue(true);
+            infItem.settings_recipe.NewCost = new[] { new CostMultiple(new[] { baseBattery }, 1), new CostMultiple(new[] { energyItem }, 1) };
+            RAPI.RegisterItem(infItem);
+        }
+
+        // 에너지원 아이콘(임시): 금 캡슐 사이의 청록·보라 소용돌이 구슬
+        static Sprite MakeOrbIcon()
+        {
+            try
+            {
+                const int N = 128; var t = new Texture2D(N, N, TextureFormat.RGBA32, false); var px = new Color[N * N];
+                float cx = N * 0.5f, cy = N * 0.5f, R = N * 0.33f;
+                for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                {
+                    float dx = x - cx, dy = y - cy, d = Mathf.Sqrt(dx * dx + dy * dy);
+                    Color c = new Color(0, 0, 0, 0);
+                    if (d < R + 1.5f) c = OrbColor(dx, dy, R);
+                    // 금 캡슐 위·아래
+                    float capW = R * 0.62f, capH = R * 0.26f, capY = R * 0.92f;
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        float yy = (dy * s) - capY;
+                        if (yy > -capH * 0.4f && yy < capH && Mathf.Abs(dx) < capW * (1f - Mathf.Max(0f, yy / capH) * 0.35f))
+                        {
+                            float sh = 0.55f + 0.45f * Mathf.Clamp01(1f - Mathf.Abs(dx + capW * 0.3f) / capW);
+                            bool edge = Mathf.Abs(dx) > capW * (1f - Mathf.Max(0f, yy / capH) * 0.35f) - 2f || yy > capH - 2f;
+                            c = edge ? new Color(0.30f, 0.20f, 0.06f, 1f) : new Color(0.98f * sh, 0.78f * sh, 0.32f * sh, 1f);
+                        }
+                    }
+                    px[y * N + x] = c;
+                }
+                t.SetPixels(px); t.Apply(); t.name = "ASB_IconEnergy"; t.wrapMode = TextureWrapMode.Clamp; created.Add(t);
+                var sp = Sprite.Create(t, new Rect(0, 0, N, N), new Vector2(0.5f, 0.5f)); sp.name = "ASB_IconEnergy"; created.Add(sp); return sp;
+            }
+            catch (Exception e) { Debug.LogWarning("[ASB] 에너지원 아이콘 실패: " + e.Message); return null; }
+        }
+        // 구슬 한 점의 색: 가운데 밝고, 바깥 보라, 각도·거리로 소용돌이 줄무늬, 어두운 테두리
+        public static Color OrbColor(float dx, float dy, float R)
+        {
+            float d = Mathf.Sqrt(dx * dx + dy * dy); if (d > R + 1.5f) return new Color(0, 0, 0, 0);
+            if (d > R - 1.5f) return new Color(0.10f, 0.12f, 0.22f, 1f);
+            float q = d / R, ang = Mathf.Atan2(dy, dx);
+            float swirl = 0.5f + 0.5f * Mathf.Sin(ang * 2f + q * 9f);
+            var cyan = new Color(0.30f, 0.90f, 1.00f); var vio = new Color(0.62f, 0.42f, 1.00f); var deep = new Color(0.08f, 0.16f, 0.40f);
+            var c = Color.Lerp(cyan, vio, Mathf.Clamp01(q * 0.9f + (swirl - 0.5f) * 0.6f));
+            c = Color.Lerp(c, deep, Mathf.Clamp01((q - 0.55f) * 1.6f) * (1f - swirl * 0.7f));
+            c = Color.Lerp(c, Color.white, Mathf.Clamp01(1f - q * 2.6f) * 0.9f);
+            float hl = Mathf.Clamp01(1f - new Vector2(dx + R * 0.38f, dy - R * 0.40f).magnitude / (R * 0.22f));
+            c = Color.Lerp(c, Color.white, hl * 0.8f); c.a = 1f; return c;
         }
 
         // ---------------- 아이콘: 원래 고급 배터리 아이콘에 작은 태양광 판을 코드로 그려 얹음 ----------------
         public static Texture2D iconTex;
-        static Sprite MakeIcon(Sprite sp)
+        static Sprite MakeIcon(Sprite sp, bool panel = true)
         {
             try
             {
@@ -191,6 +274,20 @@ namespace AdvancedSolarBattery
                 if (top < 0 || maxX < 0) return null;
                 if (IconSkin) RecolorIcon(px, w, h);
                 // 판: 아이콘 오른쪽 위 모서리에 비스듬한 평행사변형(남색 셀 + 은색 테두리 + 진한 외곽선)
+                if (!panel)
+                {
+                    float ocx = (minX + maxX) * 0.5f, ocy = h * 0.46f, oR = (maxX - minX) * 0.19f;
+                    for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+                    {
+                        var oc = OrbColor(x - ocx, y - ocy, oR); if (oc.a <= 0f) continue;
+                        float ring = new Vector2(x - ocx, y - ocy).magnitude;
+                        if (ring > oR - 3.5f && ring <= oR - 1.5f) oc = new Color(0.85f, 0.68f, 0.28f, 1f);
+                        px[y * w + x] = oc;
+                    }
+                    t.SetPixels(px); t.Apply(); t.name = "ASB_IconInf"; t.wrapMode = TextureWrapMode.Clamp; created.Add(t);
+                    var s2 = Sprite.Create(t, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f)); s2.name = "ASB_IconInf"; created.Add(s2);
+                    return s2;
+                }
                 float pw = (maxX - minX) * IconPanelW, ph = pw * 0.5f, skew = ph * 0.55f;
                 float cx = maxX - pw * 0.5f - skew * 0.5f + IconPanelDX * w, cy = h * IconPanelY;
                 for (int y = 0; y < h; y++)
@@ -612,6 +709,18 @@ namespace AdvancedSolarBattery
                 controller.allConnections.Add(conn);
                 var dict = Traverse.Create(controller).Field("connectionDictionary").GetValue<Dictionary<string, ItemConnection>>();
                 if (dict != null && !dict.ContainsKey(Main.ItemName)) dict.Add(Main.ItemName, conn);
+                if (Main.infItem != null && !controller.allConnections.Any(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == Main.InfIndex))
+                {
+                    var oi = Object.Instantiate(src.obj, src.obj.transform.parent, false);
+                    oi.name = Main.InfName; oi.SetActive(false);
+                    var cli = oi.AddComponent<AsbCopyLocal>(); cli.src = src.obj.transform; cli.needSkin = true;
+                    var extraI = new List<GameObject>();
+                    if (src.objs != null)
+                        foreach (var o in src.objs) if (o != null) { var oc = Object.Instantiate(o, o.transform.parent, false); oc.SetActive(false); oc.AddComponent<AsbCopyLocal>().src = o.transform; extraI.Add(oc); }
+                    var connI = new ItemConnection() { inventoryItem = Main.infItem, name = Main.InfName, obj = oi, objs = extraI };
+                    controller.allConnections.Add(connI);
+                    if (dict != null && !dict.ContainsKey(Main.InfName)) dict.Add(Main.InfName, connI);
+                }
             }
             catch (Exception e) { Debug.LogWarning("[ASB] 손 모델 실패: " + e); }
         }
@@ -643,9 +752,10 @@ namespace AdvancedSolarBattery
     // 3인칭 동작은 원본 이름으로 원본 위치만 움직이므로, 복제본은 원본의 로컬 위치·회전·크기·층을 매 프레임 따라감
     public class AsbCopyLocal : MonoBehaviour
     {
-        public Transform src; public bool needPanel;
+        public Transform src; public bool needPanel, needSkin;
         void LateUpdate()
         {
+            if (needSkin) { Main.ApplySkin(gameObject); needSkin = false; }
             if (needPanel) { Vector3 up; if (Main.TryHandUp(gameObject, out up)) { Main.AddPanel(gameObject, up); Main.ApplySkin(gameObject); needPanel = false; Debug.Log("[ASB] 손 모델에 판 붙임 위=" + up.ToString("F2")); } }
             if (src == null) return;
             transform.localPosition = src.localPosition; transform.localRotation = src.localRotation; transform.localScale = src.localScale;
@@ -677,9 +787,39 @@ namespace AdvancedSolarBattery
                 Main.AddPanel(m, up);
                 Main.ApplySkin(m);
                 var nc = new ItemModelConnection() { item = Main.item, model = m };
-                tr.SetValue(conns.Concat(new[] { nc }).ToArray());
+                var list = conns.Concat(new[] { nc }).ToList();
+                if (Main.infItem != null)
+                {
+                    var mi = Object.Instantiate(adv.model, adv.model.transform.parent, false);
+                    mi.name = Main.InfName; mi.SetActive(false);
+                    Main.ApplySkin(mi);
+                    list.Add(new ItemModelConnection() { item = Main.infItem, model = mi });
+                }
+                tr.SetValue(list.ToArray());
             }
             catch (Exception e) { Debug.LogWarning("[ASB] 배터리 칸 준비 실패: " + e.Message); }
+        }
+    }
+
+    // 낚시: 물고기를 끌어올릴 때(자기 낚싯대만) 0.2% 확률로 정체불명의 에너지원 2~3개. 가방이 차면 발밑에 떨굼
+    [HarmonyPatch(typeof(FishingRod), "PullItemsFromSea")]
+    static class Patch_FishEnergy
+    {
+        static void Prefix(FishingRod __instance)
+        {
+            try
+            {
+                if (Main.energyItem == null) return;
+                var pn = Traverse.Create(__instance).Field("playerNetwork").GetValue<Network_Player>();
+                if (pn == null || !pn.IsLocalPlayer || pn.Inventory == null) return;
+                float ch = Main.ForceDrop ? 1f : Main.EnergyChance;
+                if (Random.value >= ch) return;
+                int n = Random.Range(2, 4);
+                int left = pn.Inventory.AddItem(Main.EnergyName, n);
+                if (left > 0) pn.Inventory.DropItem(Main.energyItem, left);
+                Debug.Log("[ASB] 정체불명의 에너지원 " + n + "개 낚음 (남아서 떨굼 " + left + ")");
+            }
+            catch (Exception e) { Debug.LogWarning("[ASB] 에너지원 낚시 오류: " + e.Message); }
         }
     }
 
@@ -723,7 +863,15 @@ namespace AdvancedSolarBattery
                 Charging = h >= Wake && h < Dusk && Weather != UniqueWeatherType.Rain.ToString();
                 float dayLen = Mathf.Max(1f, Dusk - Wake);
                 DaySeconds = dayLen / 24f * Mathf.Max(0.1f, sky.timeOfDay.dayCycle) * 60f;
-                if (!Raft_Network.IsHost || !Charging) return;
+                if (!Raft_Network.IsHost) return;
+                if (Main.infItem != null)
+                    foreach (var b in Main.batteries)
+                    {
+                        if (b == null || b.BatterySlotIsEmpty) continue;
+                        var ii = b.GetBatteryInstance(); if (ii == null || ii.UniqueIndex != Main.InfIndex) continue;
+                        int need = Main.infItem.MaxUses - ii.Uses; if (need > 0) b.AddBatteryUsesNetworked(need);
+                    }
+                if (!Charging) return;
                 float per = Main.item.MaxUses / DaySeconds * Time.deltaTime * Speed;
                 foreach (var b in Main.batteries)
                 {
@@ -765,7 +913,8 @@ namespace AdvancedSolarBattery
                     switch (a[0])
                     {
                         case "info":
-                            log.AppendLine("ITEM " + (Main.item != null ? Main.item.UniqueName + " #" + Main.item.UniqueIndex + " 최대=" + Main.item.MaxUses + " 이름=" + Main.item.settings_Inventory.DisplayName : "없음"));
+                            log.AppendLine("ITEM2 무한=" + (Main.infItem != null ? Main.infItem.UniqueName + " #" + Main.infItem.UniqueIndex + " 이름=" + Main.infItem.settings_Inventory.DisplayName + " 재료=" + string.Join(", ", Main.infItem.settings_recipe.NewCost.Select(c => (c.items.Length > 0 && c.items[0] != null ? c.items[0].UniqueName : "?") + "x" + c.amount)) : "없음") + " 에너지원=" + (Main.energyItem != null ? Main.energyItem.UniqueName + " #" + Main.energyItem.UniqueIndex + " 이름=" + Main.energyItem.settings_Inventory.DisplayName + " 쌓임=" + Main.energyItem.settings_Inventory.StackSize : "없음") + " 확률=" + Main.EnergyChance);
+                                log.AppendLine("ITEM " + (Main.item != null ? Main.item.UniqueName + " #" + Main.item.UniqueIndex + " 최대=" + Main.item.MaxUses + " 이름=" + Main.item.settings_Inventory.DisplayName : "없음"));
                             log.AppendLine("TIME 시각=" + SolarCharger.Hour.ToString("F2") + " 낮=" + SolarCharger.Wake + "~" + SolarCharger.Dusk + " 날씨=" + SolarCharger.Weather + " 충전중=" + SolarCharger.Charging + " 배속=" + SolarCharger.Speed + " 하루(분)=" + (sky != null ? sky.timeOfDay.dayCycle.ToString("F1") : "-") + " 낮(초)=" + SolarCharger.DaySeconds.ToString("F0") + " 방장=" + Raft_Network.IsHost);
                             if (Main.item != null) log.AppendLine("COST " + string.Join(", ", Main.item.settings_recipe.NewCost.Select(c => (c.items.Length > 0 && c.items[0] != null ? c.items[0].UniqueName : "?") + "x" + c.amount).ToArray()) + " 분류=" + Main.item.settings_recipe.CraftingCategory + " 처음부터=" + Main.item.settings_recipe.LearnedFromBeginning);
                             int k = 0;
@@ -798,6 +947,42 @@ namespace AdvancedSolarBattery
                                 if (pick == null) { log.AppendLine("WEATHER 없음 " + a[1] + " (있는 것: " + string.Join(",", all.Select(w => w.name + ":" + w.so_weather.uniqueWeatherType).ToArray()) + ")"); break; }
                                 Traverse.Create(wm).Method("SetWeather", new[] { typeof(Weather), typeof(bool) }).GetValue(pick, true);
                                 log.AppendLine("WEATHER " + pick.name + " -> " + wm.GetCurrentWeatherType());
+                                break;
+                            }
+                        case "putback":
+                            {
+                                // putback <BAT번호> <아이템이름> <남은양> : 가방에서 그 아이템(남은양 같은 것) 1개를 빼서 그 칸에 꽂음(시험 뒤 되돌리기)
+                                var b = Main.batteries.Where(x => x != null).ElementAt(int.Parse(a[1]));
+                                var me = ComponentManager<Network_Player>.Value; var bi = ItemManager.GetItemByName(a[2]); int u = int.Parse(a[3]);
+                                if (!b.BatterySlotIsEmpty || bi == null || me == null) { log.AppendLine("PUTBACK 불가"); break; }
+                                var sl = me.Inventory.allSlots.FirstOrDefault(s => s != null && s.HasValidItemInstance() && s.itemInstance.baseItem.UniqueIndex == bi.UniqueIndex && s.itemInstance.Uses == u);
+                                if (sl == null) { log.AppendLine("PUTBACK 가방에 없음"); break; }
+                                sl.RemoveItem(1); bool ok = b.Insert(null, u, bi.UniqueIndex);
+                                log.AppendLine("PUTBACK " + ok + " 꽂힘=" + (b.GetBatteryInstance() != null ? b.GetBatteryInstance().baseItem.UniqueName + " " + b.BatteryUses : "-"));
+                                break;
+                            }
+                        case "insertinf":
+                            {
+                                // insertinf <BAT번호> <남은양> : 그 칸에 무한 동력 배터리를 꽂음
+                                var b = Main.batteries.Where(x => x != null).ElementAt(int.Parse(a[1]));
+                                if (!b.BatterySlotIsEmpty) { log.AppendLine("INSERTINF 이미 꽂힘"); break; }
+                                bool ok = b.Insert(null, int.Parse(a[2]), Main.InfIndex);
+                                log.AppendLine("INSERTINF " + ok + " 꽂힘=" + (b.GetBatteryInstance() != null ? b.GetBatteryInstance().baseItem.UniqueName + " " + b.BatteryUses : "-") + " 모델보임=" + b.itemEnabler.IsItemActive(Main.infItem));
+                                break;
+                            }
+                        case "fishsim":
+                            {
+                                // fishsim <횟수> : 자기 낚싯대로 낚시 보상 판정만 여러 번 돌려 봄(기본 확률 그대로). 결과 = 에너지원 개수 변화
+                                int times = a.Length > 1 ? int.Parse(a[1]) : 1;
+                                var meP = ComponentManager<Network_Player>.Value;
+                                var rod = meP != null ? meP.GetComponentsInChildren<FishingRod>(true).FirstOrDefault() : null;
+                                if (rod != null && Traverse.Create(rod).Field("playerNetwork").GetValue<Network_Player>() == null) Traverse.Create(rod).Field("playerNetwork").SetValue(meP);
+                                if (rod == null) { log.AppendLine("FISHSIM 낚싯대 없음"); break; }
+                                var me = Traverse.Create(rod).Field("playerNetwork").GetValue<Network_Player>();
+                                int before = me.Inventory.GetItemCount(Main.EnergyName);
+                                var pm = typeof(Main).Assembly.GetType("AdvancedSolarBattery.Patch_FishEnergy").GetMethod("Prefix", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
+                                for (int i = 0; i < times; i++) pm.Invoke(null, new object[] { rod });
+                                log.AppendLine("FISHSIM " + times + "번 에너지원 " + before + " -> " + me.Inventory.GetItemCount(Main.EnergyName) + " 강제=" + Main.ForceDrop);
                                 break;
                             }
                         case "insert":
@@ -837,6 +1022,14 @@ namespace AdvancedSolarBattery
                                 }
                                 log.AppendLine("PANEL " + n + " 범위=" + Main.lastBounds.size.ToString("F3"));
                                 break;
+                            }
+                        case "fishforce": Main.ForceDrop = a.Length > 1 && a[1] == "1"; log.AppendLine("FISHFORCE " + Main.ForceDrop + " 확률=" + Main.EnergyChance); break;
+                        case "give":
+                            {
+                                var who = ComponentManager<Network_Player>.Value; string nm = a.Length > 1 ? (a[1] == "energy" ? Main.EnergyName : a[1] == "inf" ? Main.InfName : a[1] == "solar" ? Main.ItemName : a[1]) : Main.EnergyName;
+                                int cnt = a.Length > 2 ? int.Parse(a[2]) : 1;
+                                int lf = who != null ? who.Inventory.AddItem(nm, cnt) : -1;
+                                log.AppendLine("GIVE " + nm + " x" + cnt + " 남음=" + lf); break;
                             }
                         case "bmesh":
                             {
