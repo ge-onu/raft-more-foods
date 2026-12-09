@@ -18,6 +18,27 @@ namespace AdvancedSolarBattery
 {
     public class Main : Mod
     {
+        // 기계 배터리 칸 기준 축(미터)으로 렌더러들의 상자 크기 재기
+        public static string LocalBox(Transform basis, IEnumerable<Renderer> rs)
+        {
+            var inv = Quaternion.Inverse(basis.rotation);
+            Vector3 mn = Vector3.one * 1e9f, mx = Vector3.one * -1e9f; var names = new List<string>();
+            foreach (var r in rs)
+            {
+                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) continue;
+                var b = mf.sharedMesh.bounds; names.Add(mf.sharedMesh.name);
+                for (int i = 0; i < 8; i++)
+                {
+                    var c = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                    var p = inv * (r.transform.TransformPoint(c) - basis.position);
+                    mn = Vector3.Min(mn, p); mx = Vector3.Max(mx, p);
+                }
+            }
+            if (names.Count == 0) return "메시 없음";
+            var s = mx - mn;
+            return "크기=" + s.ToString("F4") + " 최소=" + mn.ToString("F4") + " 최대=" + mx.ToString("F4") + " 메시=" + string.Join(",", names.ToArray());
+        }
+
         public const int ItemIndex = 24001;
         public const string ItemName = "ASB_SolarBattery";
         public static Main instance;
@@ -815,6 +836,26 @@ namespace AdvancedSolarBattery
                                     Main.AddPanel(model, up); n++;
                                 }
                                 log.AppendLine("PANEL " + n + " 범위=" + Main.lastBounds.size.ToString("F3"));
+                                break;
+                            }
+                        case "bmesh":
+                            {
+                                int nb = 0;
+                                foreach (var b in Object.FindObjectsOfType<Battery>())
+                                {
+                                    if (nb++ >= 4) break;
+                                    log.AppendLine("BAT " + b.name + " 부모=" + (b.transform.parent != null ? b.transform.parent.name : "-") + " 배율=" + b.transform.lossyScale.ToString("F3") + " 위쪽=" + (Quaternion.Inverse(b.transform.rotation) * Vector3.up).ToString("F2"));
+                                    var hr = Traverse.Create(b).Field("batteryHolderRenderer").GetValue<Renderer>();
+                                    if (hr != null) log.AppendLine("  HOLDER " + hr.name + " " + Main.LocalBox(b.transform, new Renderer[] { hr }));
+                                    var cs = b.itemEnabler != null ? Traverse.Create(b.itemEnabler).Field("itemConnections").GetValue<ItemModelConnection[]>() : null;
+                                    if (cs == null) continue;
+                                    foreach (var c in cs)
+                                    {
+                                        if (c == null || c.model == null) continue;
+                                        var rs = c.model.GetComponentsInChildren<Renderer>(true).Where(r => r.name != "ASB_Panel" && r.name != "ASB_Post");
+                                        log.AppendLine("  MODEL " + (c.item != null ? c.item.UniqueName : "?") + " 물체=" + c.model.name + " " + Main.LocalBox(b.transform, rs));
+                                    }
+                                }
                                 break;
                             }
                         case "bounds":
