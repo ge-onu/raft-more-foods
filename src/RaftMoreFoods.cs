@@ -1223,6 +1223,52 @@ namespace RaftMoreFoods
             Debug.Log("[RaftMoreFoods] 다이아 몸통 색 " + RodTint + " 바꾼 점 " + changed);
             return nt;
         }
+        // 낚싯대 재질 다듬기 (rodC1): Meshy 그림은 1cm에 약 27픽셀로 해상도는 충분하지만, 금색 위 초록 얼룩·밋밋한 재질 때문에 흐려 보임.
+        // 1) 금색 얼룩 정리 + 살짝 선명하게 2) 부위별 금속·광택 지도(금=금속, 빨강·분홍=광택 칠, 흰색=크롬, 검정=반광) 3) 무늬 밝기로 요철 지도 4) 비스듬한 각도 필터
+        // 금속이 된 금이 배 주변 반사(갱신될 때마다 바뀜)를 받아 1초쯤마다 밝기가 출렁였음(밝기 91.9~102.4) -> 고정 반사(RmfRodProbe)를 씌움. 확인 전까지 기본 끔
+        public static bool RodClean = true; public static float RodSharpen = 0.5f, RodBump = 2.5f, RodProbeI = 1f;
+        static void CleanRodMaterial(Material m, Material orig)
+        {
+            var src = m.mainTexture as Texture2D; if (src == null) return;
+            Color32[] px; try { px = src.GetPixels32(); } catch { var rc = ReadableCopy(src); px = rc.GetPixels32(); Object.Destroy(rc); }
+            int w = src.width, h = src.height, n = px.Length; var mg = new Color32[n]; var lum = new float[n]; var fr = new float[n * 3];
+            int olive = 0, gold = 0;
+            for (int i = 0; i < n; i++)
+            {
+                Color c = px[i]; float H, Sa, V; Color.RGBToHSV(c, out H, out Sa, out V); byte met, sm;
+                if (H > 0.17f && H < 0.33f && Sa > 0.2f && V > 0.12f && V < 0.75f) { H = 0.115f; Sa = Mathf.Max(Sa, 0.6f); V = Mathf.Min(1f, V * 1.2f); olive++; } // 초록빛 얼룩 -> 금
+                bool isGold = H >= 0.06f && H <= 0.2f && Sa > 0.3f && V > 0.25f;
+                if (isGold) { H = Mathf.Lerp(H, 0.118f, 0.6f); Sa = Mathf.Clamp(Sa * 1.05f, 0f, 0.9f); met = 240; sm = 195; gold++; }
+                else if (Sa > 0.3f && (H > 0.83f || H < 0.05f)) { met = 30; sm = 215; }   // 빨강·분홍 칠
+                else if (V < 0.22f) { met = 50; sm = 165; }                               // 검정 띠
+                else if (Sa < 0.15f && V > 0.6f) { met = 200; sm = 225; }                 // 흰·은 (릴 줄, 보석 받침)
+                else { met = 20; sm = 120; }
+                var nc = Color.HSVToRGB(H, Sa, V); fr[i * 3] = nc.r; fr[i * 3 + 1] = nc.g; fr[i * 3 + 2] = nc.b; lum[i] = nc.r * 0.3f + nc.g * 0.59f + nc.b * 0.11f;
+                mg[i] = new Color32(met, met, met, sm);
+            }
+            // 선명하게(3x3 평균과의 차이를 더함) + 요철 지도(밝기 기울기)
+            var outp = new Color32[n]; var nm = new Color32[n];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++)
+            {
+                int i = y * w + x; int xl = x > 0 ? i - 1 : i, xr = x < w - 1 ? i + 1 : i, yd = y > 0 ? i - w : i, yu = y < h - 1 ? i + w : i;
+                for (int ch = 0; ch < 3; ch++)
+                {
+                    float c0 = fr[i * 3 + ch], bl = (c0 * 4f + fr[xl * 3 + ch] + fr[xr * 3 + ch] + fr[yd * 3 + ch] + fr[yu * 3 + ch]) / 8f;
+                    float v = Mathf.Clamp01(c0 + RodSharpen * (c0 - bl)); if (ch == 0) outp[i].r = (byte)(v * 255f); else if (ch == 1) outp[i].g = (byte)(v * 255f); else outp[i].b = (byte)(v * 255f);
+                }
+                outp[i].a = px[i].a;
+                float dx = (lum[xr] - lum[xl]) * RodBump, dy = (lum[yu] - lum[yd]) * RodBump; var nv = new Vector3(-dx, -dy, 1f).normalized;
+                nm[i] = new Color32((byte)((nv.x * 0.5f + 0.5f) * 255f), (byte)((nv.y * 0.5f + 0.5f) * 255f), (byte)((nv.z * 0.5f + 0.5f) * 255f), 255);
+            }
+            var ct = new Texture2D(w, h, TextureFormat.RGBA32, true) { name = "RMF_DiamondRodClean", anisoLevel = 16, filterMode = FilterMode.Trilinear, mipMapBias = -0.3f, wrapMode = src.wrapMode }; ct.SetPixels32(outp); ct.Apply(true);
+            var mt = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = "RMF_DiamondRodMetal", anisoLevel = 16, filterMode = FilterMode.Trilinear, wrapMode = src.wrapMode }; mt.SetPixels32(mg); mt.Apply(true);
+            var bt = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = "RMF_DiamondRodBump", anisoLevel = 16, filterMode = FilterMode.Trilinear, wrapMode = src.wrapMode }; bt.SetPixels32(nm); bt.Apply(true);
+            m.mainTexture = ct;
+            if (m.HasProperty("_MetallicGlossMap")) { m.SetTexture("_MetallicGlossMap", mt); m.EnableKeyword("_METALLICGLOSSMAP"); if (m.HasProperty("_GlossMapScale")) m.SetFloat("_GlossMapScale", 1f); if (m.HasProperty("_SmoothnessTextureChannel")) m.SetFloat("_SmoothnessTextureChannel", 0f); }
+            if (m.HasProperty("_BumpMap")) { m.SetTexture("_BumpMap", bt); m.EnableKeyword("_NORMALMAP"); if (m.HasProperty("_BumpScale")) m.SetFloat("_BumpScale", 1f); }
+            Main.created.Add(ct); Main.created.Add(mt); Main.created.Add(bt);
+            Debug.Log("[RaftMoreFoods] 낚싯대 재질 다듬음 " + w + "x" + h + " 금=" + gold + " 초록얼룩=" + olive + " 선명=" + RodSharpen + " 요철=" + RodBump + " 원래키워드=" + (orig != null ? string.Join(",", orig.shaderKeywords) : "-"));
+        }
         static bool DiamondModel(GameObject o)
         {
             var glb = Models.LoadGlb("diamondrod"); if (glb == null || glb.mesh == null) return false;
@@ -1242,10 +1288,12 @@ namespace RaftMoreFoods
                     foreach (var p in new[] { "_BumpMap", "_MetallicGlossMap", "_OcclusionMap", "_EmissionMap", "_DetailAlbedoMap" }) if (rodModelMat.HasProperty(p)) rodModelMat.SetTexture(p, null);
                     rodModelMat.DisableKeyword("_NORMALMAP"); rodModelMat.DisableKeyword("_METALLICGLOSSMAP"); rodModelMat.DisableKeyword("_EMISSION");
                     if (rodModelMat.HasProperty("_Glossiness")) rodModelMat.SetFloat("_Glossiness", 0.55f); if (rodModelMat.HasProperty("_Metallic")) rodModelMat.SetFloat("_Metallic", 0.1f);
+                    if (RodClean) { try { CleanRodMaterial(rodModelMat, sk.sharedMaterial); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 낚싯대 재질 다듬기 실패: " + e.Message); } }
                     Main.created.Add(rodModelMat);
                 }
                 sk.sharedMesh = mesh; sk.sharedMaterials = new[] { rodModelMat };
                 sk.updateWhenOffscreen = true; sk.enabled = true; if (sk.GetComponent<RmfKeepOn>() == null) sk.gameObject.AddComponent<RmfKeepOn>().r = sk;
+                { var rp = sk.GetComponent<RmfRodProbe>(); if (RodClean) { if (rp == null) rp = sk.gameObject.AddComponent<RmfRodProbe>(); rp.Init(sk); } else if (rp != null) rp.Off(); }
                 if (sk.GetComponent<RmfRodBend>() == null) sk.gameObject.AddComponent<RmfRodBend>().Init(sk, bp);
                 Debug.Log("[RaftMoreFoods] 다이아 모델 붙임 " + o.name + "/" + sk.name + " 층=" + LayerMask.LayerToName(sk.gameObject.layer) + " 뿌리뼈=" + (sk.rootBone != null ? sk.rootBone.name : "-") + " 크기=" + sk.transform.lossyScale.ToString("F2") + " 원래경계=" + ob.size.ToString("F3") + " 메시종류=" + rodModelMeshes.Count);
                 done = true;
@@ -1276,7 +1324,7 @@ namespace RaftMoreFoods
             }
             return best;
         }
-        public static int LureFishComp = -1; public static Bounds LureFishBounds; public static bool LureStandard = true; public static int LureDebug = 0; public static bool LureBox = true; public static float LureBoxSize = 0.22f; /* 비늘 요철은 와플처럼 보여 끔(lureE) */ public static float LureScales = 0f, LureScaleR = 3.5f, LureKey = 2.5f; public static float LureMetal = 1f, LureSmooth = 0.86f, LureEmis = 0f, LureEnv = 0.6f, HookAlb = 0.10f, HookMetal = 1f, HookSmooth = 0.95f; public static Color LureGold = new Color(0.90f, 0.66f, 0.26f);
+        public static int LureFishComp = -1; public static Bounds LureFishBounds; public static bool LureStandard = true; public static int LureDebug = 0; public static bool LureBox = true; public static float LureBoxSize = 0.22f; /* 비늘 요철은 와플처럼 보여 끔(lureE) */ public static float LureScales = 0f, LureScaleR = 3.5f, LureKey = 2.5f; public static float LureDome = 0.7f; /* 물고기 옆면 볼록 요철(lureH): 모델이 각져 면마다 반사가 한 색이라 무광처럼 보임 -> 옆면을 둥글게 보이게 */ public static float LureMetal = 1f, LureSmooth = 0.86f, LureEmis = 0f, LureEnv = 0.6f, HookAlb = 0.10f, HookMetal = 1f, HookSmooth = 0.95f; public static Color LureGold = new Color(0.90f, 0.66f, 0.26f);
         static List<int>[] LureComps(Mesh mesh, out int fish)
         {
             var vs = mesh.vertices; var tri = mesh.triangles; int n = vs.Length; var par = new int[n]; for (int i = 0; i < n; i++) par[i] = i;
@@ -1418,6 +1466,22 @@ namespace RaftMoreFoods
                             int x = xx * w / 1024, yRow = (h - 1) - yy * h / 1024; if (x < 0 || x >= w || yRow < 0 || yRow >= h) continue;
                             float hx = hgt(xx + 1, yy) - hgt(xx - 1, yy), hy = hgt(xx, yy + 1) - hgt(xx, yy - 1);
                             var n = new Vector3(-hx * LureScales, hy * LureScales, 1f).normalized; // 그림 y는 아래로 -> 법선 y 뒤집음
+                            np[yRow * w + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
+                        }
+                    nm.SetPixels(np); nm.Apply(); created.Add(nm);
+                    sm.SetTexture("_BumpMap", nm); sm.EnableKeyword("_NORMALMAP"); if (sm.HasProperty("_BumpScale")) sm.SetFloat("_BumpScale", 1f);
+                }
+                else if (LureDome > 0f)
+                {
+                    // 물고기 그림 두 영역(위에서부터 잰 1024 좌표)마다 가운데가 볼록한 베개 모양 높이 -> 법선. 가장자리로 갈수록 기울어 반사가 매끄럽게 흐름
+                    var nm = new Texture2D(w, h, TextureFormat.RGBA32, true, true) { name = "RMF_GoldLureDome" }; var np = new Color[w * h]; var flat = new Color(0.5f, 0.5f, 1f, 1f);
+                    for (int i = 0; i < np.Length; i++) np[i] = flat;
+                    foreach (var bx in new[] { new RectInt(395, 70, 200, 112), new RectInt(592, 332, 192, 118) })
+                        for (int yy = bx.y; yy < bx.y + bx.height; yy++) for (int xx = bx.x; xx < bx.x + bx.width; xx++)
+                        {
+                            int x = xx * w / 1024, yRow = (h - 1) - yy * h / 1024; if (x < 0 || x >= w || yRow < 0 || yRow >= h) continue;
+                            float u = Mathf.Clamp((xx - (bx.x + bx.width * 0.5f)) / (bx.width * 0.5f), -1f, 1f), v = Mathf.Clamp((yy - (bx.y + bx.height * 0.5f)) / (bx.height * 0.5f), -1f, 1f);
+                            var n = new Vector3(u * LureDome, -v * LureDome, 1f).normalized; // 높이 1-u²-v²의 기울기, 그림 y는 아래로 -> y 뒤집음
                             np[yRow * w + x] = new Color(n.x * 0.5f + 0.5f, n.y * 0.5f + 0.5f, n.z * 0.5f + 0.5f, 1f);
                         }
                     nm.SetPixels(np); nm.Apply(); created.Add(nm);
@@ -4789,9 +4853,11 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 }
                 case "lurebox": { Main.LureBox = a[1] == "1"; if (a.Length > 2) Main.LureBoxSize = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); Patch_LegendLure.Reset(); log.AppendLine("LUREBOX " + Main.LureBox + " " + Main.LureBoxSize); break; }
                 case "lureink": { var ci3 = System.Globalization.CultureInfo.InvariantCulture; Main.LureInk = a[1] == "1"; if (a.Length > 5) { Main.InkEyeR = float.Parse(a[2], ci3); Main.InkGillR = float.Parse(a[3], ci3); Main.InkThick = float.Parse(a[4], ci3); Main.InkGillSpan = float.Parse(a[5], ci3); } Patch_LegendLure.Reset(); log.AppendLine("LUREINK " + Main.LureInk + " " + Main.InkEyeR + " " + Main.InkGillR + " " + Main.InkThick + " " + Main.InkGillSpan); break; }
+                case "luredome": Main.LureDome = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); Patch_LegendLure.Reset(); log.AppendLine("LUREDOME " + Main.LureDome); break;
                 case "luredebug": Main.LureDebug = int.Parse(a[1]); Patch_LegendLure.Reset(); log.AppendLine("LUREDEBUG " + a[1]); break;
                 case "lurescale": { var ci2 = System.Globalization.CultureInfo.InvariantCulture; Main.LureScales = float.Parse(a[1], ci2); Main.LureScaleR = float.Parse(a[2], ci2); Main.LureKey = float.Parse(a[3], ci2); Patch_LegendLure.Reset(); log.AppendLine("LURESCALE " + a[1] + " " + a[2] + " " + a[3]); break; }
                 case "lure": Patch_LegendLure.On = a[1] != "0"; RmfGlint.On = a[1] != "0"; if (a.Length > 2) RmfGlint.Size = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); log.AppendLine("LURE " + a[1] + " 반짝임크기 " + RmfGlint.Size); break;
+                case "rodclean": Main.RodClean = a[1] != "0"; if (a.Length > 2) Main.RodSharpen = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); if (a.Length > 3) Main.RodBump = float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture); if (a.Length > 4) Main.RodProbeI = float.Parse(a[4], System.Globalization.CultureInfo.InvariantCulture); Main.RebuildDiamondRods(); log.AppendLine("RODCLEAN " + Main.RodClean + " " + Main.RodSharpen + " " + Main.RodBump); break;
                 case "rodtint": Main.RodTint = int.Parse(a[1]); Main.RebuildDiamondRods(); log.AppendLine("RODTINT " + a[1]); break;
                 case "rodspin": Main.RodModelSpin = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); Main.RebuildDiamondRods(); log.AppendLine("RODSPIN " + a[1]); break;
                 case "rodalign": Main.RodAlignGuides = a[1] == "1"; Main.RebuildDiamondRods(); log.AppendLine("RODALIGN " + a[1]); break;
@@ -7756,6 +7822,20 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 float ls = Mathf.Max(1e-4f, transform.lossyScale.x); s.localScale = Vector3.one * (Size * k / ls);
             }
         }
+    }
+
+    // 전설의 낚싯대 고정 반사 (rodC2): 루어와 같은 사진관 반사를 낚싯대 둘레 4m에 씌워, 배 주변 반사가 갱신될 때 밝기가 출렁이지 않게 함. 루어가 자기 반사를 쓰도록 중요도는 99
+    public class RmfRodProbe : MonoBehaviour
+    {
+        ReflectionProbe pr; Renderer host;
+        public void Init(Renderer r)
+        {
+            host = r; if (pr == null) { var g = new GameObject("RMF_RodProbe"); g.transform.SetParent(transform, false); pr = g.AddComponent<ReflectionProbe>(); }
+            pr.enabled = true; pr.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom; pr.customBakedTexture = RmfLureProbe.Cube(); pr.size = Vector3.one * 4f; pr.importance = 99; pr.blendDistance = 0f; pr.boxProjection = false; pr.intensity = Main.RodProbeI;
+            r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Simple;
+        }
+        public void Off() { if (pr != null) pr.enabled = false; if (host != null) host.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.BlendProbes; }
+        void LateUpdate() { if (pr == null || !pr.enabled) return; pr.transform.localScale = Vector3.one / Mathf.Max(1e-4f, transform.lossyScale.x); if (host != null) pr.transform.position = host.bounds.center; }
     }
 
     // 황금 루어 전용 반사 환경: 게임 하늘 반사가 흐려 금속 금이 탁해 보이므로, 루어 둘레 0.3m에만 사진관 조명 같은 반사(위 밝음, 수평 밝은 띠, 아래 어두움)를 씌움 (lureD)
