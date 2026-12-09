@@ -7824,18 +7824,22 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
     }
 
-    // 전설의 낚싯대 고정 반사 (rodC2): 루어와 같은 사진관 반사를 낚싯대 둘레 4m에 씌워, 배 주변 반사가 갱신될 때 밝기가 출렁이지 않게 함. 루어가 자기 반사를 쓰도록 중요도는 99
+    // 전설의 낚싯대 고정 반사 (rodC2, rodC3): 루어와 같은 사진관 반사를 씌움.
+    // rodC3: 루어 반사(중요도 100, 0.22m)가 흔들리며 낚싯대 경계 상자에 들어올 때마다 낚싯대가 루어 반사로 바뀌어 밝기 88<->101로 깜빡였음
+    //  -> 낚싯대 반사 중요도 101(루어보다 위), 범위는 릴 둘레 1.2m만(끝의 루어와 안 겹치게 해서 루어는 자기 반사 유지)
     public class RmfRodProbe : MonoBehaviour
     {
-        ReflectionProbe pr; Renderer host;
+        public static float Size = 1.2f, AlongT = 0.87f; // 뼈 Bone(0m)->Bone.001(0.61m) 사이 0.87 = 릴 근처(0.53m)
+        ReflectionProbe pr; Renderer host; Transform b0, b1;
         public void Init(Renderer r)
         {
             host = r; if (pr == null) { var g = new GameObject("RMF_RodProbe"); g.transform.SetParent(transform, false); pr = g.AddComponent<ReflectionProbe>(); }
-            pr.enabled = true; pr.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom; pr.customBakedTexture = RmfLureProbe.Cube(); pr.size = Vector3.one * 4f; pr.importance = 99; pr.blendDistance = 0f; pr.boxProjection = false; pr.intensity = Main.RodProbeI;
+            var smr = r as SkinnedMeshRenderer; if (smr != null && smr.bones != null) foreach (var bb in smr.bones) { if (bb == null) continue; if (bb.name == "Bone") b0 = bb; else if (bb.name == "Bone.001") b1 = bb; }
+            pr.enabled = true; pr.mode = UnityEngine.Rendering.ReflectionProbeMode.Custom; pr.customBakedTexture = RmfLureProbe.Cube(); pr.size = Vector3.one * Size; pr.importance = 101; pr.blendDistance = 0f; pr.boxProjection = false; pr.intensity = Main.RodProbeI;
             r.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.Simple;
         }
         public void Off() { if (pr != null) pr.enabled = false; if (host != null) host.reflectionProbeUsage = UnityEngine.Rendering.ReflectionProbeUsage.BlendProbes; }
-        void LateUpdate() { if (pr == null || !pr.enabled) return; pr.transform.localScale = Vector3.one / Mathf.Max(1e-4f, transform.lossyScale.x); if (host != null) pr.transform.position = host.bounds.center; }
+        void LateUpdate() { if (pr == null || !pr.enabled) return; pr.transform.localScale = Vector3.one / Mathf.Max(1e-4f, transform.lossyScale.x); pr.transform.position = b0 != null && b1 != null ? Vector3.Lerp(b0.position, b1.position, AlongT) : (host != null ? host.bounds.center : transform.position); }
     }
 
     // 황금 루어 전용 반사 환경: 게임 하늘 반사가 흐려 금속 금이 탁해 보이므로, 루어 둘레 0.3m에만 사진관 조명 같은 반사(위 밝음, 수평 밝은 띠, 아래 어두움)를 씌움 (lureD)
