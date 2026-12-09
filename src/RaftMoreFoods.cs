@@ -4853,6 +4853,66 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 }
                 case "lurebox": { Main.LureBox = a[1] == "1"; if (a.Length > 2) Main.LureBoxSize = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); Patch_LegendLure.Reset(); log.AppendLine("LUREBOX " + Main.LureBox + " " + Main.LureBoxSize); break; }
                 case "lureink": { var ci3 = System.Globalization.CultureInfo.InvariantCulture; Main.LureInk = a[1] == "1"; if (a.Length > 5) { Main.InkEyeR = float.Parse(a[2], ci3); Main.InkGillR = float.Parse(a[3], ci3); Main.InkThick = float.Parse(a[4], ci3); Main.InkGillSpan = float.Parse(a[5], ci3); } Patch_LegendLure.Reset(); log.AppendLine("LUREINK " + Main.LureInk + " " + Main.InkEyeR + " " + Main.InkGillR + " " + Main.InkThick + " " + Main.InkGillSpan); break; }
+                case "icondump":
+                    {
+                        // icondump allcost | <이름...> : 아이템 아이콘을 RMF_shots/icons/<이름>.png 로 저장(시안·점검용)
+                        var names = new List<string>();
+                        if (a.Length > 1 && a[1] == "allcost") { foreach (var dd in Data.Dishes) foreach (var cc in dd.cost) foreach (var tt in cc[0].Split('|')) if (!tt.StartsWith("KK:") && !names.Contains(tt)) names.Add(tt); }
+                        else for (int k = 1; k < a.Length; k++) names.Add(a[k]);
+                        var dirI = System.IO.Path.Combine(ShotDir, "icons"); System.IO.Directory.CreateDirectory(dirI); int okI = 0; var badI = new List<string>();
+                        foreach (var nm in names)
+                        {
+                            try
+                            {
+                                Item_Base itI = Main.V(nm); if (itI == null) Main.newItems.TryGetValue(nm, out itI);
+                                var spI = itI != null ? itI.settings_Inventory.Sprite : null; if (spI == null) { badI.Add(nm); continue; }
+                                var txI = spI.texture; var rI = spI.textureRect;
+                                var rtI = RenderTexture.GetTemporary(txI.width, txI.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+                                Graphics.Blit(txI, rtI); var prevI = RenderTexture.active; RenderTexture.active = rtI;
+                                var oI = new Texture2D((int)rI.width, (int)rI.height, TextureFormat.RGBA32, false); oI.ReadPixels(new Rect(rI.x, rI.y, rI.width, rI.height), 0, 0); oI.Apply();
+                                RenderTexture.active = prevI; RenderTexture.ReleaseTemporary(rtI);
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dirI, nm + ".png"), oI.EncodeToPNG()); Object.Destroy(oI); okI++;
+                            }
+                            catch (Exception eI) { badI.Add(nm + ":" + eI.Message); }
+                        }
+                        log.AppendLine("ICONDUMP ok=" + okI + " bad=" + string.Join(",", badI.ToArray()) + " names=" + string.Join(",", names.ToArray()));
+                        break;
+                    }
+                case "nbdump":
+                    {
+                        // nbdump : 수첩 UI 구조·글꼴·그림 이름을 RMF_shots/nbdump.txt 로(도감 페이지 설계용)
+                        var sbN = new StringBuilder();
+                        var fonts = Resources.FindObjectsOfTypeAll<Font>().Select(f => f.name).Distinct().ToArray(); sbN.AppendLine("FONTS " + string.Join(" | ", fonts));
+                        var tmpT = AppDomain.CurrentDomain.GetAssemblies().Select(asm => { try { return asm.GetType("TMPro.TMP_FontAsset"); } catch { return null; } }).FirstOrDefault(x => x != null);
+                        if (tmpT != null) sbN.AppendLine("TMPFONTS " + string.Join(" | ", Resources.FindObjectsOfTypeAll(tmpT).Select(f => f.name).Distinct().ToArray()));
+                        var nbN = Object.FindObjectsOfType<NoteBookUI>().FirstOrDefault();
+                        Action<Transform, int> walk = null;
+                        walk = (tr, dp) =>
+                        {
+                            if (dp > 9) return; var rtN = tr as RectTransform; var ex = new StringBuilder();
+                            foreach (var co in tr.GetComponents<Component>())
+                            {
+                                if (co == null) continue; var tn = co.GetType().Name;
+                                if (co is UnityEngine.UI.Image) { var im = (UnityEngine.UI.Image)co; ex.Append(" [IMG " + (im.sprite != null ? im.sprite.name : "-") + " " + im.type + " col=" + ColorUtility.ToHtmlStringRGBA(im.color) + "]"); }
+                                else if (co is UnityEngine.UI.RawImage) { var ri = (UnityEngine.UI.RawImage)co; ex.Append(" [RAW " + (ri.texture != null ? ri.texture.name : "-") + "]"); }
+                                else if (tn.Contains("Text"))
+                                {
+                                    string fnt = "", txt = "", sz = "";
+                                    try { var pf = co.GetType().GetProperty("font"); var fv = pf != null ? pf.GetValue(co, null) as Object : null; fnt = fv != null ? fv.name : ""; } catch { }
+                                    try { var pt = co.GetType().GetProperty("text"); txt = (pt != null ? pt.GetValue(co, null) as string : "") ?? ""; txt = txt.Replace("\n", " "); if (txt.Length > 30) txt = txt.Substring(0, 30); } catch { }
+                                    try { var ps = co.GetType().GetProperty("fontSize"); sz = ps != null ? Convert.ToString(ps.GetValue(co, null)) : ""; } catch { }
+                                    ex.Append(" [" + tn + " font=" + fnt + " size=" + sz + " \"" + txt + "\"]");
+                                }
+                                else if (!(co is Transform) && !(co is CanvasRenderer)) ex.Append(" {" + tn + "}");
+                            }
+                            sbN.AppendLine(new string(' ', dp * 2) + tr.name + (tr.gameObject.activeSelf ? "" : " (off)") + (rtN != null ? " size=" + rtN.rect.size.ToString("F0") + " pos=" + rtN.anchoredPosition.ToString("F0") : "") + ex);
+                            foreach (Transform ch in tr) walk(ch, dp + 1);
+                        };
+                        if (nbN != null) walk(nbN.transform, 0); else sbN.AppendLine("수첩 없음");
+                        System.IO.Directory.CreateDirectory(ShotDir); System.IO.File.WriteAllText(System.IO.Path.Combine(ShotDir, "nbdump.txt"), sbN.ToString());
+                        log.AppendLine("NBDUMP lines=" + sbN.ToString().Split('\n').Length + " fonts=" + fonts.Length);
+                        break;
+                    }
                 case "dextab":
                 {
                     // dextab [색r g b] : 수첩 도감 띠 다시 만들기 / 'open'이면 수첩 열기·닫기(사진용)
