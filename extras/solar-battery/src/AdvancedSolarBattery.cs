@@ -402,7 +402,8 @@ namespace AdvancedSolarBattery
         }
         // ---------------- 포탈 스킨(시안 A): 원래 배터리 그림을 읽어 흰 세라믹·흑연 검정·파란 빛으로 다시 칠함 ----------------
         // 원래 그림 구역(1024 기준, 위에서부터): 띠 x112~256(세로로 길게 = 몸통을 한 바퀴 두름), 앞 문양 중심 (193,578), 코일 x256~660 y640~835, 전선 y355~405
-        public static int SkinDebug = 0; public static bool SkinOn = true; public static float SkinWhite = 0.82f, SkinSmooth = 0.78f, SkinGlow = 1.6f, SkinBump = 0f; public static float EmblemGapDeg = -90f;
+        public static int SkinDebug = 0; public static bool SkinOn = true; public static float SkinWhite = 0.82f, SkinSmooth = 0.78f, SkinGlow = 1.6f, SkinBump = 0f; public static float TopGlowOff = 34f;
+        public static float EmblemGapDeg = -90f;
         public static Color PortalBlue = new Color(0.10f, 0.55f, 1.00f);
         static Material skinMat; static Material skinSrc; static Material skinOrig;
         static Texture2D ReadTex(Texture tx)
@@ -491,7 +492,11 @@ namespace AdvancedSolarBattery
                 if (band && sy < 1020f)
                 {
                     float dEdge = Mathf.Min(sx - 112f, 256f - sx);
-                    if (dEdge < 6f) { a = new Color(0.55f, 0.8f, 1f); e = Color.white; m = new Color(0, 0, 0, 0.9f); }
+                    // 위쪽 빛 줄: 검은 테두리 밑에 가려지지 않게 테두리 아래로 내림(시안처럼 위아래 두 줄)
+                    float dTop = sx - 112f - TopGlowOff;
+                    if (dTop >= 0f && dTop < 6f) { a = new Color(0.55f, 0.8f, 1f); e = Color.white; m = new Color(0, 0, 0, 0.9f); }
+                    else if (dTop >= 6f && dTop < 9f) { a = graph; m = new Color(0.3f, 0, 0, 0.6f); }
+                    else if (dEdge < 6f) { a = new Color(0.55f, 0.8f, 1f); e = Color.white; m = new Color(0, 0, 0, 0.9f); }
                     else if (dEdge < 9f) { a = graph; m = new Color(0.3f, 0, 0, 0.6f); }
                     float dx = sx - 190f, dy = sy - 577f, r = Mathf.Sqrt(dx * dx + dy * dy);
                     if (r < 36f) { a = Color.Lerp(a, new Color(0.88f, 0.89f, 0.9f), 0f); }
@@ -884,6 +889,7 @@ namespace AdvancedSolarBattery
                                 log.AppendLine("ICONSHOT " + size + " yaw " + yaw + " pitch " + pitch + " 범위 " + bb.size.ToString("F3"));
                                 break;
                             }
+                        case "topglow": Main.TopGlowOff = float.Parse(a[1], ci); goto case "skin";
                         case "skindbg": Main.SkinDebug = int.Parse(a[1]); goto case "skin";
                         case "skin":
                             {
