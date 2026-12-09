@@ -428,27 +428,65 @@ namespace AdvancedSolarBattery
                 Color a; Color m; Color e = Color.black;
                 // skinB: 구역별 평평한 색(원래 얼룩·녹 무늬는 쓰지 않고, 밝기는 아주 약한 그늘로만)
                 float ao = Mathf.Clamp01(lum / 0.65f);
-                bool hole = V < 0.20f;
+                // 마감B: 어두운 구멍 판정을 부드럽게(0.12~0.30 사이를 섞음) 해서 들쭉날쭉한 경계 없앰
+                float hk = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.30f, 0.12f, V));
+                bool hole = hk > 0.5f;
                 bool tray = sx < 110f;
+                bool plate = sx >= 15f && sx < 70f && ((sy >= 269f && sy < 400f) || (sy >= 767f && sy < 901f));
+                bool knobs = sx >= 540f && sx < 960f && sy >= 255f && sy < 352f && Sa < 0.35f;
+                bool clip = false;
+                bool strapZone = sx >= 255f && sx < 835f && sy >= 415f && sy < 640f;
+                bool buckle = (sx >= 760f && sx < 945f && sy >= 100f && sy < 300f) || (sx >= 760f && sx < 945f && sy >= 348f && sy < 418f);
+                bool lipCol = sx >= 945f;
                 bool band = sx >= 112f && sx < 256f && sy >= 250f;
                 bool coreFace = sx >= 250f && sx < 945f && sy >= 850f;
                 bool coil = sx >= 256f && sx < 700f && sy >= 640f && sy < 850f;
                 bool lid = sx >= 690f && sx < 950f && sy >= 640f && sy < 850f;
                 bool cable = Sa > 0.35f && ((hue >= 300f || hue < 12f) || (hue >= 35f && hue < 65f)) && sy >= 255f && sy < 420f && sx >= 256f;
                 bool strap = Sa > 0.18f && hue >= 90f && hue < 200f;
-                Color white = new Color(SkinWhite, SkinWhite * 0.995f, SkinWhite * 0.975f) * (0.93f + 0.07f * ao);
-                Color graph = new Color(0.075f, 0.078f, 0.085f) * (0.85f + 0.15f * ao);
-                if (tray) { if (hole) { a = graph * 0.8f; m = new Color(0.5f, 0, 0, 0.55f); } else { a = white; m = new Color(0, 0, 0, SkinSmooth); } }
-                else if (band) { a = new Color(SkinWhite, SkinWhite * 0.995f, SkinWhite * 0.975f); m = new Color(0, 0, 0, SkinSmooth); }
+                Color white = new Color(SkinWhite, SkinWhite * 0.995f, SkinWhite * 0.975f);
+                Color graph = new Color(0.075f, 0.078f, 0.085f);
+                Color wm = new Color(0, 0, 0, SkinSmooth), gm = new Color(0.4f, 0, 0, 0.5f);
+                Color strapC = new Color(0.10f, 0.105f, 0.115f);
+                if (strapZone) { a = Color.Lerp(strapC, strapC * 0.7f, hk); m = new Color(0.1f, 0, 0, 0.35f); }
+                else if (buckle) { a = Color.Lerp(new Color(0.15f, 0.155f, 0.17f), graph * 0.6f, hk); m = new Color(0.6f, 0, 0, 0.55f); }
+                else if (lipCol) { a = white; m = wm; }
+                else if (plate)
+                {
+                    // 받침 판: 매끈한 건메탈 판 + 위아래 은색 볼트 2개
+                    float y0 = sy < 600f ? 271f : 769f, y1 = sy < 600f ? 397f : 898f;
+                    float dB = Mathf.Min(new Vector2(sx - 42f, sy - (y0 + 16f)).magnitude, new Vector2(sx - 42f, sy - (y1 - 16f)).magnitude);
+                    bool edge = sx < 19f || sx >= 66f || sy < y0 + 2f || sy > y1 - 2f;
+                    if (dB < 7f) { a = new Color(0.62f, 0.64f, 0.67f); m = new Color(0.9f, 0, 0, 0.75f); }
+                    else if (edge) { a = graph * 0.6f; m = gm; }
+                    else { a = new Color(0.13f, 0.135f, 0.145f); m = new Color(0.7f, 0, 0, 0.62f); }
+                }
+                else if (tray) { a = Color.Lerp(white, graph * 0.8f, hk); m = Color.Lerp(wm, new Color(0.5f, 0, 0, 0.55f), hk); }
+                else if (band) { a = white; m = wm; }
                 else if (sy >= 120f && sy < 250f && sx >= 85f && sx < 760f && !strap) { float k = 0.22f + 0.08f * ao; a = new Color(k, k, k * 1.04f); m = new Color(0.75f, 0, 0, 0.7f); }
-                else if (coreFace) { a = hole ? graph * 0.55f : graph; m = new Color(0.25f, 0, 0, 0.42f); }
+                else if (coreFace) { a = Color.Lerp(graph, graph * 0.55f, hk); m = new Color(0.25f, 0, 0, 0.42f); }
                 else if (coil) { float k = 0.045f + 0.07f * ao; a = new Color(k, k, k * 1.08f); m = new Color(0.55f, 0, 0, 0.5f); }
-                else if (lid) { a = hole ? graph : white; m = hole ? new Color(0.3f, 0, 0, 0.5f) : new Color(0, 0, 0, SkinSmooth); }
+                else if (lid) { a = Color.Lerp(white, graph, hk); m = Color.Lerp(wm, new Color(0.3f, 0, 0, 0.5f), hk); }
+                else if (knobs) { a = new Color(0.80f, 0.81f, 0.83f) * (0.9f + 0.1f * ao); m = new Color(0.55f, 0, 0, 0.72f); }
+                else if (clip) { a = strapC; m = new Color(0.35f, 0, 0, 0.5f); }
                 else if (cable) { a = new Color(0.035f, 0.035f, 0.04f); m = new Color(0f, 0, 0, 0.55f); }
-                else if (strap) { a = new Color(0.10f, 0.105f, 0.115f) * (0.9f + 0.1f * ao); m = new Color(0.1f, 0, 0, 0.35f); }
-                else if (hole) { a = graph * 0.7f; m = new Color(0.4f, 0, 0, 0.5f); }
-                else if (sx >= 820f && sy < 270f) { float k = 0.78f + 0.12f * ao; a = new Color(k, k, k); m = new Color(0.9f, 0, 0, 0.75f); }
-                else { a = white; m = new Color(0, 0, 0, SkinSmooth); }
+                else if (strap) { a = strapC * (0.9f + 0.1f * ao); m = new Color(0.1f, 0, 0, 0.35f); }
+                else if (sx >= 820f && sy < 270f) { float k = 0.78f + 0.12f * ao; a = Color.Lerp(new Color(k, k, k), graph, hk); m = new Color(0.9f, 0, 0, 0.75f); }
+                else { a = Color.Lerp(white, graph * 0.7f, hk); m = Color.Lerp(wm, gm, hk); }
+                if (SkinDebug == 5 || SkinDebug == 6)
+                {
+                    var pal6 = new[] { Color.red, new Color(1f, 0.5f, 0f), Color.yellow, Color.green, Color.cyan, Color.blue, Color.magenta, Color.white };
+                    int b6 = Mathf.Clamp((int)((SkinDebug == 5 ? sx : sy) / 64f), 0, 15);
+                    a = pal6[b6 % 8] * (b6 < 8 ? 1f : 0.4f); a.a = 1f; m = new Color(0, 0, 0, 0.1f); e = Color.black;
+                }
+                if (SkinDebug == 4)
+                {
+                    // 확인용: 오른쪽 기둥(sx>=945)을 세로 128칸마다 색, 고리 후보 빨강
+                    var pal4 = new[] { Color.red, new Color(1f, 0.5f, 0f), Color.yellow, Color.green, Color.cyan, Color.blue, Color.magenta, Color.white };
+                    if (sx >= 860f && sy >= 100f && sy < 300f) { int cx5 = (int)((sx - 860f) / 41f), cy5 = (int)((sy - 100f) / 50f); a = pal4[(cx5 + cy5 * 2) % 8]; e = Color.black; }
+                    if (plate) a = Color.magenta;
+                    if (knobs) a = Color.yellow;
+                }
                 // 띠 위아래 파란 빛 줄 + 앞면(번개 그림 자리) 문양 하나: 전원 기호
                 if (band && sy < 1020f)
                 {
@@ -464,7 +502,7 @@ namespace AdvancedSolarBattery
                     bool bar = perp < 4f && along > 4f && along < 31f;
                     if (ring || bar) { a = new Color(0.55f, 0.8f, 1f); e = Color.white; m = new Color(0, 0, 0, 0.9f); }
                 }
-                if (SkinDebug > 0)
+                if (SkinDebug > 0 && SkinDebug < 4)
                 {
                     // 구역 찾기: 1 = 가로 128칸마다 색, 2 = 세로 128칸마다 색, 3 = 64칸 격자 체크
                     var pal = new[] { Color.red, new Color(1f, 0.5f, 0f), Color.yellow, Color.green, Color.cyan, Color.blue, Color.magenta, Color.white };
