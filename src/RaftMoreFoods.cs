@@ -4925,6 +4925,24 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     var ci4 = System.Globalization.CultureInfo.InvariantCulture; if (a.Length > 3) RmfDexTab.TabColor = new Color(float.Parse(a[1], ci4), float.Parse(a[2], ci4), float.Parse(a[3], ci4), 1f); if (a.Length > 4) RmfDexTab.IconScale = float.Parse(a[4], ci4);
                     RmfDexTab.Remake(); log.AppendLine("DEXTAB " + RmfDexTab.Info); break;
                 }
+                case "cb":
+                {
+                    // cb [info|on|off|place x y w h|flip 0/1|tab n|sel id [탭]|scroll v|fav id|preview 0/1] : 요리 도감(수첩 화면) 점검
+                    var ci8 = System.Globalization.CultureInfo.InvariantCulture; string op8 = a.Length > 1 ? a[1] : "info";
+                    if (op8 == "on") RmfCookbook.Open(); else if (op8 == "off") RmfCookbook.Close();
+                    else if (op8 == "place" && a.Length > 5) { RmfCookbook.PX = float.Parse(a[2], ci8); RmfCookbook.PY = float.Parse(a[3], ci8); RmfCookbook.PW = float.Parse(a[4], ci8); RmfCookbook.PH = float.Parse(a[5], ci8); RmfCookbook.Apply(); }
+                    else if (op8 == "flip" && a.Length > 2) { RmfCookbook.FlipY = a[2] == "1"; RmfCookbook.Apply(); }
+                    else if (op8 == "tab" && a.Length > 2) RmfCookbook.TabTo(int.Parse(a[2]));
+                    else if (op8 == "sel" && a.Length > 2) RmfCookbook.Pick(a[2], a.Length > 3 ? int.Parse(a[3]) : (RmfCookbook.Tab > 2 ? 0 : RmfCookbook.Tab));
+                    else if (op8 == "scroll" && a.Length > 2) RmfCookbook.ScrollTo(float.Parse(a[2], ci8));
+                    else if (op8 == "fav" && a.Length > 2) RmfCookbook.ToggleFav(a[2]);
+                    else if (op8 == "preview" && a.Length > 2) RmfCookbook.PreviewAll = a[2] == "1";
+                    else if (op8 == "z" && a.Length > 2) { RmfCookbook.ZOff = float.Parse(a[2], ci8); RmfCookbook.Apply(); }
+                    else if (op8 == "zt" && a.Length > 2) { RmfCookbook.ZAlways = a[2] == "1"; RmfCookbook.Apply(); }
+                    else if (op8 == "ov" && a.Length > 2) { RmfCookbook.Overlay = a[2] == "1"; RmfCookbook.Apply(); }
+                    else if (op8 == "col" && a.Length > 2) RmfCookbook.ColMode = int.Parse(a[2]);
+                    log.AppendLine(RmfCookbook.Dump()); wait = 0.5f; break;
+                }
                 case "luredome": Main.LureDome = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); Patch_LegendLure.Reset(); log.AppendLine("LUREDOME " + Main.LureDome); break;
                 case "luredebug": Main.LureDebug = int.Parse(a[1]); Patch_LegendLure.Reset(); log.AppendLine("LUREDEBUG " + a[1]); break;
                 case "lurescale": { var ci2 = System.Globalization.CultureInfo.InvariantCulture; Main.LureScales = float.Parse(a[1], ci2); Main.LureScaleR = float.Parse(a[2], ci2); Main.LureKey = float.Parse(a[3], ci2); Patch_LegendLure.Reset(); log.AppendLine("LURESCALE " + a[1] + " " + a[2] + " " + a[3]); break; }
@@ -7410,7 +7428,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             // 번역·글자 자동 교체 부품 제거(우리 글자를 덮어쓰지 않게)
             foreach (var c in go.GetComponentsInChildren<Component>(true)) { if (c == null) continue; var tn = c.GetType().Name; if (tn.Contains("Localize") || tn.Contains("EventTrigger")) Object.DestroyImmediate(c); }
             var btn = go.GetComponent<UnityEngine.UI.Button>() ?? go.GetComponentInChildren<UnityEngine.UI.Button>(true);
-            if (btn != null) { btn.onClick = new UnityEngine.UI.Button.ButtonClickedEvent(); btn.onClick.AddListener(() => { try { if (nb.isDisplayed) nb.ToggleBookActivity(); } catch { } if (!RmfDexUI.open) RmfDexUI.Toggle(); }); }
+            if (btn != null) { btn.onClick = new UnityEngine.UI.Button.ButtonClickedEvent(); btn.onClick.AddListener(() => { RmfCookbook.Open(); }); }
             var rt = (RectTransform)go.transform; bool layout = last.parent.GetComponents<Component>().Any(c => c != null && c.GetType().Name.Contains("LayoutGroup"));
             if (layout) go.transform.SetSiblingIndex(par.Max(x => x.GetSiblingIndex()) + 1);
             if (layout && PlaceLevel >= 0) { var le = go.GetComponent<UnityEngine.UI.LayoutElement>() ?? go.AddComponent<UnityEngine.UI.LayoutElement>(); le.ignoreLayout = true; rt.anchorMin = last.anchorMin; rt.anchorMax = last.anchorMax; rt.pivot = last.pivot; rt.sizeDelta = last.sizeDelta; }
@@ -7445,201 +7463,550 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
     }
 
-    // 도감 창 (F7, 설정 dexkey=키이름으로 바꿀 수 있음). 게임 화면 위 간단한 창
+    // 0.7.35: 요리 도감(수첩 화면). 수첩 캔버스(NotebookCanvas)에 그림 한 장(RawImage)을 붙이고, 그 그림(RenderTexture)에 시안 좌표(1672x941 기준)로 그림
+    // 시안 v16: 탭 모든 요리/식사/음료/숨은 효과/모드 설명, 왼쪽 쪽 카드 4줄 스크롤, 오른쪽 쪽 상세
+    public static class RmfCookbook
+    {
+        public static bool Active, Edit, PreviewAll; public static string Info = ""; public static float ZOff = -1f; public static bool ZAlways = true; static Material zMat; public static bool Overlay = true; public static int ColMode = 1; /* 0=그대로 1=sRGB 쓰기 켬 2=끔 */ static GameObject ovGo; static UnityEngine.UI.RawImage ovRaw;
+        public static void Apply() { SaveCfg(); Place(); }
+        public static void TabTo(int i) { SetTab(i); }
+        public static void ScrollTo(float v) { scrollT = scroll = v; }
+        const float TX = 590f, TY = 26f, TW = 990f, TH = 800f, K = 1.25f; // 0.7.35: 펼친 면 전체를 덮도록 넓힘(예전 600,30,970,790)
+        // 그림을 붙일 자리(캔버스 단위, 가운데 기준). RMF_cookbook.txt 에 저장(F10 으로 조절)
+        public static float PX = 4.9f, PY = -2.14f, PW = 537.87f, PH = 434.43f; public static bool FlipY;
+        static readonly float D_PX = 4.9f, D_PY = -2.14f, D_PW = 537.87f, D_PH = 434.43f;
+        static RenderTexture rt; static GameObject host; static UnityEngine.UI.RawImage raw; static NoteBookUI nb; static Canvas canvas; static readonly List<GameObject> hiddenPages = new List<GameObject>();
+        public static int Tab; static int listTab; static string sel; static float scroll, scrollT; static bool dragThumb; static bool cfgLoaded;
+        // 카드 칸(시안 v16)
+        const float GX0 = 642f, CW = 100f, CH = 103f, GAP = 4f, GY0 = 313f, CLIPB = 795f, LASTB = 742f, TRX = 1061f, TRW = 6f;
+        const float TX0 = 1093f, TABW = 85f, TABH = 38f, TABP = 89f, TABCY = 112f;
+        static Color C(int r, int g, int b, int a) { return new Color(r / 255f, g / 255f, b / 255f, a / 255f); }
+        static Color C(int r, int g, int b) { return C(r, g, b, 255); }
+        static readonly Color INK = C(45, 42, 60), SUB = C(95, 80, 65), TCOL = C(42, 37, 70), TOFF = C(95, 85, 95), TITLE = C(42, 47, 83), BROWN = C(62, 40, 25), ORC = C(160, 105, 55);
+        static string L(string ko, string en) { return Main.Lang(ko, en); }
+        static string CfgPath { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_cookbook.txt"); } }
+        static string FavPath { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dexfav.txt"); } }
+        public static readonly HashSet<string> Fav = new HashSet<string>(); static bool favLoaded;
+
+        static void LoadCfg()
+        {
+            cfgLoaded = true;
+            try
+            {
+                if (!System.IO.File.Exists(CfgPath)) return; var ci = System.Globalization.CultureInfo.InvariantCulture;
+                foreach (var l in System.IO.File.ReadAllLines(CfgPath))
+                {
+                    var kv = l.Split('='); if (kv.Length != 2) continue; float f; if (kv[0] == "flip") { FlipY = kv[1].Trim() == "1"; continue; }
+                    if (!float.TryParse(kv[1], System.Globalization.NumberStyles.Float, ci, out f)) continue;
+                    if (kv[0] == "x") PX = f; else if (kv[0] == "y") PY = f; else if (kv[0] == "w") PW = f; else if (kv[0] == "h") PH = f;
+                }
+            }
+            catch { }
+        }
+        static void SaveCfg() { try { var ci = System.Globalization.CultureInfo.InvariantCulture; System.IO.File.WriteAllText(CfgPath, "x=" + PX.ToString("F2", ci) + "\ny=" + PY.ToString("F2", ci) + "\nw=" + PW.ToString("F2", ci) + "\nh=" + PH.ToString("F2", ci) + "\nflip=" + (FlipY ? 1 : 0) + "\n"); } catch { } }
+        static void LoadFav() { favLoaded = true; try { if (System.IO.File.Exists(FavPath)) foreach (var x in System.IO.File.ReadAllText(FavPath).Split(new[] { ',', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)) Fav.Add(x.Trim()); } catch { } }
+        public static void ToggleFav(string id) { if (!favLoaded) LoadFav(); if (id == null) return; if (!Fav.Remove(id)) Fav.Add(id); try { System.IO.File.WriteAllText(FavPath, string.Join(",", Fav.ToArray())); } catch { } }
+
+        // ---------- 그림 ----------
+        static readonly Dictionary<string, Texture> texs = new Dictionary<string, Texture>();
+        static Texture T(string n)
+        {
+            Texture t; if (texs.TryGetValue(n, out t)) return t;
+            var sp = Main.instance != null ? Main.instance.Icon(n) : null; t = sp != null ? sp.texture : null;
+            if (t != null) { t.filterMode = FilterMode.Trilinear; t.anisoLevel = 4; }
+            texs[n] = t; return t;
+        }
+        static Rect clip = new Rect(-100000f, -100000f, 200000f, 200000f);
+        static readonly Rect UV1 = new Rect(0f, 0f, 1f, 1f);
+        // d: 시안 좌표, uv: 0~1 (아래가 0)
+        static void Q(Texture t, Rect d, Rect uv, Color c)
+        {
+            if (t == null || d.width <= 0f || d.height <= 0f) return;
+            float x0 = Mathf.Max(d.xMin, clip.xMin), x1 = Mathf.Min(d.xMax, clip.xMax), y0 = Mathf.Max(d.yMin, clip.yMin), y1 = Mathf.Min(d.yMax, clip.yMax);
+            if (x1 <= x0 || y1 <= y0) return;
+            if (x0 != d.xMin || x1 != d.xMax || y0 != d.yMin || y1 != d.yMax)
+            {
+                float u0 = uv.xMin + (x0 - d.xMin) / d.width * uv.width, u1 = uv.xMin + (x1 - d.xMin) / d.width * uv.width;
+                float vT = uv.yMax - (y0 - d.yMin) / d.height * uv.height, vB = uv.yMax - (y1 - d.yMin) / d.height * uv.height;
+                uv = Rect.MinMaxRect(u0, vB, u1, vT); d = Rect.MinMaxRect(x0, y0, x1, y1);
+            }
+            Graphics.DrawTexture(new Rect((d.x - TX) * K, (d.y - TY) * K, d.width * K, d.height * K), t, uv, 0, 0, 0, 0, new Color(c.r * 0.5f, c.g * 0.5f, c.b * 0.5f, c.a * 0.5f));
+        }
+        static void Img(string n, float cx, float cy, float w, float h) { Q(T(n), new Rect(cx - w / 2f, cy - h / 2f, w, h), UV1, Color.white); }
+        static void ImgTL(string n, float x, float y, float w, float h) { Q(T(n), new Rect(x, y, w, h), UV1, Color.white); }
+        static void Spr(Sprite s, float cx, float cy, float size, Color c)
+        {
+            if (s == null || s.texture == null) return; var tr = s.textureRect; var tx = s.texture; float asp = tr.width / Mathf.Max(1f, tr.height);
+            float w = asp >= 1f ? size : size * asp, h = asp >= 1f ? size / asp : size;
+            Q(tx, new Rect(cx - w / 2f, cy - h / 2f, w, h), new Rect(tr.x / tx.width, tr.y / tx.height, tr.width / tx.width, tr.height / tx.height), c);
+        }
+        static Sprite ItemSprite(string id) { Item_Base it; return Main.newItems.TryGetValue(id, out it) && it != null ? it.settings_Inventory.Sprite : null; }
+
+        // ---------- 글자(Jua 글자판) ----------
+        class Gl { public Rect uv; public float adv, x0, y0, x1, y1; public bool ink; }
+        static Texture2D fontTex; static Dictionary<int, Gl> gl; static float fCell = 56f, fCellH = 60f, fSize = 44f, refMid = 30f;
+        static bool LoadFont()
+        {
+            if (gl != null) return fontTex != null;
+            gl = new Dictionary<int, Gl>();
+            try
+            {
+                var b = Main.Embedded("cb_font.png"); var m = Main.Embedded("cb_font.txt"); if (b == null || m == null) { Info += " 글자판없음"; return false; }
+                fontTex = new Texture2D(2, 2, TextureFormat.RGBA32, true); if (!fontTex.LoadImage(b, true)) { fontTex = null; return false; }
+                fontTex.name = "RMF_cb_font"; fontTex.filterMode = FilterMode.Trilinear; fontTex.anisoLevel = 4; fontTex.wrapMode = TextureWrapMode.Clamp; fontTex.mipMapBias = -0.4f; Main.created.Add(fontTex);
+                var ci = System.Globalization.CultureInfo.InvariantCulture; var lines = Encoding.UTF8.GetString(m).Split('\n'); var h0 = lines[0].Trim().Split(' ');
+                fCell = float.Parse(h0[1], ci); fCellH = float.Parse(h0[2], ci); fSize = float.Parse(h0[4], ci); int cols = int.Parse(h0[6]); float W = fontTex.width, H = fontTex.height;
+                for (int i = 1; i < lines.Length; i++)
+                {
+                    var p = lines[i].Trim().Split(' '); if (p.Length < 7) continue; int code = int.Parse(p[0]), idx = int.Parse(p[1]);
+                    float cx = (idx % cols) * fCell, cy = (idx / cols) * fCellH;
+                    var g = new Gl { uv = new Rect(cx / W, 1f - (cy + fCellH) / H, fCell / W, fCellH / H), adv = float.Parse(p[2], ci), x0 = float.Parse(p[3], ci), y0 = float.Parse(p[4], ci), x1 = float.Parse(p[5], ci), y1 = float.Parse(p[6], ci) };
+                    g.ink = g.x1 > g.x0; gl[code] = g;
+                }
+                Gl ga; if (gl.TryGetValue(0xAC00, out ga) && ga.ink) refMid = (ga.y0 + ga.y1) / 2f;
+                return true;
+            }
+            catch (Exception e) { Info += " 글자판오류 " + e.Message; fontTex = null; return false; }
+        }
+        struct TBox { public float x0, y0, x1, y1, w; }
+        static TBox Measure(string s)
+        {
+            var t = new TBox { x0 = 1e9f, y0 = 1e9f, x1 = -1e9f, y1 = -1e9f }; float pen = 0f;
+            foreach (var ch in s)
+            {
+                Gl g; if (!gl.TryGetValue(ch, out g)) { pen += fSize * 0.5f; continue; }
+                if (g.ink) { t.x0 = Mathf.Min(t.x0, pen + g.x0); t.x1 = Mathf.Max(t.x1, pen + g.x1); t.y0 = Mathf.Min(t.y0, g.y0); t.y1 = Mathf.Max(t.y1, g.y1); }
+                pen += g.adv;
+            }
+            t.w = t.x1 > t.x0 ? t.x1 - t.x0 : 0f; return t;
+        }
+        static float TxtW(string s, float px) { if (string.IsNullOrEmpty(s) || !LoadFont()) return 0f; return Measure(s).w * px / fSize; }
+        // 잉크 기준 배치: ax 0=왼쪽 0.5=가운데 1=오른쪽, cy=잉크 세로 가운데(fixedV면 '가' 기준 줄 가운데)
+        static float Txt(string s, float x, float cy, float px, Color c, float ax, bool fixedV)
+        {
+            if (string.IsNullOrEmpty(s) || !LoadFont()) return 0f; var t = Measure(s); if (t.w <= 0f) return 0f; float k = px / fSize;
+            float ox = x - (t.x0 + t.w * ax) * k, oy = cy - (fixedV ? refMid : (t.y0 + t.y1) / 2f) * k, pen = 0f;
+            foreach (var ch in s) { Gl g; if (!gl.TryGetValue(ch, out g)) { pen += fSize * 0.5f; continue; } if (g.ink) Q(fontTex, new Rect(ox + pen * k, oy, fCell * k, fCellH * k), g.uv, c); pen += g.adv; }
+            return t.w * k;
+        }
+        static float Txt(string s, float x, float cy, float px, Color c, float ax) { return Txt(s, x, cy, px, c, ax, false); }
+        // 폭에 맞춰 글자 크기 줄이기
+        static float Fit(string s, float px, float maxW, float minPx) { float w = TxtW(s, px); if (w <= maxW || w <= 0f) return px; return Mathf.Max(minPx, px * maxW / w); }
+        static List<string> Wrap(string s, float px, float maxW)
+        {
+            var res = new List<string>(); if (string.IsNullOrEmpty(s)) return res;
+            foreach (var para in s.Replace("\r", "").Split('\n'))
+            {
+                string cur = "";
+                foreach (var w in para.Split(' '))
+                {
+                    if (w.Length == 0) continue; string t = cur.Length == 0 ? w : cur + " " + w;
+                    if (TxtW(t, px) <= maxW) { cur = t; continue; }
+                    if (cur.Length > 0) { res.Add(cur); cur = ""; }
+                    // 한 낱말이 너무 길면 글자 단위로 자름
+                    string part = "";
+                    foreach (var ch in w) { if (TxtW(part + ch, px) > maxW && part.Length > 0) { res.Add(part); part = ""; } part += ch; }
+                    cur = part;
+                }
+                if (cur.Length > 0) res.Add(cur);
+            }
+            return res;
+        }
+
+        // ---------- 열기·닫기 ----------
+        static bool EnsureHost()
+        {
+            if (host != null && nb != null && canvas != null) return true;
+            if (!cfgLoaded) LoadCfg(); if (!favLoaded) LoadFav();
+            var me = RAPI.GetLocalPlayer(); if (me == null) return false;
+            nb = Object.FindObjectsOfType<NoteBookUI>().FirstOrDefault(x => Traverse.Create(x).Field("player").GetValue<Network_Player>() == me); if (nb == null) { Info = "수첩 없음"; return false; }
+            canvas = nb.GetComponentsInChildren<Canvas>(true).FirstOrDefault(c => c.name == "NotebookCanvas"); if (canvas == null) canvas = nb.GetComponentInChildren<Canvas>(true); if (canvas == null) { Info = "캔버스 없음"; return false; }
+            if (rt == null) { rt = new RenderTexture(Mathf.RoundToInt(TW * K), Mathf.RoundToInt(TH * K), 0, RenderTextureFormat.ARGB32) { name = "RMF_Cookbook", filterMode = FilterMode.Bilinear }; rt.Create(); }
+            host = new GameObject("RMF_Cookbook", typeof(RectTransform)); host.layer = canvas.gameObject.layer; host.transform.SetParent(canvas.transform, false);
+            raw = host.AddComponent<UnityEngine.UI.RawImage>(); raw.texture = rt; raw.raycastTarget = true;
+            Place(); host.SetActive(false);
+            Info = "만듦 캔버스=" + canvas.name + " 방식=" + canvas.renderMode + " 크기=" + ((RectTransform)canvas.transform).rect.size;
+            return true;
+        }
+        static void Place()
+        {
+            if (host == null) return; var r = (RectTransform)host.transform;
+            float pz = 0f; if (canvas != null) foreach (Transform ch in canvas.transform) if (ch.name.StartsWith("NoteBookPage")) { pz = Mathf.Min(pz, ch.localPosition.z); }
+            r.anchorMin = r.anchorMax = r.pivot = new Vector2(0.5f, 0.5f); r.anchoredPosition3D = new Vector3(PX, PY, pz + ZOff); r.sizeDelta = new Vector2(PW, PH); r.localScale = Vector3.one; r.localRotation = Quaternion.identity;
+            if (raw != null) { if (zMat == null) { zMat = new Material(raw.material); zMat.name = "RMF_CookbookMat"; } zMat.SetInt("unity_GUIZTestMode", ZAlways ? (int)UnityEngine.Rendering.CompareFunction.Always : (int)UnityEngine.Rendering.CompareFunction.LessEqual); raw.material = zMat; }
+            if (raw != null) { raw.uvRect = FlipY ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f); raw.color = Overlay ? new Color(1f, 1f, 1f, 0f) : Color.white; }
+            host.transform.SetAsLastSibling();
+        }
+        public static void Open()
+        {
+            if (!Dex.On || !EnsureHost()) return; Dex.Ensure();
+            bool shown = false; try { shown = nb.isDisplayed; } catch { }
+            if (!shown && CanvasHelper.ActiveMenu == MenuType.None) { try { nb.ToggleBookActivity(); } catch { } }
+            if (Active) return;
+            Active = true; host.SetActive(true); Place(); HidePages(); Late();
+            if (sel == null || !Data.Dishes.Any(d => d.id == sel)) { var l = List(listTab); sel = l.Count > 0 ? l[0] : null; }
+        }
+        public static void Close() { if (!Active) return; Active = false; Edit = false; dragThumb = false; if (host != null) host.SetActive(false); if (ovGo != null) ovGo.SetActive(false); foreach (var g in hiddenPages) if (g != null) g.SetActive(true); hiddenPages.Clear(); }
+        // 도감 닫고 수첩도 닫기(F7)
+        public static void CloseBook() { Close(); try { if (nb != null && nb.isDisplayed) nb.ToggleBookActivity(); } catch { } }
+        static void HidePages()
+        {
+            if (canvas == null) return;
+            foreach (Transform ch in canvas.transform) { if (ch.gameObject == host || !ch.gameObject.activeSelf || !ch.name.StartsWith("NoteBookPage")) continue; ch.gameObject.SetActive(false); hiddenPages.Add(ch.gameObject); }
+        }
+
+        // 화면 맨 위 겹 캔버스(색 보정·그림자를 받지 않음)에 같은 그림을 수첩 자리에 맞춰 올림. 매 프레임 LateUpdate에서
+        public static void Late()
+        {
+            if (!Active || !Overlay || host == null || rt == null) { if (ovGo != null && ovGo.activeSelf) ovGo.SetActive(false); return; }
+            if (ovGo == null)
+            {
+                ovGo = new GameObject("RMF_CookbookOverlay", typeof(RectTransform)); Object.DontDestroyOnLoad(ovGo);
+                var cv = ovGo.AddComponent<Canvas>(); cv.renderMode = RenderMode.ScreenSpaceOverlay; cv.sortingOrder = -10;
+                var ch = new GameObject("img", typeof(RectTransform)); ch.transform.SetParent(ovGo.transform, false); ovRaw = ch.AddComponent<UnityEngine.UI.RawImage>(); ovRaw.raycastTarget = false;
+            }
+            if (!ovGo.activeSelf) ovGo.SetActive(true);
+            var r = SR((RectTransform)host.transform); var cvs = ovGo.GetComponent<Canvas>(); float sf = cvs != null && cvs.scaleFactor > 0f ? cvs.scaleFactor : 1f;
+            var rr = ovRaw.rectTransform; rr.anchorMin = rr.anchorMax = rr.pivot = Vector2.zero; rr.anchoredPosition = new Vector2(r.x, Screen.height - r.yMax) / sf; rr.sizeDelta = new Vector2(r.width, r.height) / sf;
+            ovRaw.texture = rt; ovRaw.uvRect = FlipY ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
+        }        static bool MouseT(out Vector2 t)
+        {
+            t = Vector2.zero; if (host == null || canvas == null) return false; var r = (RectTransform)host.transform;
+            Camera cam = null; if (canvas.renderMode != RenderMode.ScreenSpaceOverlay) { cam = canvas.worldCamera; if (cam == null) cam = Camera.main; }
+            Vector2 lp; if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(r, Input.mousePosition, cam, out lp)) return false;
+            var rr = r.rect; float nx = (lp.x - rr.xMin) / rr.width, ny = (lp.y - rr.yMin) / rr.height; t = new Vector2(TX + nx * TW, TY + (1f - ny) * TH);
+            return nx >= 0f && nx <= 1f && ny >= 0f && ny <= 1f;
+        }
+
+        // ---------- 목록 ----------
+        static List<string> List(int t)
+        {
+            var ds = Data.Dishes.ToList();
+            if (t == 1) ds = ds.Where(d => d.station == "pot").ToList(); else if (t == 2) ds = ds.Where(d => d.station == "juicer").ToList();
+            if (t == 0) ds = ds.Select((d, i) => new { d, i }).OrderBy(x => Fav.Contains(x.d.id) ? 0 : 1).ThenBy(x => x.d.station == "pot" ? 0 : 1).ThenBy(x => x.i).Select(x => x.d).ToList();
+            return ds.Select(d => d.id).ToList();
+        }
+        static float MaxScroll(int n) { int rows = (n + 3) / 4; float ch = rows * (CH + GAP) - GAP; return Mathf.Max(0f, GY0 + ch - LASTB); }
+        static void SetTab(int i)
+        {
+            if (i <= 2) { if (i != listTab) { scroll = scrollT = 0f; } listTab = i; var l = List(i); if (sel == null || !l.Contains(sel)) sel = l.Count > 0 ? l[0] : null; }
+            Tab = i;
+        }
+        public static void Pick(string id, int tab) { SetTab(tab); if (id != null) sel = id; var l = List(listTab); int ix = l.IndexOf(sel); if (ix >= 0) { scrollT = Mathf.Clamp((ix / 4) * (CH + GAP) - (CH + GAP), 0f, MaxScroll(l.Count)); scroll = scrollT; } }
+        static float ThumbT0 { get { return GY0 + 2f; } }
+        static float ThumbT1 { get { return CLIPB - 9f; } }
+        static void DragTo(float my, int n)
+        {
+            float ms = MaxScroll(n); if (ms <= 0f) return; float t0 = ThumbT0, t1 = ThumbT1, view = (LASTB - GY0) / ((((n + 3) / 4) * (CH + GAP)) - GAP), th = Mathf.Max(24f, (t1 - t0) * view);
+            scrollT = Mathf.Clamp01((my - t0 - th / 2f) / Mathf.Max(1f, t1 - t0 - th)) * ms; scroll = scrollT;
+        }
+
+        public static void Tick()
+        {
+            if (!Active) return;
+            bool shown = false; try { shown = nb != null && nb.isDisplayed; } catch { }
+            if (!shown || RAPI.GetLocalPlayer() == null || !Dex.On) { Close(); return; }
+            if (host != null && !host.activeSelf) host.SetActive(true);
+            HidePages();
+            var lst = List(listTab); float ms = MaxScroll(lst.Count);
+            Vector2 m; bool inside = MouseT(out m);
+            if (Input.GetMouseButtonDown(0))
+            {
+                if (!inside) { bool ui = false; try { ui = UnityEngine.EventSystems.EventSystem.current != null && UnityEngine.EventSystems.EventSystem.current.IsPointerOverGameObject(); } catch { } if (ui) { Close(); return; } }
+                else Click(m, lst, ms);
+            }
+            if (!Input.GetMouseButton(0)) dragThumb = false;
+            if (dragThumb) DragTo(m.y, lst.Count);
+            float wd = Input.mouseScrollDelta.y;
+            if (inside && wd != 0f && m.x < 1080f && m.y > 290f) scrollT -= Mathf.Sign(wd) * Mathf.Max(1f, Mathf.Abs(wd)) * (CH + GAP);
+            scrollT = Mathf.Clamp(scrollT, 0f, ms);
+            scroll = Mathf.Abs(scroll - scrollT) < 0.3f ? scrollT : Mathf.Lerp(scroll, scrollT, 1f - Mathf.Exp(-16f * Time.unscaledDeltaTime));
+            EditKeys();
+        }
+        static float TabCX(int i) { return TX0 + TABW / 2f + i * TABP; }
+        static void Click(Vector2 m, List<string> lst, float ms)
+        {
+            for (int i = 0; i < 5; i++) if (Mathf.Abs(m.x - TabCX(i)) <= TABW / 2f + 2f && Mathf.Abs(m.y - TABCY) <= TABH / 2f + 3f) { SetTab(i); return; }
+            // 0.7.35: 오른쪽 제목 옆 별은 뺌. 즐겨찾기는 왼쪽 카드 별에서만
+            if (ms > 0f && m.x >= 1052f && m.x <= 1074f && m.y >= ThumbT0 - 4f && m.y <= ThumbT1 + 4f) { dragThumb = true; DragTo(m.y, lst.Count); return; }
+            if (m.x >= GX0 && m.x < GX0 + 4f * (CW + GAP) && m.y >= 300f && m.y <= CLIPB)
+            {
+                int col = (int)((m.x - GX0) / (CW + GAP)); if (m.x - GX0 - col * (CW + GAP) > CW) return;
+                float yy = m.y - GY0 + scroll; if (yy < 0f) return; int row = (int)(yy / (CH + GAP)); if (yy - row * (CH + GAP) > CH) return;
+                int idx = row * 4 + col; if (idx < 0 || idx >= lst.Count) return; string id = lst[idx];
+                float x = GX0 + col * (CW + GAP), y = GY0 + row * (CH + GAP) - scroll;
+                if ((m - new Vector2(x + 15f, y + CH - 15f)).magnitude <= 13f) { ToggleFav(id); return; }
+                sel = id; if (Tab > 2) Tab = listTab;
+            }
+        }
+
+        // ---------- 조절(F10) ----------
+        static void EditKeys()
+        {
+            if (Input.GetKeyDown(KeyCode.F10)) Edit = !Edit; if (!Edit) return;
+            bool sh = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift); float st = sh ? 2f : 0.5f; bool ch = false;
+            if (Input.GetKeyDown(KeyCode.LeftArrow)) { PX -= st; ch = true; } if (Input.GetKeyDown(KeyCode.RightArrow)) { PX += st; ch = true; }
+            if (Input.GetKeyDown(KeyCode.UpArrow)) { PY += st; ch = true; } if (Input.GetKeyDown(KeyCode.DownArrow)) { PY -= st; ch = true; }
+            float sc = sh ? 0.02f : 0.005f;
+            if (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)) { PW *= 1f - sc; PH *= 1f - sc; ch = true; }
+            if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus)) { PW *= 1f + sc; PH *= 1f + sc; ch = true; }
+            if (Input.GetKeyDown(KeyCode.LeftBracket)) { PW *= 1f - sc; ch = true; } if (Input.GetKeyDown(KeyCode.RightBracket)) { PW *= 1f + sc; ch = true; }
+            if (Input.GetKeyDown(KeyCode.Home)) { PX = D_PX; PY = D_PY; PW = D_PW; PH = D_PH; ch = true; }
+            if (ch) { SaveCfg(); Place(); }
+        }
+        public static void DrawHelp()
+        {
+            if (!Edit || !Active) return;
+            var r = new Rect(20, 20, 520, 150); GUI.Box(r, ""); GUI.Box(r, "");
+            GUI.Label(new Rect(32, 28, 500, 140), L("[요리 도감 자리 조절]  F10 끝내기 (바로 저장)\n방향키: 이동 (Shift: 크게)\n- / = : 작게 / 크게    [ / ] : 가로만\nHome: 처음 값\n지금: x ", "[Cookbook placement]  F10 done (auto-saved)\nArrows: move (Shift: bigger)\n- / = : smaller / bigger    [ / ] : width only\nHome: reset\nNow: x ") + PX.ToString("F1") + "  y " + PY.ToString("F1") + "  w " + PW.ToString("F1") + "  h " + PH.ToString("F1"));
+        }
+        public static string Dump()
+        {
+            if (!EnsureHost()) return "도감 " + Info; var sb = new StringBuilder(); sb.AppendLine("도감 " + Info + " 켜짐=" + Active + " 자리 x=" + PX + " y=" + PY + " w=" + PW + " h=" + PH + " 뒤집기=" + FlipY + " 화면=" + Screen.width + "x" + Screen.height);
+            sb.AppendLine("그림 화면=" + SR((RectTransform)host.transform) + " 캔버스 화면=" + SR((RectTransform)canvas.transform));
+            foreach (Transform ch in canvas.transform) if (ch.name.StartsWith("NoteBookPage") && (ch.gameObject.activeSelf || hiddenPages.Contains(ch.gameObject))) sb.AppendLine(ch.name + " 화면=" + SR((RectTransform)ch) + " 로컬=" + ch.localPosition.ToString("F2") + " 회전=" + ch.localEulerAngles.ToString("F1") + " 캔버스=" + (ch.GetComponent<Canvas>() != null));
+            sb.AppendLine("색모드=" + ColMode + " sRGB쓰기=" + GL.sRGBWrite + " rt sRGB=" + (rt != null && rt.sRGB) + " 색공간=" + QualitySettings.activeColorSpace + " 겹그림=" + Overlay); sb.AppendLine("그림 로컬=" + host.transform.localPosition.ToString("F2") + " z깊이항상=" + ZAlways + " 재질=" + (raw.material != null ? raw.material.shader.name : "-") + " 캔버스 정렬=" + canvas.sortingOrder + " 크기비=" + canvas.transform.lossyScale.ToString("F5"));
+            Vector2 m; bool ins = MouseT(out m); sb.AppendLine("마우스 시안좌표=" + m + " 안=" + ins + " 탭=" + Tab + " 고름=" + sel + " 스크롤=" + scroll.ToString("F0"));
+            return sb.ToString();
+        }
+        static Rect SR(RectTransform r)
+        {
+            var cs = new Vector3[4]; r.GetWorldCorners(cs); Camera cam = null; if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay) { cam = canvas.worldCamera; if (cam == null) cam = Camera.main; }
+            float x0 = float.MaxValue, y0 = float.MaxValue, x1 = float.MinValue, y1 = float.MinValue; foreach (var c in cs) { var p = RectTransformUtility.WorldToScreenPoint(cam, c); x0 = Mathf.Min(x0, p.x); y0 = Mathf.Min(y0, p.y); x1 = Mathf.Max(x1, p.x); y1 = Mathf.Max(y1, p.y); }
+            return Rect.MinMaxRect(x0, Screen.height - y1, x1, Screen.height - y0);
+        }
+
+        // ---------- 그리기 ----------
+        public static void Render()
+        {
+            if (!Active || rt == null || Event.current == null || Event.current.type != EventType.Repaint) return;
+            bool oldSrgb = GL.sRGBWrite; if (ColMode == 1) GL.sRGBWrite = true; else if (ColMode == 2) GL.sRGBWrite = false;
+            var prev = RenderTexture.active; RenderTexture.active = rt; GL.PushMatrix(); GL.LoadPixelMatrix(0, rt.width, rt.height, 0); GL.Clear(true, true, new Color(0f, 0f, 0f, 0f));
+            try { DrawAll(); }
+            catch (Exception e) { if (!Info.Contains("그리기오류")) Info += " 그리기오류 " + e.Message; Debug.LogWarning("[RaftMoreFoods] 요리 도감 그리기 오류: " + e); }
+            finally { clip = new Rect(-100000f, -100000f, 200000f, 200000f); GL.PopMatrix(); RenderTexture.active = prev; GL.sRGBWrite = oldSrgb; }
+        }
+        static void DrawAll()
+        {
+            Q(T("cb_bg"), new Rect(TX, TY, TW, TH), UV1, Color.white);
+            DrawLeft(); DrawTabs();
+            if (Tab <= 2) DrawDetail(sel); else DrawTextPage(Tab);
+        }
+        static void DrawLeft()
+        {
+            Txt(L("요리 도감", "Cookbook"), 864.5f, 122f, Fit(L("요리 도감", "Cookbook"), 55f, 240f, 30f), TITLE, 0.5f);
+            int n = Dex.TastedCount(), N = Data.Dishes.Length;
+            Txt(L("맛본 요리 ", "Tasted ") + n + " / " + N, 852.5f, 184f, 24f, BROWN, 0.5f);
+            // 진행 막대 채움(638 ~ 1035)
+            float r = Dex.Ratio(), W = r * 397f;
+            if (W > 1f) { W = Mathf.Max(W, 22f); var ft = T("cb_fill"); Q(ft, new Rect(638f, 253f, W - 10f, 29f), new Rect(0f, 0f, (W - 10f) / 400f, 1f), Color.white); Q(ft, new Rect(638f + W - 10f, 253f, 10f, 29f), new Rect(390f / 400f, 0f, 10f / 400f, 1f), Color.white); }
+            float[] mx = { 764f, 891f, 1029f }; string[] mi = { "trophy_chefhat", "trophy_apron", "diamondrod" }; string[] rk = { "chefhat", "apron", "diamondrod" };
+            for (int k = 0; k < 3; k++)
+            {
+                bool got = Dex.Rewards.Contains(rk[k]); float sz = k == 2 ? 60f : 56f;
+                if (got) ImgTL("cb_glow", mx[k] - 40f, 190f, 80f, 76f);
+                Spr(ItemSprite(mi[k]), mx[k], 256f - sz / 2f + (k == 2 ? 6f : 2f), sz, got ? Color.white : new Color(0.62f, 0.58f, 0.52f, 0.72f));
+            }
+            // 카드
+            var lst = List(listTab); clip = Rect.MinMaxRect(600f, 296f, 1085f, CLIPB);
+            int first = Mathf.Max(0, (int)(scroll / (CH + GAP)) * 4), last = Mathf.Min(lst.Count, first + 24);
+            for (int i = first; i < last; i++)
+            {
+                string id = lst[i]; var d = Data.Dishes.FirstOrDefault(q => q.id == id); if (d == null) continue;
+                float x = GX0 + (i % 4) * (CW + GAP), y = GY0 + (i / 4) * (CH + GAP) - scroll, cx = x + CW / 2f, cy = y + CH / 2f;
+                if (y > CLIPB || y + CH < 290f) continue;
+                ImgTL("cb_card", x, y, CW, CH);
+                if (id == sel && Tab <= 2) { float kk = CW / 106f; ImgTL("cb_sel", x - 6f * kk, y - 9f * kk, 124f * kk, 135f * kk); }
+                bool known = PreviewAll || Dex.Known.Contains(id) || Dex.Tasted.Contains(id); var sp = ItemSprite(id);
+                if (!known) { Spr(sp, cx, cy + 5f, 58f, new Color(0f, 0f, 0f, 0.30f)); Txt("?", cx, cy + 5f, 28f, C(70, 60, 50, 200), 0.5f); Txt("???", cx, cy - 36f, 13f, INK, 0.5f); }
+                else { Spr(sp, cx, cy + 5f, 62f, Color.white); string nm = L(d.ko, d.en); float fs = nm.Length > 7 ? 11.5f : 13.5f; Txt(nm, cx, cy - 36f, Fit(nm, fs, CW - 12f, 9f), INK, 0.5f); }
+                int c; Dex.Cooked.TryGetValue(id, out c); int st = Dex.Stars(c); if (st > 0) Img("stamp_m" + st, cx + 32f, cy + 32f, 32f, 32f);
+                Img(Fav.Contains(id) ? "cb_star_on" : "cb_star_off", x + 15f, y + CH - 15f, 20.4f, 20.4f);
+            }
+            clip = new Rect(-100000f, -100000f, 200000f, 200000f);
+            Q(T("cb_fadetop"), new Rect(628f, 292f, 456f, 22f), UV1, Color.white);
+            Q(T("cb_fadebot"), new Rect(628f, 740f, 456f, 60f), new Rect(0f, 12f / 72f, 1f, 60f / 72f), Color.white);
+            float ms = MaxScroll(lst.Count);
+            if (ms > 0f)
+            {
+                float t0 = ThumbT0, t1 = ThumbT1, view = (LASTB - GY0) / ((((lst.Count + 3) / 4) * (CH + GAP)) - GAP), th = Mathf.Max(24f, (t1 - t0) * view), ty = t0 + (t1 - t0 - th) * (scroll / ms);
+                Pill(TRX, t0, TRW, t1 - t0, C(120, 92, 64, 105)); Pill(TRX, ty, TRW, th, C(150, 105, 60, 210));
+            }
+        }
+        // 둥근 막대(위·아래 반원 + 가운데)
+        static void Pill(float x, float y, float w, float h, Color c)
+        {
+            var t = T("cb_dot"); float r = w / 2f; if (h < w) h = w;
+            Q(t, new Rect(x, y, w, r), new Rect(0f, 0.5f, 1f, 0.5f), c); Q(t, new Rect(x, y + r, w, h - w), new Rect(0f, 0.49f, 1f, 0.02f), c); Q(t, new Rect(x, y + h - r, w, r), new Rect(0f, 0f, 1f, 0.5f), c);
+        }
+        static readonly string[] TabKo = { "모든 요리", "식사", "음료", "숨은 효과", "모드 설명" }, TabEn = { "All", "Meals", "Drinks", "Hidden", "Guide" };
+        static void DrawTabs()
+        {
+            for (int pass = 0; pass < 2; pass++) for (int i = 0; i < 5; i++)
+                {
+                    bool on = i == Tab; if ((pass == 0) == on) continue; float cx = TabCX(i), cy = TABCY;
+                    string nm = L(TabKo[i], TabEn[i]);
+                    if (on)
+                    {
+                        float w = (TABW + 2f) * 1.08f, h = (TABH + 2f) * 1.08f; cy -= 2f;
+                        Q(T("cb_glow"), new Rect(cx - w / 2f + 2f, cy + h / 2f - 6f, w - 4f, 12f), UV1, new Color(0.16f, 0.10f, 0.04f, 0.6f));
+                        Img("cb_tab" + i, cx, cy, w, h); Txt(nm, cx, cy, Fit(nm, 21f, TABW * 1.08f - 14f, 12f), TCOL, 0.5f);
+                    }
+                    else { Img("cb_tab" + i + "_off", cx, cy, TABW + 2f, TABH + 2f); Txt(nm, cx, cy, Fit(nm, 20f, TABW - 14f, 12f), TOFF, 0.5f); }
+                }
+        }
+        static void DrawDetail(string id)
+        {
+            var d = id != null ? Data.Dishes.FirstOrDefault(x => x.id == id) : null; if (d == null) return;
+            bool known = PreviewAll || Dex.Known.Contains(id) || Dex.Tasted.Contains(id); Item_Base it; Main.newItems.TryGetValue(id, out it);
+            // 제목(가운데 1319, 오른쪽 끝 1386 넘지 않게)
+            string title = known ? L(d.ko, d.en) : "?"; float tpx = Fit(title, 34f, 164f, 18f), tw = TxtW(title, tpx);
+            Txt(title, 1319f, 209f, tpx, Color.white, 0.5f);
+
+            var sp = it != null ? it.settings_Inventory.Sprite : null;
+            if (known) Spr(sp, 1222f, 398f, 170f, Color.white); else { Spr(sp, 1222f, 398f, 160f, new Color(0f, 0f, 0f, 0.30f)); Txt("?", 1222f, 398f, 64f, C(70, 60, 50, 200), 0.5f); }
+            Txt(L("재료", "Ingredients"), 1369.5f, 283f, Fit(L("재료", "Ingredients"), 24.5f, 72f, 12f), C(43, 46, 76), 0.5f);
+            if (known) DrawIngredients(d); else Txt("?", 1418f, 398f, 40f, C(120, 100, 80, 150), 0.5f);
+            // 설명(최대 4줄)
+            string desc = known ? (it != null ? it.settings_Inventory.Description : "") : L("아직 등록되지 않은 요리예요.\n한 번 만들거나 먹어 보면 재료와 설명이 보여요.\n레시피 종이는 나무통, 수수께끼 상자, 낚시에서 나와요.", "Not in the cookbook yet.\nCook or eat it once to see the ingredients.\nRecipe papers come from barrels, mystery packages and fishing.");
+            float px = 16f, pitch = 22f; var lines = Wrap(desc, px, 345f);
+            if (lines.Count > 4) { px = 15f; pitch = 21f; lines = Wrap(desc, px, 345f); }
+            if (lines.Count > 4) { px = 14f; pitch = 19.5f; lines = Wrap(desc, px, 345f); }
+            for (int i = 0; i < lines.Count && i < 4; i++) { string ln = lines[i]; if (i == 3 && lines.Count > 4) ln = ln + "..."; Txt(ln, 1153f, 530f + i * pitch, px, INK, 0f, true); }
+            // 형광펜 줄: 만든 횟수 + 다음 단계
+            int n; Dex.Cooked.TryGetValue(id, out n); int g = Dex.Stars(n);
+            Txt(L("만든 횟수: ", "Cooked: ") + n, 1153f, 676f, 21f, INK, 0f);
+            string nx = n <= 0 ? L("초보까지 1번", "Novice in 1") : n < 3 ? L("숙련까지 " + (3 - n) + "번", "Skilled in " + (3 - n)) : n < 10 ? L("명인까지 " + (10 - n) + "번", "Master in " + (10 - n)) : L("최고 단계", "Top grade");
+            Txt(nx, 1372f, 677f, 15f, SUB, 1f);
+            if (g > 0) Img("stamp_m" + g, 1466f, 680f, 92f, 92f);
+        }
+        class IngRow { public Sprite sp; public string name; }
+        static void DrawIngredients(DishDef d)
+        {
+            var groups = new List<List<IngRow>>(); var qty = new List<string>();
+            foreach (var c in d.cost)
+            {
+                var g = new List<IngRow>();
+                foreach (var tk in c[0].Split('|'))
+                {
+                    Item_Base x = null; if (tk.StartsWith("KK:")) Main.newItems.TryGetValue(tk.Substring(3), out x); else x = Main.V(tk);
+                    g.Add(new IngRow { sp = x != null ? x.settings_Inventory.Sprite : null, name = x != null ? x.settings_Inventory.DisplayName : tk });
+                }
+                groups.Add(g); qty.Add("x" + c[1]);
+            }
+            int rows = groups.Sum(g => g.Count), G = groups.Count; if (rows == 0) return;
+            float hNeed = (rows - G) * 38f + (G - 1) * 42f, avail = 482f - 318f, s = hNeed > avail ? avail / hNeed : 1f;
+            float top = Mathf.Max(318f, 400f - hNeed * s / 2f); if (top + hNeed * s > 482f) top = 482f - hNeed * s; float y = top;
+            float slot = Mathf.Min(28f, 38f * s - 2f), icon = slot * 24f / 28f;
+            for (int k = 0; k < G; k++)
+            {
+                float y0 = y;
+                for (int j = 0; j < groups[k].Count; j++)
+                {
+                    if (j > 0) { float os = 16f / 64f; Q(T("cb_or"), new Rect(1362f - 44f * os, y - 19f * s - 42f * os, 90f * os, 80f * os), UV1, Color.white); }
+                    Img("cb_slot", 1362f, y, slot, slot); Spr(groups[k][j].sp, 1362f, y, icon, Color.white);
+                    string nm = groups[k][j].name; Txt(nm, 1386f, y, Fit(nm, 15f, 80f, 10f), INK, 0f);
+                    if (j < groups[k].Count - 1) y += 38f * s;
+                }
+                Txt(qty[k], 1496f, (y0 + y) / 2f, 17f, INK, 1f);
+                if (k < G - 1) { float ly = y + 21f * s; for (float lx = 1346f; lx <= 1500f; lx += 3f) Q(T("cb_dot"), new Rect(lx, ly - 0.5f, 1.2f, 1.2f), UV1, C(120, 95, 70, 110)); y += 42f * s; }
+            }
+        }
+        static void DrawTextPage(int t)
+        {
+            ImgTL("cb_rpplain", 1062f, 250f, 484f, 476f);
+            Txt(L(TabKo[t], TabEn[t]), 1319f, 209f, 34f, Color.white, 0.5f);
+            var items = new List<KeyValuePair<string, string>>(); // (머리, 본문)
+            if (t == 3)
+            {
+                bool f = Dex.Hidden.Contains("feast"), v = Dex.Hidden.Contains("variety");
+                items.Add(new KeyValuePair<string, string>("1. " + (f ? L("한 상 차림", "Full Table") : "???"), f ? L("10분 안에 밥 요리, 국물 요리, 반찬 요리를 하나씩 먹으면 20분 동안 배고픔과 목마름이 줄지 않고 체력이 천천히 차요.", "Eat a rice dish, a soup and a side dish within 10 minutes: for 20 minutes hunger and thirst stop dropping and health slowly recovers.") : L("힌트: 한국식 밥상을 떠올려 보세요.", "Hint: think of a Korean home-style meal.")));
+                if (HiddenFx.FeastLeft > 0) items.Add(new KeyValuePair<string, string>("", L("지금 효과 중: ", "Active: ") + Mathf.CeilToInt(HiddenFx.FeastLeft / 60f) + L("분 남음", " min left")));
+                items.Add(new KeyValuePair<string, string>("2. " + (v ? L("골고루 먹기", "Balanced Diet") : "???"), v ? L("게임 하루 안에 서로 다른 모드 요리 5가지를 먹으면 다음 날까지 최대 체력이 20 늘어요.", "Eat 5 different mod dishes in one in-game day: max health +20 until the next day.") : L("힌트: 편식하지 마세요.", "Hint: don't be a picky eater.")));
+                if (HiddenFx.VarietyActive) items.Add(new KeyValuePair<string, string>("", L("지금 효과 중 (오늘까지)", "Active (until tomorrow)")));
+                else if (HiddenFx.TodayCount > 0) items.Add(new KeyValuePair<string, string>("", L("오늘 먹은 서로 다른 요리: ", "Different dishes today: ") + HiddenFx.TodayCount + "/5"));
+            }
+            else
+            {
+                // 0.7.35: 글머리·들여쓰기 없이 문장마다 줄바꿈. 묶음 사이만 띄움. "#n|" 줄은 도장 줄(n=1·2·3)
+                string ko = "레시피 종이는 떠다니는 나무통, 수수께끼 상자, 낚시에서 얻어요.\n레시피 판이나 벽에 붙이면 냄비와 주서기에서 만들 수 있어요."
+                    + "\n\n쌀, 밀가루, 씨앗은 떠다니는 나무통에서 나와요.\n씨앗은 밭에 심어 농사를 지을 수 있어요.\n김은 만들기 메뉴에서 바다덩굴 3개로 만들어요."
+                    + "\n\n오징어, 새우, 문어는 낚시로 잡아요.\n참치는 금속 낚싯대로만 드물게 잡혀요.\n석쇠에 구우면 구이가 돼요."
+                    + "\n\n모드 요리는 2인분이에요.\n그릇이나 잔으로 두 번 떠요."
+                    + "\n\n요리를 1번 만들면 그 요리가 도감에 등록돼요.\n먹어 보면 맛본 요리가 늘고, 33%, 66%, 100%에서 보상을 받아요."
+                    + "\n\n요리를 만들면 만든 횟수를 세어 도장이 찍혀요.\n마지막 재료를 넣은 사람이 만든 것으로 세요.\n#1|1번|초보|(조리 시간 50% 감소)\n#2|3번|숙련|(10% 확률로 1인분 더)\n#3|10번|명인|(요리 효과 50% 증가)"
+                    + "\n\n카드의 별을 누르면 즐겨찾기가 되어 모든 요리 맨 위에 보여요.";
+                string en = "Recipe papers come from floating barrels, mystery packages and fishing.\nPut them on a recipe board or wall to cook in a pot or juicer."
+                    + "\n\nRice, flour and seeds come from floating barrels.\nPlant seeds in crop plots to farm them.\nCraft gim from 3 sea vines."
+                    + "\n\nCatch squid, shrimp and octopus by fishing.\nTuna bites rarely, and only on a metal rod.\nGrill them for grilled seafood."
+                    + "\n\nMod dishes make 2 portions.\nScoop twice with bowls or cups."
+                    + "\n\nCook a dish once to add it to the cookbook.\nEat it to count as tasted. Rewards at 33, 66 and 100%."
+                    + "\n\nEach time you cook, the dish gets a stamp count.\nThe player who adds the last ingredient gets the count.\n#1|1x|Novice|(cooking time -50%)\n#2|3x|Skilled|(10% chance of 1 more portion)\n#3|10x|Master|(dish effects +50%)"
+                    + "\n\nTap a card's star to favourite it. Favourites stay at the top of All.";
+                float yy = 284f; const float LX = 1100f, LW = 410f, FPX = 16f, LH = 21.5f;
+                foreach (var para in Main.Lang(ko, en).Split(new[] { "\n\n" }, StringSplitOptions.None))
+                {
+                    foreach (var ln in para.Split('\n'))
+                    {
+                        if (ln.StartsWith("#"))
+                        {
+                            var p = ln.Split('|'); int lv = p[0][1] - '0'; Color sc = lv == 1 ? C(62, 128, 58) : lv == 2 ? C(48, 88, 160) : C(160, 110, 28);
+                            Img("stamp_m" + lv, LX + 10f, yy, 20f, 20f);
+                            Txt(p[1], LX + 58f, yy, FPX, INK, 1f, true); Txt(p[2], LX + 66f, yy, FPX, sc, 0f, true); Txt(p[3], LX + 66f + TxtW(p[2], FPX) + 8f, yy, FPX, SUB, 0f, true);
+                            yy += LH; continue;
+                        }
+                        foreach (var w in Wrap(ln, FPX, LW)) { Txt(w, LX, yy, FPX, INK, 0f, true); yy += LH; }
+                    }
+                    yy += 9f; if (yy > 730f) break;
+                }
+                return;
+            }
+            float y = 290f;
+            foreach (var kv in items)
+            {
+                if (kv.Key.Length > 0) { y += 6f; Txt(kv.Key, 1100f, y, 21f, INK, 0f, true); y += 30f; }
+                var lines = Wrap(kv.Value, 15f, 410f);
+                for (int i = 0; i < lines.Count; i++) { Txt(lines[i], 1100f, y, 15f, kv.Key.Length == 0 ? SUB : INK, 0f, true); y += 21f; }
+                y += 10f; if (y > 730f) break;
+            }
+        }
+    }
+
+    // 도감 키(F7)·띠·숨은 효과를 돌리는 부분. 예전 F7 창은 0.7.35에서 수첩 화면(RmfCookbook)으로 바뀜
     public class RmfDexUI : MonoBehaviour
     {
         public static KeyCode Hotkey = KeyCode.F7;
-        public static bool open;
-        int tab, sel = -1; Vector2 scroll, scroll2; bool scrollToSel;
-        GUIStyle title, body, small, card, cardSel, tabOn, tabOff, stamp;
-        static readonly string[] tabsKo = { "냄비", "주서기", "구이·재료", "숨은 효과", "모드 안내" };
-        static readonly string[] tabsEn = { "Pot", "Juicer", "Grill & Ingredients", "Hidden effects", "Guide" };
-        Texture2D bg, bgCard, bgSel, bgTab;
-        public static void Toggle() { open = !open; try { RAPI.ToggleCursor(open); } catch { } }
-        static int pendTab = -1, pendSel = -1;
-        public static void SetTab(int t, int s) { pendTab = t; pendSel = s; }
+        public static bool open { get { return RmfCookbook.Active; } }
+        public static void Toggle() { if (RmfCookbook.Active) RmfCookbook.CloseBook(); else RmfCookbook.Open(); }
+        // 예전 명령 호환: t 0=냄비(식사) 1=주서기(음료), s=그 안 순번
+        public static void SetTab(int t, int s)
+        {
+            var l = Data.Dishes.Where(d => d.station == (t == 1 ? "juicer" : "pot")).Select(d => d.id).ToList();
+            RmfCookbook.Open(); RmfCookbook.Pick(s >= 0 && s < l.Count ? l[s] : null, t == 1 ? 2 : 1);
+        }
 
         void Update()
         {
             try
             {
                 Dex.Tick();
-                if (!Dex.On) return;
+                if (!Dex.On) { if (RmfCookbook.Active) RmfCookbook.Close(); return; }
                 RmfDexTab.Tick();
                 RmfDexTab.Frame();
                 HiddenFx.Tick();
+                RmfCookbook.Tick();
                 if (RAPI.GetLocalPlayer() == null && (HiddenFx.VarietyActive || HiddenFx.FeastOn)) HiddenFx.Reset();
-                if (Input.GetKeyDown(Hotkey) && (open || CanvasHelper.ActiveMenu == MenuType.None)) Toggle();
-                else if (open && Input.GetKeyDown(KeyCode.Escape)) Toggle();
-                if (open && RAPI.GetLocalPlayer() == null) { open = false; try { RAPI.ToggleCursor(false); } catch { } }
+                if (Input.GetKeyDown(Hotkey) && (RmfCookbook.Active || CanvasHelper.ActiveMenu == MenuType.None || CanvasHelper.ActiveMenu == MenuType.Journal)) Toggle();
             }
             catch { }
         }
 
-        static Texture2D Solid(Color c) { var t = new Texture2D(1, 1); t.SetPixel(0, 0, c); t.Apply(); return t; }
-        void Styles()
-        {
-            if (title != null) return;
-            bg = Solid(new Color(0.16f, 0.12f, 0.08f, 0.96f)); bgCard = Solid(new Color(0.32f, 0.25f, 0.17f, 1f)); bgSel = Solid(new Color(0.55f, 0.42f, 0.22f, 1f)); bgTab = Solid(new Color(0.42f, 0.32f, 0.2f, 1f));
-            title = new GUIStyle(GUI.skin.label) { fontSize = 26, fontStyle = FontStyle.Bold }; title.normal.textColor = new Color(1f, 0.92f, 0.75f);
-            body = new GUIStyle(GUI.skin.label) { fontSize = 17, wordWrap = true }; body.normal.textColor = new Color(0.97f, 0.93f, 0.85f);
-            small = new GUIStyle(body) { fontSize = 14 }; small.normal.textColor = new Color(0.85f, 0.78f, 0.65f);
-            card = new GUIStyle(GUI.skin.button) { fontSize = 13, alignment = TextAnchor.LowerCenter, wordWrap = true }; card.normal.background = bgCard; card.hover.background = bgSel; card.normal.textColor = card.hover.textColor = new Color(0.97f, 0.93f, 0.85f);
-            cardSel = new GUIStyle(card); cardSel.normal.background = bgSel;
-            tabOn = new GUIStyle(GUI.skin.button) { fontSize = 16, fontStyle = FontStyle.Bold }; tabOn.normal.background = bgSel; tabOn.normal.textColor = Color.white;
-            tabOff = new GUIStyle(GUI.skin.button) { fontSize = 16 }; tabOff.normal.background = bgTab; tabOff.normal.textColor = new Color(0.9f, 0.85f, 0.75f);
-            stamp = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperRight }; stamp.normal.textColor = new Color(0.95f, 0.45f, 0.3f);
-        }
-        static bool Ko { get { return Main.Lang("1", "0") == "1"; } }
-        static string L(string ko, string en) { return Main.Lang(ko, en); }
-
-        GUIStyle journalBtn;
+        void LateUpdate() { try { RmfCookbook.Late(); } catch { } }
         void OnGUI()
         {
-            // T 수첩(Journal)이 열려 있으면 오른쪽 위에 '요리 도감' 버튼
-            if (!open && Dex.On && CanvasHelper.ActiveMenu == MenuType.Journal)
-            {
-                try
-                {
-                    Styles();
-                    if (journalBtn == null) { journalBtn = new GUIStyle(GUI.skin.button) { fontSize = 18, fontStyle = FontStyle.Bold }; journalBtn.normal.background = bgSel; journalBtn.hover.background = bgTab; journalBtn.normal.textColor = journalBtn.hover.textColor = Color.white; }
-                    if (GUI.Button(new Rect(Screen.width - 250, 24, 220, 44), L("요리 도감 (", "Cookbook (") + Hotkey + ")", journalBtn))
-                    {
-                        try { var me = RAPI.GetLocalPlayer(); var nb = Object.FindObjectsOfType<NoteBookUI>().FirstOrDefault(x => Traverse.Create(x).Field("player").GetValue<Network_Player>() == me); if (nb != null && nb.isDisplayed) nb.ToggleBookActivity(); } catch { }
-                        if (!open) Toggle();
-                    }
-                }
-                catch { }
-            }
-            if (Dex.On) RmfDexTab.DrawHelp();
-            if (!open || !Dex.On) return;
-            try
-            {
-                if (pendTab >= 0) { tab = pendTab; sel = pendSel; pendTab = -1; scrollToSel = sel >= 0; }
-                Dex.Ensure();
-                Styles();
-                float w = Mathf.Min(1100, Screen.width - 80), h = Mathf.Min(720, Screen.height - 80);
-                var r = new Rect((Screen.width - w) / 2, (Screen.height - h) / 2, w, h);
-                GUI.DrawTexture(r, bg);
-                GUILayout.BeginArea(new Rect(r.x + 20, r.y + 14, w - 40, h - 28));
-                GUILayout.BeginHorizontal();
-                GUILayout.Label(L("요리 도감", "Cookbook"), title);
-                GUILayout.FlexibleSpace();
-                GUILayout.Label(L("맛본 요리 ", "Tasted ") + Dex.TastedCount() + " / " + Data.Dishes.Length + "  (" + Mathf.FloorToInt(Dex.Ratio() * 100) + "%)", body, GUILayout.Width(260));
-                if (GUILayout.Button(L("닫기 (", "Close (") + Hotkey + ")", tabOff, GUILayout.Width(110), GUILayout.Height(30))) Toggle();
-                GUILayout.EndHorizontal();
-                // 보상 줄
-                var rw = new StringBuilder();
-                foreach (var rd in Dex.RewardDefs) rw.Append((Dex.Rewards.Contains(rd[0]) ? "[O] " : "[  ] ") + Mathf.RoundToInt(float.Parse(rd[1], System.Globalization.CultureInfo.InvariantCulture) * 100) + "% " + L(rd[2], rd[3]) + "     ");
-                GUILayout.Label(rw.ToString(), small);
-                GUILayout.BeginHorizontal();
-                for (int i = 0; i < tabsKo.Length; i++) if (GUILayout.Button(L(tabsKo[i], tabsEn[i]), i == tab ? tabOn : tabOff, GUILayout.Height(32))) { tab = i; sel = -1; }
-                GUILayout.EndHorizontal();
-                GUILayout.Space(8);
-                if (tab <= 2) DrawGrid(w - 40, h - 150); else if (tab == 3) DrawHidden(); else DrawGuide();
-                GUILayout.EndArea();
-            }
-            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 창 오류: " + e.Message); open = false; try { RAPI.ToggleCursor(false); } catch { } }
-        }
-
-        List<string> Entries()
-        {
-            if (tab == 0) return Data.Dishes.Where(d => d.station == "pot").Select(d => d.id).ToList();
-            if (tab == 1) return Data.Dishes.Where(d => d.station == "juicer").Select(d => d.id).ToList();
-            return Data.Grilled.Select(g => g[1]).Concat(Data.Ingredients.Select(x => x.id)).ToList();
-        }
-
-        void DrawGrid(float w, float h)
-        {
-            var ids = Entries();
-            GUILayout.BeginHorizontal();
-            scroll = GUILayout.BeginScrollView(scroll, GUILayout.Width(w * 0.58f), GUILayout.Height(h));
-            int cols = 5, i = 0; float cw = (w * 0.58f - 40) / cols;
-            if (scrollToSel && sel >= 0) { scroll.y = (sel / cols) * (cw + 18 + 4) - 10; scrollToSel = false; }
-            while (i < ids.Count)
-            {
-                GUILayout.BeginHorizontal();
-                for (int c = 0; c < cols && i < ids.Count; c++, i++)
-                {
-                    var id = ids[i]; bool dish = Dex.IsDish(id);
-                    bool known = dish ? Dex.Known.Contains(id) || Dex.Tasted.Contains(id) : Dex.Seen.Contains(id);
-                    Item_Base it; Main.newItems.TryGetValue(id, out it);
-                    string label = known && it != null ? it.settings_Inventory.DisplayName : "???";
-                    var rect = GUILayoutUtility.GetRect(cw, cw + 18, GUILayout.Width(cw), GUILayout.Height(cw + 18));
-                    if (GUI.Button(rect, label, sel == i ? cardSel : card)) sel = i;
-                    if (it != null && it.settings_Inventory.Sprite != null)
-                    {
-                        var sp = it.settings_Inventory.Sprite; var tr = sp.textureRect; var tx = sp.texture;
-                        var ir = new Rect(rect.x + 10, rect.y + 6, rect.width - 20, rect.width - 20);
-                        var old = GUI.color; if (!known) GUI.color = new Color(0, 0, 0, 0.85f);
-                        GUI.DrawTextureWithTexCoords(ir, tx, new Rect(tr.x / tx.width, tr.y / tx.height, tr.width / tx.width, tr.height / tx.height));
-                        GUI.color = old;
-                    }
-                    if (dish && Dex.Tasted.Contains(id)) GUI.Label(new Rect(rect.x, rect.y + 2, rect.width - 6, 20), L("맛봄", "Tasted"), stamp);
-                    int n; Dex.Cooked.TryGetValue(id, out n); int st = Dex.Stars(n);
-                    if (dish && st > 0) GUI.Label(new Rect(rect.x + 6, rect.y + 2, 80, 20), new string('*', st), stamp);
-                }
-                GUILayout.EndHorizontal();
-            }
-            GUILayout.EndScrollView();
-            GUILayout.Space(12);
-            GUILayout.BeginVertical(GUILayout.Width(w * 0.4f));
-            scroll2 = GUILayout.BeginScrollView(scroll2, GUILayout.Height(h));
-            if (sel >= 0 && sel < ids.Count) DrawDetail(ids[sel]); else GUILayout.Label(L("왼쪽에서 요리를 골라 보세요.\n\n모름(???) -> 레시피를 얻으면 재료와 설명이 보이고, 직접 먹어 보면 수치와 '맛봄' 도장이 찍혀요.\n\n별(*)은 그 월드에서 만든 횟수예요: 1번, 3번, 10번.", "Pick a dish on the left.\n\nUnknown (???) -> get its recipe to see ingredients and description; eat it to reveal stats and the 'Tasted' stamp.\n\nStars (*) count how often it was cooked in this world: 1, 3, 10 times."), body);
-            GUILayout.EndScrollView();
-            GUILayout.EndVertical();
-            GUILayout.EndHorizontal();
-        }
-
-        void DrawDetail(string id)
-        {
-            Item_Base it; Main.newItems.TryGetValue(id, out it);
-            var d = Data.Dishes.FirstOrDefault(x => x.id == id);
-            if (d == null)
-            {
-                bool seen = Dex.Seen.Contains(id);
-                GUILayout.Label(seen && it != null ? it.settings_Inventory.DisplayName : "???", title);
-                GUILayout.Label(seen && it != null ? it.settings_Inventory.Description : L("아직 가져 본 적 없는 재료예요.", "You have not had this yet."), body);
-                return;
-            }
-            bool known = Dex.Known.Contains(id) || Dex.Tasted.Contains(id), tasted = Dex.Tasted.Contains(id);
-            GUILayout.Label(known ? L(d.ko, d.en) : "???", title);
-            GUILayout.Label((d.station == "juicer" ? L("주서기", "Juicer") : L("냄비", "Cooking pot")) + " · " + (d.container == "bowl" ? L("국그릇", "Bowl") : d.container == "glass" ? L("잔", "Glass") : L("접시", "Plate")), small);
-            if (!known) { GUILayout.Label(L("레시피 종이를 얻으면 재료가 보여요. 떠다니는 나무통, 수수께끼 상자, 낚시에서 나와요.", "Find its recipe paper (floating barrels, mystery packages, fishing) to see the ingredients."), body); return; }
-            var ing = new StringBuilder();
-            foreach (var c in d.cost)
-            {
-                var names = c[0].Split('|').Select(t => { var x = t.StartsWith("KK:") ? (Main.newItems.ContainsKey(t.Substring(3)) ? Main.newItems[t.Substring(3)] : null) : Main.V(t); return x != null ? x.settings_Inventory.DisplayName : t; }).ToArray();
-                ing.AppendLine("- " + string.Join(L(" 또는 ", " or "), names) + " x" + c[1]);
-            }
-            GUILayout.Label(L("재료", "Ingredients"), small);
-            GUILayout.Label(ing.ToString().TrimEnd(), body);
-            if (it != null) GUILayout.Label(it.settings_Inventory.Description, small);
-            int n; Dex.Cooked.TryGetValue(id, out n);
-            GUILayout.Space(6);
-            GUILayout.Label(L("이 월드에서 만든 횟수: ", "Cooked in this world: ") + n + "  " + new string('*', Dex.Stars(n)), body);
-            GUILayout.Label(tasted ? L("맛봄", "Tasted") : L("아직 맛보지 않았어요. 먹어 보면 도장이 찍혀요.", "Not tasted yet. Eat it to stamp it."), tasted ? stamp : small);
-        }
-
-        void DrawHidden()
-        {
-            GUILayout.Label(L("숨은 효과", "Hidden effects"), title);
-            GUILayout.Label(L("특별한 방법으로 먹으면 숨은 효과가 생겨요. 처음 발동하기 전에는 ??? 로 보여요.", "Eating in special ways unlocks hidden effects. They show as ??? until first triggered."), body);
-            GUILayout.Space(10);
-            GUILayout.Label("1. " + (Dex.Hidden.Contains("feast") ? L("한 상 차림", "Full Table") : "???"), title);
-            GUILayout.Label(Dex.Hidden.Contains("feast") ? L("10분 안에 밥 요리 + 국물 요리 + 반찬 요리를 하나씩 먹으면, 20분 동안 배고픔·목마름이 줄지 않고 체력이 천천히 차요.", "Eat a rice dish, a soup and a side dish within 10 minutes: for 20 minutes hunger and thirst stop dropping and health slowly recovers.") : L("힌트: 한국식 밥상을 떠올려 보세요.", "Hint: think of a Korean home-style meal."), body);
-            if (HiddenFx.FeastLeft > 0) GUILayout.Label(L("지금 효과 중: ", "Active: ") + Mathf.CeilToInt(HiddenFx.FeastLeft / 60f) + L("분 남음", " min left"), stamp);
-            GUILayout.Space(10);
-            GUILayout.Label("2. " + (Dex.Hidden.Contains("variety") ? L("골고루 먹기", "Balanced Diet") : "???"), title);
-            GUILayout.Label(Dex.Hidden.Contains("variety") ? L("게임 하루 안에 서로 다른 모드 요리 5가지를 먹으면 다음 날까지 최대 체력이 20 늘어요.", "Eat 5 different mod dishes in one in-game day: max health +20 until the next day.") : L("힌트: 편식하지 마세요.", "Hint: don't be a picky eater."), body);
-            if (HiddenFx.VarietyActive) GUILayout.Label(L("지금 효과 중 (오늘까지)", "Active (until tomorrow)"), stamp);
-            else if (HiddenFx.TodayCount > 0) GUILayout.Label(L("오늘 먹은 서로 다른 요리: ", "Different dishes today: ") + HiddenFx.TodayCount + "/5", small);
-        }
-
-        void DrawGuide()
-        {
-            GUILayout.Label(L("모드 안내", "Guide"), title);
-            GUILayout.Label(L("- 레시피 종이: 떠다니는 나무통, 수수께끼 상자, 낚시에서 얻어요. 레시피 판이나 벽에 붙이면 냄비·주서기에서 만들 수 있어요.\n- 쌀·밀가루·씨앗: 떠다니는 나무통에서 나와요. 씨앗은 밭에 심어요.\n- 오징어·새우·문어: 낚시로 잡아요. 참치는 금속 낚싯대로만 드물게 잡혀요.\n- 김: 만들기 메뉴에서 바다덩굴 3개로 만들어요.\n- 모드 요리는 2인분이에요. 그릇이나 잔으로 두 번 뜰 수 있어요.\n- 도감은 이 컴퓨터에 월드마다 따로 저장돼요.", "- Recipe papers: floating barrels, mystery packages and fishing. Put them on a recipe board or wall to cook them.\n- Rice, flour and seeds: floating barrels. Plant seeds in crop plots.\n- Squid, shrimp, octopus: fishing. Tuna only with a metal rod, rarely.\n- Gim: craft from 3 sea vines.\n- Mod dishes make 2 portions.\n- The cookbook is saved per world on this computer."), body);
+            if (!Dex.On) return;
+            try { RmfDexTab.DrawHelp(); RmfCookbook.Render(); RmfCookbook.DrawHelp(); }
+            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 오류: " + e.Message); }
         }
     }
 
