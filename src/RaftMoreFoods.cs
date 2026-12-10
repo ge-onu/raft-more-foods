@@ -7923,7 +7923,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         const float TX0 = 1093f, TABW = 85f, TABH = 38f, TABP = 89f, TABCY = 112f;
         static Color C(int r, int g, int b, int a) { return new Color(r / 255f, g / 255f, b / 255f, a / 255f); }
         static Color C(int r, int g, int b) { return C(r, g, b, 255); }
-        static readonly Color INK = C(45, 42, 60), SUB = C(95, 80, 65), TCOL = C(42, 37, 70), TOFF = C(95, 85, 95), TITLE = C(42, 47, 83), BROWN = C(62, 40, 25), ORC = C(160, 105, 55);
+        static readonly Color INK = C(45, 42, 60), SUB = C(95, 80, 65), TCOL = C(42, 37, 70), TOFF = C(78, 68, 80), TITLE = C(42, 47, 83), BROWN = C(62, 40, 25), ORC = C(160, 105, 55);
         static string L(string ko, string en) { return Main.Lang(ko, en); }
         static string CfgPath { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_cookbook.txt"); } }
         static string FavPath { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dexfav.txt"); } }
@@ -8453,9 +8453,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     {
                         float w = (TABW + 2f) * 1.08f, h = (TABH + 2f) * 1.08f; cy -= 2f;
                         Q(T("cb_glow"), new Rect(cx - w / 2f + 2f, cy + h / 2f - 6f, w - 4f, 12f), UV1, new Color(0.16f, 0.10f, 0.04f, 0.6f));
-                        Img("cb_tab" + i, cx, cy, w, h); Txt(nm, cx, cy, Fit(nm, 21f, TABW * 1.08f - 14f, 12f), TCOL, 0.5f);
+                        Img("cb_tab" + i, cx, cy, w, h); Txt(nm, cx, cy, Fit(nm, 19f, TABW * 1.08f - 22f, 12f), TCOL, 0.5f);
                     }
-                    else { Img("cb_tab" + i + "_off", cx, cy, TABW + 2f, TABH + 2f); Txt(nm, cx, cy, Fit(nm, 20f, TABW - 14f, 12f), TOFF, 0.5f); }
+                    else { Img("cb_tab" + i + "_off", cx, cy, TABW + 2f, TABH + 2f); Txt(nm, cx, cy, Fit(nm, 18f, TABW - 20f, 12f), TOFF, 0.5f); }
                 }
         }
         static void DrawDetail(string id)
@@ -8518,7 +8518,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         static void DrawTextPage(int t)
         {
-            ImgTL("cb_rpplain", 1062f, 250f, 484f, 476f);
+            ImgTL("cb_textpage", 1062f, 250f, 484f, 476f); // 2026-12-11: 새 배경과 같은 맨 종이 조각(재료 카드·줄·노란 띠만 가림, 이음매 없음)
             Txt(L(TabKo[t], TabEn[t]), 1319f, 209f, 34f, Color.white, 0.5f);
             var items = new List<KeyValuePair<string, string>>(); // (머리, 본문)
             if (t == 3)
