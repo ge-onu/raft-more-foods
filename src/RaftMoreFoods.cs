@@ -376,11 +376,14 @@ namespace RaftMoreFoods
         public static List<CustomCrop> crops = new List<CustomCrop>();
         public static List<CustomCrop> islandCrops = new List<CustomCrop>();
         static readonly Dictionary<string, bool> featureCache = new Dictionary<string, bool>();
-        // 개발 중 기능: 개발 폴더(RMF_dev)에 feature_<이름> 파일이 있을 때만 켜짐. 시작 때 한 번 확인(reload 명령으로 다시 확인)
+        // 배포된 기능(0.8 농사, 0.9 도감, 0.10 통발·설탕, 0.11 요리 17종)은 기본으로 켜짐. 점검용으로 끄려면 RMF_dev/feature_<이름>_off 파일.
+        // 그 밖의 이름(mastery_off, farm08_force 등)은 RMF_dev/feature_<이름> 파일이 있을 때만 켜짐. 시작 때 한 번 확인(reload 명령으로 다시 확인)
+        public static readonly string[] Released = { "v09", "v010", "v011", "farm08" };
         public static bool Feature(string name)
         {
             bool b; if (featureCache.TryGetValue(name, out b)) return b;
-            try { b = System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_" + name)); } catch { b = false; }
+            if (Array.IndexOf(Released, name) >= 0) { try { b = !System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_" + name + "_off")); } catch { b = true; } }
+            else { try { b = System.IO.File.Exists(System.IO.Path.Combine(DevDir, "feature_" + name)); } catch { b = false; } }
             featureCache[name] = b; return b;
         }
         public static void ResetFeatures() { featureCache.Clear(); }
@@ -5479,6 +5482,22 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                         case "growall":
                             foreach (var cp in PlantManager.allCropplots) foreach (var ps in cp.plantationSlots) if (ps != null && ps.plant != null) { ps.AddWater(); ps.plant.SetGrowTimer(float.MaxValue); }
                             log.AppendLine("growall"); break;
+                        case "plantlist":
+                        {
+                            // plantlist : 월드의 모든 밭에 심긴 작물을 이름별로 셈 (다른 모드 작물 확인용)
+                            var pcnt = new Dictionary<string, int[]>();
+                            foreach (var cp in PlantManager.allCropplots.Where(c => c != null))
+                                foreach (var ps in cp.plantationSlots)
+                                    if (ps != null && ps.plant != null)
+                                    {
+                                        string pk = ps.plant.name.Replace("(Clone)", "") + " [" + (ps.plant.item != null ? ps.plant.item.UniqueName : "-") + "]";
+                                        int[] pv; if (!pcnt.TryGetValue(pk, out pv)) pcnt[pk] = pv = new int[2];
+                                        pv[0]++; if (ps.plant.FullyGrown()) pv[1]++;
+                                    }
+                            log.AppendLine("PLANTLIST 밭 " + PlantManager.allCropplots.Count(c => c != null) + "개");
+                            foreach (var kv in pcnt.OrderBy(k => k.Key)) log.AppendLine("PLANT " + kv.Key + " x" + kv.Value[0] + " 다자람=" + kv.Value[1]);
+                            break;
+                        }
                         case "cropinfo":
                             {
                                 var me = RAPI.GetLocalPlayer();
@@ -8954,12 +8973,12 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
     }
 
-    // 함께 플레이 안전 알림: 개발 기능(RMF_dev/feature_* 파일)은 이 PC에서만 켜짐. 켠 채로 다른 사람과 놀면
+    // 함께 플레이 안전 알림: 새 기능은 기본으로 켜져 있지만 RMF_dev/feature_<이름>_off 파일로 이 PC에서만 끌 수 있음. 끈 채로 다른 사람과 놀면
     // 아이템·레시피 목록이 상대 PC와 달라 저장이 꼬일 수 있어서, 다른 플레이어가 보이면 한 번 알림(모드 버전 차이는 모드 로더가 접속을 막음)
     public static class CoopGuard
     {
         static float next; static bool warned; public static readonly string[] Flags = { "v09", "v010", "v011", "farm08" };
-        public static string[] OnFlags() { return Flags.Where(f => Main.Feature(f)).ToArray(); }
+        public static string[] OnFlags() { return Flags.Where(f => !Main.Feature(f)).ToArray(); }
         public static void Tick()
         {
             if (Time.unscaledTime < next) return; next = Time.unscaledTime + 5f;
@@ -8969,8 +8988,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 if (warned) return;
                 var on = OnFlags(); if (on.Length == 0) return;
                 warned = true;
-                Debug.LogWarning("[RaftMoreFoods] 함께 플레이 중 개발 기능 켜짐: " + string.Join(", ", on));
-                RmfSafe.Notify(Main.Lang("개발 기능이 켜져 있어요\n상대 PC와 아이템이 다를 수 있어요", "Dev features are on\nItems may differ from the other PC"), 30);
+                Debug.LogWarning("[RaftMoreFoods] 함께 플레이 중 이 PC에서 꺼 둔 기능: " + string.Join(", ", on));
+                RmfSafe.Notify(Main.Lang("이 PC에서 꺼 둔 기능이 있어요\n상대 PC와 아이템이 다를 수 있어요", "Some features are off on this PC\nItems may differ from the other PC"), 30);
             }
             catch { }
         }
