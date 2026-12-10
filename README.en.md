@@ -2,19 +2,23 @@
 
 [한국어](README.md) | **English**
 
-A mod for **Raft** (Steam) that adds 40 new dishes, mostly Korean home cooking, plus new ingredients and crops. It runs on the **Raft Mod Loader (RML)**.
+A mod for **Raft** (Steam) that adds 57 new dishes, mostly Korean home cooking, plus new ingredients, crops and a cookbook. It runs on the **Raft Mod Loader (RML)**.
 
-![All 40 dishes](docs/showcase.png)
+![Dishes](docs/showcase.png)
 
-> **Status: 0.7.34.** Dishes, ingredients, crops, recipe papers and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
+> **Status: 0.11.0.** Dishes, ingredients, crops, farming, the cookbook, the fish trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
 
 ## What it adds
 
-- **40 dishes**: 33 cooking pot meals and 7 juicer drinks, such as Spicy Fish Stew, Seaweed Soup, Kimchi Stew, Tuna Gimbap and Seafood Pancake.
-- **10 new ingredients**: Squid, Shrimp, Octopus, Tuna, Rice, Flour, Dried Seaweed (Gim), Garlic, Onion, Napa Cabbage
-- **4 seeds and 4 crops**: garlic, onion, napa cabbage and rice. Grow them on a crop plot.
+- **57 dishes**: 50 cooking pot meals and 7 juicer drinks. Mostly Korean home cooking (Spicy Fish Stew, Kimchi Stew, Bibimbap, Bulgogi, Tteokbokki) plus dishes like Seafood Paella, Cream Pasta and Strawberry Cake.
+- **Mod dishes make 2 portions**: scoop twice with bowls or cups.
+- **12 new ingredients**: Squid, Shrimp, Octopus, Tuna, Rice, Flour, Dried Seaweed (Gim), Garlic, Onion, Napa Cabbage, Sugarcane, Sugar
+- **4 seeds and 5 crops**: garlic, onion, napa cabbage, rice and sugarcane. Grow them on a crop plot.
+- **More farming**: plant 7 island ingredients such as chili, turmeric and juniper, and crops sometimes finish as a good harvest (+1) or bumper crop (+2).
+- **Cookbook and mastery**: see collected dishes, ingredients and cook counts in the notebook (T). Fill the cookbook for rewards, and earn mastery stamps by cooking a dish again and again.
+- **Fish trap**: hang it on the raft edge and it catches fish with bait.
 - **4 grilled foods**: Grilled Squid, Grilled Shrimp, Grilled Octopus, Grilled Tuna. Put raw seafood on a grill.
-- **40 recipe papers**: one per dish. Place one on a recipe board or a wall to learn that dish.
+- **57 recipe papers**: one per dish. Place one on a recipe board or a wall to learn that dish.
 - **10 buff dishes** that reuse the game's own buffs: run faster, swim faster, hold breath longer, extra health.
 
 ## Install
@@ -25,7 +29,7 @@ A mod for **Raft** (Steam) that adds 40 new dishes, mostly Korean home cooking, 
 
 When playing together, **every player needs the same version** of the mod.
 
-> **Playing with other mods:** Raft More Foods works on its own and does not need any other mod. But if the host also runs a mod marked "required by all players" (for example [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc), which lets you plant chili, turmeric, juniper, cave mushrooms and more), guests must install that mod too, in the same version. Every ingredient this mod uses can be found in the base game, so a farming mod is only a convenience.
+> **Playing with other mods:** Raft More Foods works on its own, and farming the 7 island ingredients is built in. If a mod such as [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc) already lets you plant the same crop, that mod's crop is used and this mod does not register its own. If the host runs a mod marked "required by all players", guests must install that mod too, in the same version. Before removing such a mod, harvest the crops planted with it (they disappear from the plots once it is removed).
 
 
 ## Automatic updates
@@ -89,6 +93,28 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 | <img src="assets/icons/goldenmilk.png" width="48"> | **Golden Milk** | Turmeric ×1, Honey ×1, Bucket of Milk ×1 | 5 | 25 | 35 | +25 extra health (no time limit) |
 | <img src="assets/icons/berryade.png" width="48"> | **Berry Ade** | Red Berries ×2, Strawberry ×1, Coconut ×1 | 5 | 55 | 45 |  |
 
+### More cooking pot dishes (17)
+
+| Icon | Dish | Ingredients | Hunger | Thirst | Bonus hunger | Effect |
+|:-:|---|---|:-:|:-:|:-:|---|
+| <img src="assets/planned/icons/bibimbap.png" width="48"> | **Bibimbap** | <img src="assets/icons/rice.png" width="20"> Rice ×1, Egg ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1 | 55 | 10 | 65 |  |
+| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **Kimchi Fried Rice** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, Egg ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/bulgogi.png" width="48"> | **Bulgogi** | Raw Meat ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 65 |  |
+| <img src="assets/planned/icons/jeyuk.png" width="48"> | **Spicy Stir-fried Pork** | Raw Meat ×1, Chili ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/mandu.png" width="48"> | **Dumplings** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Raw Meat ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 50 | 0 | 55 |  |
+| <img src="assets/planned/icons/kalguksu.png" width="48"> | **Seafood Knife-cut Noodles** | <img src="assets/icons/flour.png" width="20"> Flour ×1, <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1, <img src="assets/icons/squid.png" width="20"> Squid ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1 | 50 | 20 | 55 |  |
+| <img src="assets/planned/icons/yeonpotang.png" width="48"> | **Octopus Soup** | <img src="assets/icons/octopus.png" width="20"> Octopus ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1 | 45 | 25 | 55 |  |
+| <img src="assets/planned/icons/shrimptempura.png" width="48"> | **Shrimp Tempura** | <img src="assets/icons/shrimp.png" width="20"> Shrimp ×2, <img src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1 | 50 | 0 | 55 |  |
+| <img src="assets/planned/icons/paella.png" width="48"> | **Seafood Paella** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1, <img src="assets/icons/squid.png" width="20"> Squid ×1, Turmeric ×1 | 60 | 0 | 70 |  |
+| <img src="assets/planned/icons/borscht.png" width="48"> | **Borscht** | Raw Beet ×2, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 40 | 25 | 45 |  |
+| <img src="assets/planned/icons/fishandchips.png" width="48"> | **Fish and Chips** | Raw Herring, Raw Pomfret, Raw Mackerel or Raw Tilapia ×1, Raw Potato ×1, <img src="assets/icons/flour.png" width="20"> Flour ×1 | 50 | 0 | 55 |  |
+| <img src="assets/planned/icons/creampasta.png" width="48"> | **Cream Pasta** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1, Bucket of Milk ×1, Raw Meat ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/porkribs.png" width="48"> | **BBQ Pork Ribs** | Raw Meat ×1, Chili ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 60 | 0 | 65 |  |
+| <img src="assets/planned/icons/tangsuyuk.png" width="48"> | **Sweet and Sour Pork** | Raw Meat ×1, <img src="assets/icons/flour.png" width="20"> Flour ×1, Pineapple ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 5 | 60 |  |
+| <img src="assets/planned/icons/tteokbokki.png" width="48"> | **Tteokbokki** | <img src="assets/icons/rice.png" width="20"> Rice ×1, Chili ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 50 | 10 | 55 |  |
+| <img src="assets/planned/icons/pudding.png" width="48"> | **Custard Pudding** | Egg ×1, Bucket of Milk ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 35 | 10 | 45 |  |
+| <img src="assets/planned/icons/strawberrycake.png" width="48"> | **Strawberry Cake** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1, Strawberry ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 40 | 5 | 50 |  |
+
 ## New ingredients and seeds
 
 | Icon | Name | Where to get it |
@@ -103,13 +129,15 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 | <img src="assets/icons/garlic.png" width="48"> | **Garlic** | Crop plot (Garlic Seeds) |
 | <img src="assets/icons/onion.png" width="48"> | **Onion** | Crop plot (Onion Seeds) |
 | <img src="assets/icons/cabbage.png" width="48"> | **Napa Cabbage** | Crop plot (Napa Cabbage Seeds) |
-| <img src="assets/icons/seed_garlic.png" width="48"> | **Raw_Herring** | Floating barrels 5% (1 to 2), harvesting garlic |
-| <img src="assets/icons/seed_onion.png" width="48"> | **Raw_Herring** | Floating barrels 5% (1 to 2), harvesting onions |
-| <img src="assets/icons/seed_cabbage.png" width="48"> | **Raw_Herring** | Floating barrels 5% (1 to 2), harvesting cabbage |
-| <img src="assets/icons/seed_rice.png" width="48"> | **Raw_Herring** | Floating barrels 5% (1 to 2), harvesting rice |
+| <img src="assets/icons/seed_garlic.png" width="48"> | **Garlic Seeds** | Floating barrels 5% (1 to 2), harvesting garlic |
+| <img src="assets/icons/seed_onion.png" width="48"> | **Onion Seeds** | Floating barrels 5% (1 to 2), harvesting onions |
+| <img src="assets/icons/seed_cabbage.png" width="48"> | **Napa Cabbage Seeds** | Floating barrels 5% (1 to 2), harvesting cabbage |
+| <img src="assets/icons/seed_rice.png" width="48"> | **Rice Seeds** | Floating barrels 5% (1 to 2), harvesting rice |
+| <img src="assets/planned/icons/sugarcane.png" width="48"> | **Sugarcane** | Floating barrels 5% (1 to 2), replant the stalk on a crop plot |
+| <img src="assets/planned/icons/sugar.png" width="48"> | **Sugar** | Crafting menu, Food tab: 2 Sugarcane -> 1 Sugar |
 
 - The fishing chances only apply when no bait is attached. Fishing with bait is unchanged from the base game.
-- Crops grow like the base game's beets. Harvesting a grown crop gives the crop plus 1 seed.
+- Crops grow like the base game's beets. Harvesting a grown crop gives the crop plus 1 to 3 seeds (see More farming below for good harvests).
 - Raw seafood (squid, shrimp, octopus, tuna) can also be eaten as is.
 
 ## Grilled foods
@@ -121,9 +149,31 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 | <img src="assets/icons/grilled_octopus.png" width="48"> | **Grilled Octopus** | Grill Octopus |
 | <img src="assets/icons/grilled_tuna.png" width="48"> | **Grilled Tuna** | Grill Tuna |
 
+## More farming
+
+- **Good harvests:** when a crop finishes growing it may become a good harvest (+1) or bumper crop (+2), and it sparkles (white for good, gold for bumper). This also applies to the base game's crops.
+  - Crops with separate seeds (garlic, onion, napa cabbage, rice and so on): 1 crop, 15% good, 5% bumper. 1 to 3 seeds.
+  - Crops you plant as themselves (chili, potato, beet, sugarcane and so on): 2, 8% good, 2% bumper.
+  - Fruit trees planted in plots: 5% chance of 1 extra per axe hit.
+- **Plant 7 island ingredients:** hold chili, turmeric, juniper, cave mushroom, red berries, silver algae or sea vine and plant it on a crop plot. Silver algae needs water 3 times and sea vine 10 times to finish (rain counts).
+
+## Fish trap
+
+- Crafting menu, Other tab: Plank ×6, Rope ×4, Scrap ×2, Nail ×4
+- Place it at the raft edge facing the sea and it hangs in the water. With bait inside it catches a fish every 3 minutes using 1 bait. Different baits catch different fish, including this mod's seafood such as squid.
+- One bait type, up to 10; holds up to 15 catches.
+
+## Cookbook and mastery
+
+- In the notebook (T), open **Cookbook** to browse the 57 mod dishes by All, Meals and Drinks, with ingredients and cook counts. The Mod guide tab explains this mod.
+- Cooking a dish once adds it to the cookbook. Collect 33%, 66% and 100% to receive the **Chef Hat Trophy**, the **Apron Trophy** and the **Legendary Fishing Rod** (fishes like a metal rod and never wears out).
+- **Mastery stamps:** cook the same dish 1, 3 and 10 times for Novice (cooking time -50%), Skilled (10% chance of 1 more portion) and Master (dish effects +50%). The player who starts cooking gets the count.
+- **Hidden effects:** some dishes give a hidden effect when eaten together. They are revealed in the cookbook the first time they trigger, so try to find them.
+- Cookbook progress is saved per world on each player's PC.
+
 ## Where to find recipe papers
 
-- **30 papers for dishes without a buff** are mixed into the base game's recipe drop tables (floating barrels, islands, abandoned rafts and so on) at the same weight as the original recipes. The base game's overall chance of finding a recipe stays the same.
+- **47 papers for dishes without a buff** are mixed into the base game's recipe drop tables (floating barrels, islands, abandoned rafts and so on) at the same weight as the original recipes. The base game's overall chance of finding a recipe stays the same.
 - **10 papers for buff dishes** are sold at the Trading Post, like the base game's buff recipes, for the same price as the original recipes.
 
 ## Protecting your items (please read)
@@ -147,6 +197,7 @@ Item-giving test commands are developer-only and do not work in the release vers
 - `src/`: mod code (`RaftMoreFoods.cs`), descriptions (`desc.txt` Korean, `desc.en.txt` English), held-item and dish layout settings (`poses.txt`, `dishes.txt`), `modinfo.json`
 - `assets/icons/`: inventory icons (`<id>.png`) and recipe paper icons (`recipe_<id>.png`)
 - `assets/models/`: 3D models (GLB) for ingredients, dishes and crops
+- `assets/planned/`: icons and 3D models for the dishes, ingredients, fish trap and rewards added in 0.8 to 0.11
 - `tools/build.ps1`: builds the `.rmod` file (`pwsh tools/build.ps1` -> `dist/RaftMoreFoods.rmod`)
 - `docs/`: design notes and the showcase image
 - The source of truth for dish stats and ingredients is `Data` in `src/RaftMoreFoods.cs`. `spec.json` is an early design note and may not match the current numbers.

@@ -2,19 +2,23 @@
 
 **한국어** | [English](README.en.md)
 
-Raft(Steam)에 한식 위주의 요리 40종과 새 재료, 작물을 더하는 모드입니다. Raft Mod Loader(RML)로 실행합니다.
+Raft(Steam)에 한식 위주의 요리 57종과 새 재료, 작물, 요리 도감을 더하는 모드입니다. Raft Mod Loader(RML)로 실행합니다.
 
 ![요리 40종](docs/showcase.png)
 
-> 상태: **0.7.34**. 요리, 재료, 작물, 레시피 종이, 손에 든 모습(3D 모델)까지 게임에서 확인했고, 함께 플레이할 수 있습니다. 게임 언어가 한국어면 한국어로, 그 밖의 언어면 영어로 나옵니다.
+> 상태: **0.11.0**. 요리, 재료, 작물, 농사 확장, 요리 도감, 통발, 손에 든 모습(3D 모델)까지 게임에서 확인했고, 함께 플레이할 수 있습니다. 게임 언어가 한국어면 한국어로, 그 밖의 언어면 영어로 나옵니다.
 
 ## 추가되는 것
 
-- **요리 40종**: 냄비 요리 33종, 주서기 음료 7종. 매운탕, 미역국, 김치찌개, 참치김밥, 해물파전 같은 한식이 중심입니다.
-- **새 재료 10종**: 오징어, 새우, 문어, 참치, 쌀, 밀가루, 김, 마늘, 양파, 배추
-- **씨앗 4종과 작물 4종**: 마늘, 양파, 배추, 벼(볍씨). 작물 밭에 심어 기릅니다.
+- **요리 57종**: 냄비 요리 50종, 주서기 음료 7종. 매운탕, 김치찌개, 비빔밥, 불고기, 떡볶이 같은 한식이 중심이고 파에야, 크림 파스타, 딸기 케이크 같은 요리도 있습니다.
+- **모드 요리는 2인분**: 한 번 만들면 그릇이나 잔으로 두 번 뜰 수 있습니다.
+- **새 재료 12종**: 오징어, 새우, 문어, 참치, 쌀, 밀가루, 김, 마늘, 양파, 배추, 사탕수수, 설탕
+- **씨앗 4종과 작물 5종**: 마늘, 양파, 배추, 벼(볍씨), 사탕수수. 작물 밭에 심어 기릅니다.
+- **농사 확장**: 고추, 강황, 주니퍼 같은 섬 재료 7종을 밭에 심을 수 있고, 작물이 다 자라면 가끔 풍작(+1)이나 대풍작(+2)이 됩니다.
+- **요리 도감과 숙련도**: 수첩(T)에서 모은 요리, 재료, 만든 횟수를 봅니다. 도감을 채우면 보상을 받고, 같은 요리를 여러 번 만들면 숙련도 도장이 찍힙니다.
+- **통발**: 뗏목 가장자리에 걸어 두면 미끼로 물고기를 잡아 모아 둡니다.
 - **구이 4종**: 오징어구이, 새우구이, 문어구이, 참치구이. 날 해산물을 석쇠에 올려 굽습니다.
-- **레시피 종이 40장**: 요리마다 한 장씩. 조리대 레시피 판이나 벽에 붙이면 그 요리 만드는 법을 배웁니다.
+- **레시피 종이 57장**: 요리마다 한 장씩. 조리대 레시피 판이나 벽에 붙이면 그 요리 만드는 법을 배웁니다.
 - **효과 요리 10종**: 원래 게임의 효과(빨리 달리기, 빨리 헤엄치기, 숨 오래 참기, 하트 추가)를 그대로 씁니다.
 
 ## 설치
@@ -25,7 +29,7 @@ Raft(Steam)에 한식 위주의 요리 40종과 새 재료, 작물을 더하는 
 
 함께 플레이할 때는 **모든 플레이어가 같은 버전을 설치**해야 합니다.
 
-> **다른 모드와 함께 플레이할 때:** Raft More Foods는 다른 모드 없이 혼자서도 동작합니다. 다만 호스트가 '모든 플레이어 필수' 모드를 함께 켜 두었다면(예: [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc), 고추·강황·주니퍼·동굴 버섯 등을 밭에 심게 해 주는 모드), 손님도 같은 모드를 같은 버전으로 설치해야 접속할 수 있습니다. 이 모드의 재료는 원래 게임에서도 모두 구할 수 있어서, 재배 모드는 편의용입니다.
+> **다른 모드와 함께 플레이할 때:** Raft More Foods는 다른 모드 없이 혼자서도 동작하고, 섬 재료 7종 농사도 이 모드 안에 들어 있습니다. [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc)처럼 같은 작물을 심게 해 주는 모드가 켜져 있으면, 겹치는 작물은 그 모드 것을 쓰고 이 모드는 등록하지 않습니다. 호스트가 '모든 플레이어 필수' 모드를 켜 두었다면 손님도 같은 모드를 같은 버전으로 설치해야 접속할 수 있습니다. 그 모드를 빼기 전에는 그 모드로 심은 작물을 먼저 거두세요(빼면 밭에서 사라집니다).
 
 
 ## 자동 업데이트
@@ -89,6 +93,28 @@ Raft(Steam)에 한식 위주의 요리 40종과 새 재료, 작물을 더하는 
 | <img src="assets/icons/goldenmilk.png" width="48"> | **골든 밀크** | 강황 ×1, 꿀 ×1, 우유 ×1 | 5 | 25 | 35 | 하트 25 추가 (시간 제한 없음) |
 | <img src="assets/icons/berryade.png" width="48"> | **베리 에이드** | 빨간 베리 ×2, 딸기 ×1, 코코넛 ×1 | 5 | 55 | 45 |  |
 
+### 2차 요리 (냄비 17종)
+
+| 그림 | 요리 | 재료 | 배고픔 | 목마름 | 추가 배고픔 | 효과 |
+|:-:|---|---|:-:|:-:|:-:|---|
+| <img src="assets/planned/icons/bibimbap.png" width="48"> | **비빔밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 달걀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1 | 55 | 10 | 65 |  |
+| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 달걀 ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/bulgogi.png" width="48"> | **불고기** | 고기 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 65 |  |
+| <img src="assets/planned/icons/jeyuk.png" width="48"> | **제육볶음** | 고기 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/mandu.png" width="48"> | **만두** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 고기 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 50 | 0 | 55 |  |
+| <img src="assets/planned/icons/kalguksu.png" width="48"> | **해물칼국수** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 50 | 20 | 55 |  |
+| <img src="assets/planned/icons/yeonpotang.png" width="48"> | **연포탕** | <img src="assets/icons/octopus.png" width="20"> 문어 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1 | 45 | 25 | 55 |  |
+| <img src="assets/planned/icons/shrimptempura.png" width="48"> | **새우튀김** | <img src="assets/icons/shrimp.png" width="20"> 새우 ×2, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 달걀 ×1 | 50 | 0 | 55 |  |
+| <img src="assets/planned/icons/paella.png" width="48"> | **해물 파에야** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, 강황 ×1 | 60 | 0 | 70 |  |
+| <img src="assets/planned/icons/borscht.png" width="48"> | **보르시** | 비트 ×2, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 40 | 25 | 45 |  |
+| <img src="assets/planned/icons/fishandchips.png" width="48"> | **피시 앤 칩스** | 청어, 병어, 고등어 또는 틸라피아 ×1, 감자 ×1, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1 | 50 | 0 | 55 |  |
+| <img src="assets/planned/icons/creampasta.png" width="48"> | **크림 파스타** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 달걀 ×1, 우유 ×1, 고기 ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/porkribs.png" width="48"> | **바비큐 폭립** | 고기 ×1, 고추 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 60 | 0 | 65 |  |
+| <img src="assets/planned/icons/tangsuyuk.png" width="48"> | **탕수육** | 고기 ×1, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 파인애플 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 5 | 60 |  |
+| <img src="assets/planned/icons/tteokbokki.png" width="48"> | **떡볶이** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 고추 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 50 | 10 | 55 |  |
+| <img src="assets/planned/icons/pudding.png" width="48"> | **푸딩** | 달걀 ×1, 우유 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 35 | 10 | 45 |  |
+| <img src="assets/planned/icons/strawberrycake.png" width="48"> | **딸기 케이크** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 달걀 ×1, 딸기 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 40 | 5 | 50 |  |
+
 ## 새 재료와 씨앗
 
 | 그림 | 이름 | 얻는 곳 |
@@ -107,9 +133,11 @@ Raft(Steam)에 한식 위주의 요리 40종과 새 재료, 작물을 더하는 
 | <img src="assets/icons/seed_onion.png" width="48"> | **양파 씨앗** | 떠다니는 나무통 5% (1~2개), 양파 수확 |
 | <img src="assets/icons/seed_cabbage.png" width="48"> | **배추 씨앗** | 떠다니는 나무통 5% (1~2개), 배추 수확 |
 | <img src="assets/icons/seed_rice.png" width="48"> | **볍씨** | 떠다니는 나무통 5% (1~2개), 벼 수확 |
+| <img src="assets/planned/icons/sugarcane.png" width="48"> | **사탕수수** | 떠다니는 나무통 5% (1~2개), 밭에 줄기째 심어 기르기 |
+| <img src="assets/planned/icons/sugar.png" width="48"> | **설탕** | 제작 메뉴의 음식 탭: 사탕수수 2개 -> 설탕 1개 |
 
 - 낚시 확률은 미끼를 달지 않았을 때만 적용됩니다. 미끼 낚시는 원래 게임 그대로입니다.
-- 작물은 원래 게임의 비트처럼 자라고, 다 자란 것을 거두면 작물과 씨앗 1개가 함께 나옵니다.
+- 작물은 원래 게임의 비트처럼 자라고, 다 자란 것을 거두면 작물과 씨앗 1~3개가 함께 나옵니다(풍작은 아래 농사 확장 참고).
 - 날 해산물(오징어, 새우, 문어, 참치)은 그냥 먹을 수도 있습니다.
 
 ## 구이
@@ -121,9 +149,31 @@ Raft(Steam)에 한식 위주의 요리 40종과 새 재료, 작물을 더하는 
 | <img src="assets/icons/grilled_octopus.png" width="48"> | **문어구이** | 문어를 석쇠에 굽기 |
 | <img src="assets/icons/grilled_tuna.png" width="48"> | **참치구이** | 참치를 석쇠에 굽기 |
 
+## 농사 확장
+
+- **풍작:** 작물이 다 자라는 순간 풍작(+1)이나 대풍작(+2)이 정해지고, 작물 주변이 반짝입니다(풍작은 흰색, 대풍작은 금색). 원래 게임 작물에도 적용됩니다.
+  - 씨앗이 따로 있는 작물(마늘, 양파, 배추, 벼 등): 작물 1개, 15% 풍작, 5% 대풍작. 씨앗은 1~3개.
+  - 작물 자체를 심는 작물(고추, 감자, 비트, 사탕수수 등): 2개, 8% 풍작, 2% 대풍작.
+  - 밭에 심은 과일나무: 도끼질마다 5%로 1개 더.
+- **섬 재료 7종 심기:** 고추, 강황, 주니퍼, 동굴 버섯, 빨간 베리, 은빛 해조류, 바다덩굴을 손에 들고 밭에 심습니다. 은빛 해조류는 물을 3번, 바다덩굴은 10번 줘야 다 자랍니다(비가 오면 자동).
+
+## 통발
+
+- 제작 메뉴의 기타 탭: 판자 ×6, 밧줄 ×4, 고철 ×2, 못 ×4
+- 뗏목 가장자리(바다 쪽)에 놓으면 바다에 매달립니다. 미끼를 넣어 두면 3분마다 미끼 1개로 물고기를 잡습니다. 미끼에 따라 잡히는 물고기가 다르고, 오징어 같은 이 모드의 해산물도 잡힙니다.
+- 미끼는 한 종류만 최대 10개, 잡은 것은 15마리까지 모입니다.
+
+## 요리 도감과 숙련도
+
+- 수첩(T)에서 **요리 도감**을 누르면 모드 요리 57종을 모든 요리, 식사, 음료로 나눠 보고, 재료와 만든 횟수를 확인할 수 있습니다. 모드 설명 탭에는 이 모드 안내가 있습니다.
+- 요리를 1번 만들면 도감에 등록됩니다. 33%, 66%, 100%를 모으면 **요리사 모자 트로피**, **앞치마 트로피**, **전설의 낚싯대**(금속 낚싯대처럼 낚이고 닳지 않음)를 받습니다.
+- **숙련도 도장:** 같은 요리를 1번, 3번, 10번 만들면 초보(조리 시간 50% 감소), 숙련(10% 확률로 1인분 더), 명인(요리 효과 50% 증가) 도장이 찍힙니다. 조리를 시작한 사람이 만든 것으로 셉니다.
+- **숨은 효과:** 어떤 요리들은 함께 먹으면 숨은 효과가 생깁니다. 처음 발동하면 도감에 공개되니 직접 찾아보세요.
+- 도감 기록은 각자 PC에 월드별로 저장됩니다.
+
 ## 레시피 종이 얻는 곳
 
-- **효과 없는 요리 30장**: 원래 게임에서 레시피가 나오는 드롭 표(떠다니는 나무통, 섬, 버려진 뗏목 상자 등)에 원래 레시피와 같은 비율로 섞여 나옵니다. 원래 게임에서 '레시피가 나올 확률' 자체는 그대로입니다.
+- **효과 없는 요리 47장**: 원래 게임에서 레시피가 나오는 드롭 표(떠다니는 나무통, 섬, 버려진 뗏목 상자 등)에 원래 레시피와 같은 비율로 섞여 나옵니다. 원래 게임에서 '레시피가 나올 확률' 자체는 그대로입니다.
 - **효과 요리 10장**: 원래 게임처럼 교역소(Trading Post)에서 팝니다. 값은 원래 게임 레시피와 같습니다.
 
 ## 아이템 보호 (꼭 읽어 주세요)
@@ -147,6 +197,7 @@ Raft(Steam)에 한식 위주의 요리 40종과 새 재료, 작물을 더하는 
 - `src/`: 모드 코드(`RaftMoreFoods.cs`), 설명 파일(`desc.txt` 한국어, `desc.en.txt` 영어), 손에 든 모습과 요리 배치 설정(`poses.txt`, `dishes.txt`), `modinfo.json`
 - `assets/icons/`: 가방 아이콘(`<id>.png`)과 레시피 종이 아이콘(`recipe_<id>.png`)
 - `assets/models/`: 재료, 요리, 작물 3D 모델(GLB)
+- `assets/planned/`: 0.8~0.11에 더한 요리, 재료, 통발, 보상의 아이콘과 3D 모델
 - `tools/build.ps1`: `.rmod` 파일 만들기 (`pwsh tools/build.ps1` -> `dist/RaftMoreFoods.rmod`)
 - `docs/`: 설계 메모와 소개 그림
 - 요리 수치와 재료의 기준은 `src/RaftMoreFoods.cs`의 `Data`입니다. `spec.json`은 초기 설계 메모라 지금 수치와 다를 수 있습니다.
