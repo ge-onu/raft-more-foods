@@ -5294,6 +5294,22 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                     }
                                 log.AppendLine("치움 " + cl + "개"); break;
                             }
+                        case "wstage":
+                            {
+                                // wstage <작물이름 일부> [자람비율 0~1] [water] : 물 여러 번 시험. 자란 정도를 옮기고(선택) 물을 준 뒤 상태 출력
+                                if (a.Length > 3 && a[1] == "need") { int nn = int.Parse(a[3]); if (nn <= 0) Patch_WaterStages.Need.Remove(a[2]); else Patch_WaterStages.Need[a[2]] = nn; log.AppendLine("WNEED " + string.Join(",", Patch_WaterStages.Need.Select(kv => kv.Key + "=" + kv.Value).ToArray())); break; }
+                                string wq = a.Length > 1 ? a[1] : "Plant_";
+                                foreach (var cp in PlantManager.allCropplots) if (cp != null) foreach (var ps in cp.plantationSlots)
+                                    if (ps != null && ps.plant != null && ps.plant.name.IndexOf(wq, StringComparison.OrdinalIgnoreCase) >= 0)
+                                    {
+                                        float tot = ps.plant.growTime * 60f;
+                                        if (a.Length > 2 && a[2] != "-") ps.plant.SetGrowTimer(tot * float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture));
+                                        if (a.Length > 3 && a[3] == "water" && !ps.hasWater) ps.AddWater();
+                                        int nd; Patch_WaterStages.Need.TryGetValue(ps.plant.item != null ? ps.plant.item.UniqueName : "", out nd);
+                                        log.AppendLine("WSTAGE " + ps.plant.name + " 아이템=" + (ps.plant.item != null ? ps.plant.item.UniqueName : "-") + " 필요=" + nd + " 자람=" + (ps.plant.GetGrowTimer() / tot).ToString("0.000") + " (" + ps.plant.GetGrowTimer().ToString("0.0") + "/" + tot.ToString("0") + "초) 물=" + ps.hasWater + " 다자람=" + ps.plant.FullyGrown() + " 말림누적=" + Patch_WaterStages.Dried + " farm08=" + Main.Farm08);
+                                    }
+                                break;
+                            }
                         case "growall":
                             foreach (var cp in PlantManager.allCropplots) foreach (var ps in cp.plantationSlots) if (ps != null && ps.plant != null) { ps.AddWater(); ps.plant.SetGrowTimer(float.MaxValue); }
                             log.AppendLine("growall"); break;
@@ -7622,6 +7638,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     }
 
     // 0.8 농사: 물 여러 번 (Advanced Basic Cultivation 기능 참고, 코드는 새로 씀). 자라는 시간을 N등분해 한 단계 자랄 때마다 밭이 마름.
+    // 우리 모드가 등록한 작물(RMF_Plant_)에만 적용. Advanced Basic Cultivation이 있으면 섬 작물 7종은 그 모드가 맡고(물 여러 번도 그 모드가 함), 우리 것은 등록하지 않음 (2026-12-11 게임에서 확인)
     // 다시 물을 주거나 비가 오면(원래 게임이 자동으로 적심) 이어서 자람. 각 컴퓨터가 같은 자람 시간으로 같은 때 말리므로 메시지 불필요
     [HarmonyPatch(typeof(Plant), "Grow")]
     static class Patch_WaterStages
@@ -8049,8 +8066,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
 
         // 0.7.35: 수첩(원래 3D 수첩 모델 + 글자판) 떨림 줄이기. 도감이 열려 있는 동안만 작동, 닫으면 원래대로
-        // Stab: 0 끔, 1 부드럽게(빠른 떨림만 거름, StabRate 초당), 2 고정(열고 StabSettle초 뒤 자세로 멈춤). RMF_cookbook.txt 의 stab=, stabrate= 로 저장
-        public static int Stab = 1; public static float StabRate = 3f, StabSettle = 0.8f, StabJump = 0.05f; public static string StabInfo = "-";
+        // Stab: 0 끔, 1 부드럽게(빠른 떨림만 거름, StabRate 초당), 2 고정(열고 StabSettle초 뒤 자세로 멈춤, 기본). 2026-12-11 측정: 끔 1.66mm/프레임·2초 55mm, 1은 0.77mm·32mm, 2는 0.03mm·0.02mm. RMF_cookbook.txt 의 stab=, stabrate= 로 저장
+        public static int Stab = 2; public static float StabRate = 3f, StabSettle = 0.8f, StabJump = 0.05f; public static string StabInfo = "-";
         static Transform stabT; static bool stabHas, stabBad; static float stabSince; static Vector3 stabP, restLP, setLP; static Quaternion stabQ, restLR, setLR; static bool stabSet;
         static Transform BookRoot(Camera cam)
         {
