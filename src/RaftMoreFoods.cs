@@ -51,7 +51,7 @@ namespace RaftMoreFoods
             try
             {
                 Debug.LogWarning("[RaftMoreFoods] error caught (" + where + "): " + e);
-                if (notified.Add(where)) Notify(Main.Lang("Raft More Foods: 오류를 막았어요 (" + where + "). 게임은 그대로 계속돼요.", "Raft More Foods: an error was caught (" + where + "). The game keeps running."));
+                if (notified.Add(where)) { Debug.LogWarning("[RaftMoreFoods] 오류 막음: " + where); Notify(Main.Lang("RMF: 오류를 막았어요\n게임은 그대로 계속돼요", "RMF: an error was caught\nThe game keeps running")); }
             }
             catch { }
         }
@@ -68,14 +68,16 @@ namespace RaftMoreFoods
         {
             if (missing.Count == 0) return;
             var list = string.Join(", ", missing.Take(6).ToArray()) + (missing.Count > 6 ? " ..." : "");
-            Notify(Main.Lang("Raft More Foods: 원본 아이템을 찾지 못해 " + missing.Count + "개를 만들지 못했어요 (" + list + "). 게임 업데이트로 이름이 바뀌었을 수 있어요.",
-                          "Raft More Foods: " + missing.Count + " item(s) could not be created because a vanilla item was not found (" + list + "). The game may have renamed it."), 20);
+            Debug.LogWarning("[RaftMoreFoods] 원본 아이템 없음: " + list);
+            Notify(Main.Lang("RMF: 아이템 " + missing.Count + "개를 못 만들었어요\n게임 업데이트 영향일 수 있어요",
+                          "RMF: " + missing.Count + " item(s) could not be made\nA game update may have renamed them"), 20);
         }
 
         public static void Notify(string text, int seconds = 12)
         {
-            try { if (HNotify.instance != null) HNotify.instance.AddNotification(HNotify.NotificationType.normal, text, seconds); } catch { }
-            Debug.Log("[RaftMoreFoods] " + text);
+            // 2026-12-11: RML 알림 칸은 한 줄(한글 20자 안팎)이라 긴 글은 '...'으로 잘림 -> 줄바꿈마다 짧은 알림을 따로 띄움(위에서 아래로 읽힘)
+            try { if (HNotify.instance != null) foreach (var part in text.Split('\n')) if (part.Trim().Length > 0) HNotify.instance.AddNotification(HNotify.NotificationType.normal, part.Trim(), seconds); } catch { }
+            Debug.Log("[RaftMoreFoods] " + text.Replace("\n", " / "));
         }
     }
 
@@ -569,7 +571,7 @@ namespace RaftMoreFoods
             try
             {
                 var clash = ItemManager.GetItemByIndex(uniqueIndex);
-                if (clash != null && clash.UniqueName != uniqueName) { Debug.LogWarning("[RaftMoreFoods] item index clash #" + uniqueIndex + ": " + clash.UniqueName + " / " + uniqueName); if (!clashWarned) { clashWarned = true; RmfSafe.Notify(Main.Lang("Raft More Foods: 다른 모드와 아이템 번호가 겹쳐요 (#" + uniqueIndex + " " + clash.UniqueName + "). 두 모드를 같이 쓰면 아이템이 섞일 수 있어요.", "Raft More Foods: item ID clash with another mod (#" + uniqueIndex + " " + clash.UniqueName + "). Using both mods together may mix up items."), 20); } }
+                if (clash != null && clash.UniqueName != uniqueName) { Debug.LogWarning("[RaftMoreFoods] item index clash #" + uniqueIndex + ": " + clash.UniqueName + " / " + uniqueName); if (!clashWarned) { clashWarned = true; RmfSafe.Notify(Main.Lang("RMF: 다른 모드와 아이템 번호 겹침\n아이템이 섞일 수 있어요", "RMF: item ID clash with another mod\nItems may get mixed up"), 20); } }
             }
             catch { }
             var item = ScriptableObject.CreateInstance<Item_Base>();
@@ -788,7 +790,7 @@ namespace RaftMoreFoods
             try
             {
                 var clashR = vanillaRecipes.Where(r => r != null && r.RecipeIndex >= Data.RecipeIndexBase && r.RecipeIndex < Data.RecipeIndexBase + 40).Select(r => r.name + "#" + r.RecipeIndex).ToArray();
-                if (clashR.Length > 0) RmfSafe.Notify(Main.Lang("Raft More Foods: 원래 게임 레시피 번호와 겹쳐요 (" + string.Join(", ", clashR) + ").", "Raft More Foods: recipe ID clash with the base game (" + string.Join(", ", clashR) + ")."), 20);
+                if (clashR.Length > 0) { Debug.LogWarning("[RaftMoreFoods] 레시피 번호 겹침: " + string.Join(", ", clashR)); RmfSafe.Notify(Main.Lang("RMF: 원래 레시피 번호와 겹쳐요", "RMF: recipe ID clash with the base game"), 20); }
             }
             catch { }
             foreach (var d in Data.Dishes)
@@ -877,7 +879,7 @@ namespace RaftMoreFoods
             try
             {
                 var clashV = vanillaRecipes.Where(r => r != null && r.RecipeIndex >= Mastery.VariantBase && r.RecipeIndex < Mastery.VariantBase + 400).Select(r => r.name + "#" + r.RecipeIndex).ToArray();
-                if (clashV.Length > 0) RmfSafe.Notify(Main.Lang("Raft More Foods: 원래 게임 레시피 번호와 겹쳐요 (" + string.Join(", ", clashV) + ").", "Raft More Foods: recipe ID clash with the base game (" + string.Join(", ", clashV) + ")."), 20);
+                if (clashV.Length > 0) { Debug.LogWarning("[RaftMoreFoods] 레시피 번호 겹침: " + string.Join(", ", clashV)); RmfSafe.Notify(Main.Lang("RMF: 원래 레시피 번호와 겹쳐요", "RMF: recipe ID clash with the base game"), 20); }
             }
             catch { }
         }
@@ -3253,8 +3255,23 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 Debug.Log("[RaftMoreFoods] rewild " + hint + " " + tv + " " + (src != null ? "야생" : "모음") + " " + targets.Count);
             }
         }
+        // 2026-12-11: 섬이 불러와지지 않아도 늘 있는 섬 생성용 원래 모델 묶음(SO_Brush)을 먼저 씀. "이름#번호"
+        // 바다덩굴: 줍는 덩어리(납작한 흰 잎)가 아니라 장식용 덩굴(키 큰 줄기). 주니퍼: 야생 모델이 섬에 따라 없어서 작은 덤불
+        public static readonly Dictionary<string, string> WildBrush = new Dictionary<string, string> { { "SeaVine", "SeavineDecorational" }, { "Juniper", "Caravan Small Bush#0" } };
+        public static GameObject BrushPrefab(string spec)
+        {
+            try
+            {
+                var parts = spec.Split('#'); int idx = parts.Length > 1 ? int.Parse(parts[1]) : 0;
+                var b = Resources.Load<SO_Brush>(parts[0]); if (b == null) return null;
+                var lst = Traverse.Create(b).Field("prefabs").GetValue() as System.Collections.IList; if (lst == null || idx >= lst.Count) return null;
+                var o = lst[idx]; var go = o as GameObject; if (go == null && o is Component) go = ((Component)o).gameObject; return go;
+            }
+            catch { return null; }
+        }
         public static GameObject FindWild(Item_Base item, string hint)
         {
+            string bn; if (WildBrush.TryGetValue(hint, out bn)) { var bp = BrushPrefab(bn); if (bp != null) return bp; }
             GameObject best = null; int bestScore = -1;
             foreach (var pi in Resources.FindObjectsOfTypeAll<PickupItem>())
             {
@@ -4425,6 +4442,54 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             log.AppendLine("석쇠 칸에 더한 연결: " + Grill.Added);
                             foreach (var g in Data.Grilled) { Item_Base gi; if (Main.newItems.TryGetValue(g[2], out gi)) log.AppendLine(g[2] + " 굽기 -> " + (gi.settings_cookable.CookingResult != null && gi.settings_cookable.CookingResult.item != null ? gi.settings_cookable.CookingResult.item.UniqueName : "없음") + " (칸 " + gi.settings_cookable.CookingSlotsRequired + ", " + gi.settings_cookable.CookingTime + "초)"); }
                             break;
+                        case "plantmesh":
+                            {
+                                // plantmesh <작물 이름 일부> : 작물 원형의 그림 부품(경로·메시·재질·크기) / wildcand <아이템> <힌트> : 야생 모델 후보 점수
+                                foreach (var pp in Resources.FindObjectsOfTypeAll<Plant>().Where(x => x != null && x.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0 && !x.gameObject.scene.IsValid()).Take(4))
+                                {
+                                    log.AppendLine("PLANT " + pp.name + " item=" + (pp.item != null ? pp.item.UniqueName : "-"));
+                                    foreach (var r in pp.GetComponentsInChildren<Renderer>(true).Where(r => !(r is ParticleSystemRenderer)).Take(14))
+                                    {
+                                        var mf = r.GetComponent<MeshFilter>(); var mesh = mf != null ? mf.sharedMesh : (r is SkinnedMeshRenderer ? ((SkinnedMeshRenderer)r).sharedMesh : null);
+                                        string path = r.transform.name; for (var t = r.transform.parent; t != null && t != pp.transform; t = t.parent) path = t.name + "/" + path;
+                                        log.AppendLine("  " + path + " on=" + r.gameObject.activeSelf + " mesh=" + (mesh != null ? mesh.name : "-") + " mat=" + string.Join(",", r.sharedMaterials.Where(m => m != null).Select(m => m.name + "(" + (m.shader != null ? m.shader.name : "-") + ")").ToArray()) + " 크기=" + r.bounds.size.ToString("F2") + " 로컬=" + r.transform.localPosition.ToString("F2") + " 배율=" + r.transform.lossyScale.ToString("F2"));
+                                    }
+                                }
+                                break;
+                            }
+                        case "wildbrush":
+                            {
+                                // wildbrush <힌트> <모델묶음이름#번호> : 섬 작물 모양을 그 원래 모델로 바꿔 다시 만듦(점검용, 저장 안 함). 이름의 띄어쓰기는 _ 로
+                                Models.WildBrush[a[1]] = a[2].Replace('_', ' '); var bp2 = Models.BrushPrefab(Models.WildBrush[a[1]]);
+                                log.AppendLine("WILDBRUSH " + a[1] + " = " + Models.WildBrush[a[1]] + " 모델=" + (bp2 != null ? bp2.name : "없음"));
+                                if (a.Length > 3) { var v3 = a[3].Split(',').Select(x => float.Parse(x, System.Globalization.CultureInfo.InvariantCulture)).ToArray(); Models.WildTune[a[1]] = new Vector3(v3[0], v3[1], v3[2]); }
+                                Models.Rewild(); break;
+                            }
+                        case "brushes":
+                            {
+                                // brushes [이름 일부] : 섬 생성용 원래 모델 묶음(SO_Brush) 이름과 첫 모델·크기
+                                foreach (var b in Resources.LoadAll<SO_Brush>("").Where(x => x != null && (a.Length < 2 || x.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0)))
+                                {
+                                    var lst = Traverse.Create(b).Field("prefabs").GetValue() as System.Collections.IList; var g0 = lst != null && lst.Count > 0 ? lst[0] as GameObject : null;
+                                    var rr = g0 != null ? g0.GetComponentsInChildren<Renderer>(true).Where(r => r is MeshRenderer || r is SkinnedMeshRenderer).ToArray() : new Renderer[0];
+                                    log.AppendLine("BRUSH " + b.name + " 모델수=" + (lst != null ? lst.Count : 0) + " 첫=" + (g0 != null ? g0.name : "-") + " 부품=" + rr.Length + " 메시=" + string.Join(",", rr.Take(3).Select(r => { var mf = r.GetComponent<MeshFilter>(); return mf != null && mf.sharedMesh != null ? mf.sharedMesh.name + "(" + mf.sharedMesh.bounds.size.ToString("F2") + ")" : r.name; }).ToArray()));
+                                }
+                                break;
+                            }
+                        case "wildcand":
+                            {
+                                var wi = Main.V(a[1]); string wh = a.Length > 2 ? a[2] : a[1];
+                                foreach (var pi in Resources.FindObjectsOfTypeAll<PickupItem>())
+                                {
+                                    if (pi == null || pi.name.StartsWith("RMF_") || pi.name.StartsWith("Plant_")) continue;
+                                    bool named = pi.name.IndexOf(wh, StringComparison.OrdinalIgnoreCase) >= 0; bool gives = false;
+                                    try { if (pi.yieldHandler != null && pi.yieldHandler.yieldAsset != null && pi.yieldHandler.yieldAsset.yieldAssets != null) gives = pi.yieldHandler.yieldAsset.yieldAssets.Any(c => c != null && c.item != null && wi != null && c.item.UniqueIndex == wi.UniqueIndex); } catch { }
+                                    if (!named && !gives) continue;
+                                    var rs = pi.GetComponentsInChildren<Renderer>(true).Where(r => r is MeshRenderer || r is SkinnedMeshRenderer).ToArray();
+                                    log.AppendLine("CAND " + pi.name + " 씬=" + pi.gameObject.scene.IsValid() + " 줌=" + gives + " 이름=" + named + " 부품=" + rs.Length + " 메시=" + string.Join(",", rs.Take(4).Select(r => { var mf = r.GetComponent<MeshFilter>(); return mf != null && mf.sharedMesh != null ? mf.sharedMesh.name : r.name; }).ToArray()) + " 크기=" + (rs.Length > 0 ? rs[0].bounds.size.ToString("F2") : "-"));
+                                }
+                                break;
+                            }
                         case "findgo":
                             {
                                 string q = a.Length > 1 ? a[1] : "";
@@ -5082,6 +5147,21 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     }
                     break;
                 }
+                case "frames":
+                {
+                    // frames N x y w h : 연속 N프레임 화면을 잘라 RMF_shots/fr_k.png로 저장(떨림 눈으로 확인)
+                    int fn = int.Parse(a[1]); int fx = int.Parse(a[2]), fy = int.Parse(a[3]), fw = int.Parse(a[4]), fh = int.Parse(a[5]);
+                    Main.instance.StartCoroutine(RmfBurst.Frames(fn, fx, fy, fw, fh)); wait = fn / 30f + 1.5f; break;
+                }
+                case "nbanim":
+                {
+                    // nbanim [i speed] : 수첩 위·아래 Animator 목록, i번 속도 바꾸기(0 = 멈춤)
+                    var meP = RAPI.GetLocalPlayer(); var nbo = Object.FindObjectsOfType<NoteBookUI>().FirstOrDefault(x => Traverse.Create(x).Field("player").GetValue<Network_Player>() == meP); var lst = new List<Animator>();
+                    if (nbo != null) { for (var p = nbo.transform; p != null; p = p.parent) { var an = p.GetComponent<Animator>(); if (an != null && !lst.Contains(an)) lst.Add(an); } foreach (var an in nbo.GetComponentsInChildren<Animator>(true)) if (!lst.Contains(an)) lst.Add(an); }
+                    if (a.Length > 2) { int ai = int.Parse(a[1]); float spd = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); if (ai >= 0 && ai < lst.Count) lst[ai].speed = spd; }
+                    for (int i = 0; i < lst.Count; i++) log.AppendLine("ANIM " + i + " " + lst[i].name + " 켜짐=" + lst[i].enabled + " 속도=" + lst[i].speed + " 갱신=" + lst[i].updateMode + " 컬링=" + lst[i].cullingMode + " 물리=" + lst[i].animatePhysics);
+                    break;
+                }
                 case "camaa":
                 {
                     // camaa <카메라이름> <0|1|2|3> : 그 카메라의 후처리 안티에일리어싱 바꾸기(0 없음,1 FXAA,2 SMAA,3 TAA)
@@ -5112,6 +5192,12 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     else if (op8 == "trace") { RmfCookbook.Tr.Length = 0; RmfCookbook.TrFrames = 90; wait = 2.5f; }
                     else if (op8 == "snap" && a.Length > 2) { RmfCookbook.SnapTol = float.Parse(a[2], ci8); log.AppendLine("SNAP " + RmfCookbook.SnapTol); }
                     else if (op8 == "stab") { if (a.Length > 2) { int sv; if (int.TryParse(a[2], out sv)) RmfCookbook.Stab = sv; } if (a.Length > 3) { float sr; if (float.TryParse(a[3], System.Globalization.NumberStyles.Float, ci8, out sr)) RmfCookbook.StabRate = sr; } RmfCookbook.Apply(); log.AppendLine("STAB " + RmfCookbook.Stab + " rate " + RmfCookbook.StabRate + " " + RmfCookbook.StabInfo); }
+                    else if (op8 == "freeze" && a.Length > 2) { RmfCookbook.Freeze = a[2] == "1"; log.AppendLine("FREEZE " + RmfCookbook.Freeze); }
+                    else if (op8 == "frzall" && a.Length > 2) { RmfCookbook.FrzAllLayers = a[2] == "1"; }
+                    else if (op8 == "frzpp" && a.Length > 2) { RmfCookbook.FrzNoPP = a[2] == "0"; log.AppendLine("FRZ 후처리끔 " + RmfCookbook.FrzNoPP); }
+                    else if (op8 == "frzinfo") { log.AppendLine("FRZ " + RmfCookbook.FrzInfo + " / " + RmfCookbook.FrzSave(ShotDir)); }
+                    else if (op8 == "origin" && a.Length > 2) { RmfCookbook.OriginFix = a[2] == "1"; log.AppendLine("ORIGIN " + RmfCookbook.OriginFix); }
+                    else if (op8 == "first" && a.Length > 2) { RmfCookbook.StabFirstCam = a[2] == "1"; log.AppendLine("FIRST " + RmfCookbook.StabFirstCam); }
                     else if (op8 == "cull" && a.Length > 2) { RmfCookbook.StabAtCull = a[2] == "1"; log.AppendLine("CULL " + RmfCookbook.StabAtCull); }
                             else if (op8 == "culltr") { RmfCookbook.CullTr.Length = 0; RmfCookbook.CullFrames = 90; wait = 2.5f; }
                             else if (op8 == "booktr") { RmfCookbook.BookTr.Length = 0; RmfCookbook.BookFrames = 60; wait = 2f; }
@@ -5417,10 +5503,17 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             }
                         case "harvestnear":
                             {
-                                var me = RAPI.GetLocalPlayer(); int hn = 0;
-                                foreach (var cp in PlantManager.allCropplots.Where(c => c != null).OrderBy(c => (c.transform.position - me.transform.position).sqrMagnitude).Take(3))
+                                var me = RAPI.GetLocalPlayer(); int hn = 0; string hq = a.Length > 1 ? a[1] : null;
+                                // harvestnear [작물이름 일부] : 이름을 주면 모든 밭에서 그 작물만 수확(수확 전후 가방 개수 기록)
+                                var hplots = hq == null ? PlantManager.allCropplots.Where(c => c != null).OrderBy(c => (c.transform.position - me.transform.position).sqrMagnitude).Take(3) : PlantManager.allCropplots.Where(c => c != null);
+                                foreach (var cp in hplots.ToList())
                                     foreach (var ps in cp.plantationSlots.ToArray())
-                                        if (ps != null && ps.plant != null && ps.plant.FullyGrown()) { me.PlantManager.Harvest(ps.plant, true); hn++; }
+                                        if (ps != null && ps.plant != null && ps.plant.FullyGrown() && (hq == null || ps.plant.name.IndexOf(hq, StringComparison.OrdinalIgnoreCase) >= 0))
+                                        {
+                                            var it0 = ps.plant.item; string pnm = ps.plant.name; int b0 = it0 != null ? me.Inventory.GetItemCount(it0) : 0; bool sp = ps.plant.transform.Find("RMF_Sparkle") != null;
+                                            me.PlantManager.Harvest(ps.plant, true); hn++;
+                                            log.AppendLine("HARVEST " + pnm + " 반짝임=" + sp + " " + (it0 != null ? it0.UniqueName + " " + b0 + "->" + me.Inventory.GetItemCount(it0) : ""));
+                                        }
                                 log.AppendLine("수확 " + hn + "개"); break;
                             }
                         case "simharvest":
@@ -7334,7 +7427,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 if (Known.Count != before) { dirty = true; Debug.Log("[RaftMoreFoods] 도감 정리: 레시피만 있던 요리 " + (before - Known.Count) + "개 등록 해제"); }
                 // 업데이트로 요리가 늘었으면 알림(받은 보상은 그대로 유지)
                 int nowTotal = Data.Dishes.Length;
-                if (savedTotal > 0 && nowTotal > savedTotal) RmfSafe.Notify(Main.Lang("요리 도감에 새 요리 " + (nowTotal - savedTotal) + "종이 생겼어요. 이미 받은 보상은 그대로예요. (" + CollectedCount() + "/" + nowTotal + ")", "The cookbook has " + (nowTotal - savedTotal) + " new dishes. Rewards you already got are kept. (" + CollectedCount() + "/" + nowTotal + ")"), 12);
+                if (savedTotal > 0 && nowTotal > savedTotal) RmfSafe.Notify(Main.Lang("요리 도감: 새 요리 " + (nowTotal - savedTotal) + "종 추가", "Cookbook: " + (nowTotal - savedTotal) + " new dishes"), 12);
                 // 개발 기능을 잠깐 꺼서 요리 수가 줄어도 기록은 낮추지 않음(다시 켤 때 같은 알림이 반복되지 않게)
                 if (nowTotal > savedTotal) { savedTotal = nowTotal; dirty = true; }
             }
@@ -7386,8 +7479,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Known.Add(id);
             int s0 = Stars(n - 1), s1 = Stars(n); var d = Data.Dishes.First(x => x.id == id);
             string[] sk = { "", "초보", "숙련", "명인" }, se = { "", "Novice", "Skilled", "Master" };
-            if (n == 1) { RmfSafe.Notify(Main.Lang("요리 도감: " + d.ko + " 등록! 초보 도장 (" + CollectedCount() + "/" + Data.Dishes.Length + ")", "Cookbook: " + d.en + " added! Novice stamp (" + CollectedCount() + "/" + Data.Dishes.Length + ")"), 5); CheckRewards(); }
-            else if (s1 > s0) RmfSafe.Notify(Main.Lang("요리 도감: " + d.ko + " " + sk[s1] + " 도장!", "Cookbook: " + d.en + " " + se[s1] + " stamp!"), 5);
+            if (n == 1) { RmfSafe.Notify(Main.Lang("도감 등록: " + d.ko + " (" + CollectedCount() + "/" + Data.Dishes.Length + ")", "Cookbook: " + d.en + " (" + CollectedCount() + "/" + Data.Dishes.Length + ")"), 5); CheckRewards(); }
+            else if (s1 > s0) RmfSafe.Notify(Main.Lang(sk[s1] + " 도장: " + d.ko, se[s1] + " stamp: " + d.en), 5);
         }
         public static int Stars(int cooked) { return cooked >= 10 ? 3 : cooked >= 3 ? 2 : cooked >= 1 ? 1 : 0; }
         public static int TastedCount() { return Data.Dishes.Count(d => Tasted.Contains(d.id)); }
@@ -7407,7 +7500,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 if (r + 0.0001f >= need && Rewards.Add(rd[0]))
                 {
                     dirty = true;
-                    RmfSafe.Notify(Main.Lang("요리 도감 보상 달성: " + rd[2] + "!", "Cookbook reward reached: " + rd[3] + "!"), 10);
+                    Debug.Log("[RaftMoreFoods] 도감 보상 달성: " + rd[0]); // 알림은 받을 때 한 번만(GiveRewards)
                 }
             }
             GiveRewards();
@@ -7424,7 +7517,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     Item_Base it; if (!Main.newItems.TryGetValue("trophy_" + r, out it) || it == null) continue;
                     me.Inventory.AddItem(it.UniqueName, 1);
                     Given.Add(r); dirty = true;
-                    RmfSafe.Notify(Main.Lang("보상을 받았어요: " + it.settings_Inventory.DisplayName, "Reward received: " + it.settings_Inventory.DisplayName), 8);
+                    RmfSafe.Notify(Main.Lang("도감 보상: " + it.settings_Inventory.DisplayName, "Cookbook reward: " + it.settings_Inventory.DisplayName), 8);
                 }
             }
             catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 보상 지급 실패: " + e.Message); }
@@ -7477,7 +7570,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             {
                 feastUntil = now + FeastTime; lastRice = lastSoup = lastSide = -9999f;
                 bool first = !Dex.Hidden.Contains("feast"); Dex.MarkHidden("feast");
-                RmfSafe.Notify(Main.Lang((first ? "숨은 효과 발견! " : "") + "한 상 차림: 20분 동안 배고픔·목마름이 줄지 않고 체력이 천천히 차요.", (first ? "Hidden effect found! " : "") + "Full Table: for 20 minutes hunger and thirst stay put and health slowly recovers."), 10);
+                RmfSafe.Notify(Main.Lang(first ? "숨은 효과 발견: 한 상 차림\n20분 동안 배고픔·목마름 유지" : "한 상 차림: 20분 지속", first ? "Hidden effect: Full Table\nHunger and thirst hold for 20 min" : "Full Table: 20 minutes"), 10);
             }
             CountVariety(id, np);
         }
@@ -7492,7 +7585,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 baseMax = hp.Max; hp.SetMaxValue(baseMax + VarietyBonus); hp.Value += VarietyBonus;
                 VarietyActive = true; varietyDay = dc;
                 bool first = !Dex.Hidden.Contains("variety"); Dex.MarkHidden("variety");
-                RmfSafe.Notify(Main.Lang((first ? "숨은 효과 발견! " : "") + "골고루 먹기: 다음 날까지 최대 체력 +20.", (first ? "Hidden effect found! " : "") + "Balanced Diet: max health +20 until tomorrow."), 10);
+                RmfSafe.Notify(Main.Lang(first ? "숨은 효과 발견: 골고루 먹기\n다음 날까지 최대 체력 +20" : "골고루 먹기: 최대 체력 +20", first ? "Hidden effect: Balanced Diet\nMax health +20 until tomorrow" : "Balanced Diet: max health +20"), 10);
             }
         }
         // 매 프레임(도감 창 Update에서): 한 상 차림 체력 회복, 날이 바뀌면 골고루 먹기 끝
@@ -7768,7 +7861,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 var id = Dex.IdOf(rc.Result);
                 if (id == null || !Dex.IsDish(id)) return;
                 Mastery.Counted++;
-                if (Mastery.IsExtra(rc)) RmfSafe.Notify(Main.Lang("숙련 솜씨: " + rc.Result.settings_Inventory.DisplayName + " 1인분 더!", "Skilled cook: one more serving of " + rc.Result.settings_Inventory.DisplayName + "!"), 5);
+                if (Mastery.IsExtra(rc)) RmfSafe.Notify(Main.Lang("숙련 솜씨: 1인분 더!", "Skilled cook: +1 serving!"), 5);
                 Dex.AddCooked(id);
             }
             catch (Exception e) { RmfSafe.Report("Patch_DexCooked", e); }
@@ -7922,6 +8015,20 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     // 시안 v16: 탭 모든 요리/식사/음료/숨은 효과/모드 설명, 왼쪽 쪽 카드 4줄 스크롤, 오른쪽 쪽 상세
     public static class RmfBurst
     {
+        public static System.Collections.IEnumerator Frames(int n, int x, int y, int w, int h)
+        {
+            for (int k = 0; k < n; k++)
+            {
+                yield return new WaitForEndOfFrame();
+                try
+                {
+                    var tex = ScreenCapture.CaptureScreenshotAsTexture(); int yy = tex.height - y - h; var px = tex.GetPixels(x, yy, w, h);
+                    var o = new Texture2D(w, h, TextureFormat.RGB24, false); o.SetPixels(px); o.Apply();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(Application.persistentDataPath, "RMF_shots", "fr_" + k + ".png"), o.EncodeToPNG()); Object.Destroy(o); Object.Destroy(tex);
+                }
+                catch { }
+            }
+        }
         public static System.Collections.IEnumerator Run(int n, float fx0, float fx1)
         {
             var rows = new List<float[][]>(); int w = 0, h = 0; var times = new List<float>();
@@ -8153,7 +8260,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Active = true; host.SetActive(true); Place(); HidePages(); Late();
             if (sel == null || !Data.Dishes.Any(d => d.id == sel)) { var l = List(listTab); sel = l.Count > 0 ? l[0] : null; }
         }
-        public static void Close() { if (!Active) return; Active = false; Edit = false; dragThumb = false; if (host != null) host.SetActive(false); if (ovGo != null) ovGo.SetActive(false); foreach (var g in hiddenPages) if (g != null) g.SetActive(true); hiddenPages.Clear(); }
+        public static void Close() { if (!Active) return; Unfreeze(); Active = false; Edit = false; dragThumb = false; if (host != null) host.SetActive(false); if (ovGo != null) ovGo.SetActive(false); foreach (var g in hiddenPages) if (g != null) g.SetActive(true); hiddenPages.Clear(); }
         // 도감 닫고 수첩도 닫기(F7)
         public static void CloseBook() { Close(); try { if (nb != null && nb.isDisplayed) nb.ToggleBookActivity(); } catch { } }
         static void HidePages()
@@ -8162,10 +8269,63 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             foreach (Transform ch in canvas.transform) { if (ch.gameObject == host || !ch.gameObject.activeSelf || !ch.name.StartsWith("NoteBookPage")) continue; ch.gameObject.SetActive(false); hiddenPages.Add(ch.gameObject); }
         }
 
+        // 2026-12-11: 기본 책 떨림 없애기. 원점에서 먼 곳에서는 Raft 원래 책도 프레임마다 0.2px 안팎 떨림(모드 없어도 같음).
+        // 도감이 열려 자세가 잡히면 손 카메라 장면(손·책)을 한 번 찍어 정지 그림으로 보여 주고, 실제 손 카메라 그리기는 잠시 끔. 닫으면 원래대로
+        public static bool Freeze = false; static RenderTexture frzRT; static UnityEngine.UI.RawImage frzRaw; static int frzMaskOld = -1; static Camera frzCam; public static string FrzInfo = "-";
+        static void FreezeTick()
+        {
+            var cam = canvas != null ? canvas.worldCamera : null;
+            bool want = Freeze && Active && Overlay && ovGo != null && cam != null && stabHas && Time.unscaledTime - stabSince > StabSettle + 0.3f;
+            if (want && frzRT != null && (frzRT.width != Screen.width || frzRT.height != Screen.height)) Unfreeze();
+            if (!want) { FrzInfo = "대기 Freeze=" + Freeze + " Active=" + Active + " Overlay=" + Overlay + " ov=" + (ovGo != null) + " cam=" + (cam != null ? cam.name : "-") + " stabHas=" + stabHas + " 지난초=" + (Time.unscaledTime - stabSince).ToString("F2") + " Stab=" + Stab + " " + StabInfo; Unfreeze(); return; }
+            if (frzMaskOld >= 0) return;
+            int lay = -1; try { var rend = Traverse.Create(nb).Field("noteBookRenderer").GetValue<Renderer>(); if (rend != null) lay = rend.gameObject.layer; } catch { }
+            if (lay < 0 || (cam.cullingMask & (1 << lay)) == 0) { FrzInfo = "층 없음"; return; }
+            if (frzRT == null) { frzRT = new RenderTexture(Screen.width, Screen.height, 24, RenderTextureFormat.ARGB32); frzRT.Create(); }
+            var oldT = cam.targetTexture; var oldF = cam.clearFlags; var oldBg = cam.backgroundColor;
+            Behaviour pp = null; foreach (var b in cam.GetComponents<Behaviour>()) if (b != null && b.GetType().Name == "PostProcessingBehaviour") pp = b; bool ppOn = pp != null && pp.enabled;
+            // 손 카메라 설정을 그대로 복사한 촬영용 카메라로 한 번 찍음(원래 카메라는 건드리지 않음)
+            int opaque = 0;
+            try
+            {
+                if (frzShotCam == null) { var cg = new GameObject("RMF_FreezeCam"); Object.DontDestroyOnLoad(cg); frzShotCam = cg.AddComponent<Camera>(); frzShotCam.enabled = false; }
+                frzShotCam.CopyFrom(cam); frzShotCam.transform.position = cam.transform.position; frzShotCam.transform.rotation = cam.transform.rotation;
+                frzShotCam.clearFlags = CameraClearFlags.SolidColor; frzShotCam.backgroundColor = new Color(0f, 0f, 0f, 0f); frzShotCam.targetTexture = frzRT; frzShotCam.cullingMask = FrzAllLayers ? ~0 : (1 << lay); frzShotCam.depth = -100;
+                frzShotCam.Render(); frzShotCam.targetTexture = null;
+                var prev = RenderTexture.active; RenderTexture.active = frzRT; var tt = new Texture2D(64, 36, TextureFormat.RGBA32, false);
+                var small = RenderTexture.GetTemporary(64, 36, 0, RenderTextureFormat.ARGB32); Graphics.Blit(frzRT, small); RenderTexture.active = small; tt.ReadPixels(new Rect(0, 0, 64, 36), 0, 0); tt.Apply();
+                foreach (var px in tt.GetPixels()) if (px.a > 0.05f) opaque++; RenderTexture.active = prev; RenderTexture.ReleaseTemporary(small); Object.Destroy(tt);
+            }
+            catch (System.Exception ex) { FrzInfo = "찍기 실패 " + ex.Message; return; }
+            if (opaque < 50 || FrzAllLayers) { FrzInfo = "찍은 그림 불투명 " + opaque + "/2304 -> 정지 안 함"; Freeze = false; return; }
+            if (frzRaw == null)
+            {
+                var g = new GameObject("frz", typeof(RectTransform)); g.transform.SetParent(ovGo.transform, false); g.transform.SetAsFirstSibling();
+                frzRaw = g.AddComponent<UnityEngine.UI.RawImage>(); frzRaw.raycastTarget = false;
+                var rr = frzRaw.rectTransform; rr.anchorMin = Vector2.zero; rr.anchorMax = Vector2.one; rr.offsetMin = rr.offsetMax = Vector2.zero;
+            }
+            frzRaw.texture = frzRT; frzRaw.gameObject.SetActive(true);
+            frzCam = cam; frzMaskOld = cam.cullingMask; cam.cullingMask = frzMaskOld & ~(1 << lay);
+            FrzInfo = "정지 그림 사용 " + Screen.width + "x" + Screen.height + " 층 " + lay;
+        }
+        public static bool FrzNoPP = true, FrzAllLayers; static Camera frzShotCam;
+        static void Unfreeze()
+        {
+            if (frzMaskOld >= 0 && frzCam != null) frzCam.cullingMask = frzMaskOld;
+            frzMaskOld = -1; frzCam = null;
+            if (frzRaw != null) frzRaw.gameObject.SetActive(false);
+        }
+        public static string FrzSave(string dir)
+        {
+            if (frzRT == null) return "정지 그림 없음";
+            var prev = RenderTexture.active; RenderTexture.active = frzRT; var t = new Texture2D(frzRT.width, frzRT.height, TextureFormat.RGBA32, false); t.ReadPixels(new Rect(0, 0, frzRT.width, frzRT.height), 0, 0); t.Apply(); RenderTexture.active = prev;
+            System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "frz.png"), t.EncodeToPNG()); var c = t.GetPixel(t.width / 2, t.height / 2); var c0 = t.GetPixel(5, t.height - 5); Object.Destroy(t);
+            return "frz 저장 가운데=" + c + " 모서리=" + c0;
+        }
         // 화면 맨 위 겹 캔버스(색 보정·그림자를 받지 않음)에 같은 그림을 수첩 자리에 맞춰 올림. 매 프레임 LateUpdate에서
         public static void Late()
         {
-            if (!Active || !Overlay || host == null || rt == null) { if (ovGo != null && ovGo.activeSelf) ovGo.SetActive(false); return; }
+            if (!Active || !Overlay || host == null || rt == null) { Unfreeze(); if (ovGo != null && ovGo.activeSelf) ovGo.SetActive(false); return; }
             if (ovGo == null)
             {
                 ovGo = new GameObject("RMF_CookbookOverlay", typeof(RectTransform)); Object.DontDestroyOnLoad(ovGo);
@@ -8179,6 +8339,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             var rr = ovRaw.rectTransform; rr.anchorMin = rr.anchorMax = rr.pivot = Vector2.zero; rr.anchoredPosition = new Vector2(r.x, Screen.height - r.yMax) / sf; rr.sizeDelta = new Vector2(r.width, r.height) / sf;
             ovRaw.texture = rt; ovRaw.uvRect = FlipY ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
             lastPos = rr.anchoredPosition;
+            FreezeTick();
             if (TrFrames > 0) { TrFrames--; Tr.Append(Time.frameCount).Append(" ").Append(rr.anchoredPosition.x.ToString("F2")).Append(" ").Append(r.x.ToString("F2")).Append(" ").Append(r.y.ToString("F2")).Append(" ").Append(r.width.ToString("F2")).Append(" ").Append(r.height.ToString("F2")).Append("\n"); }
         }
 
@@ -8202,6 +8363,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             if (stabT != null && stabSet && stabT.localPosition == setLP && stabT.localRotation == setLR) { stabT.localPosition = restLP; stabT.localRotation = restLR; }
             stabHas = false; stabSet = false;
         }
+        // t 에서 anc(제외)까지 로컬 TRS를 곱한 행렬(작은 숫자만 씀)
+        static Matrix4x4 Rel(Transform t, Transform anc) { var m = Matrix4x4.identity; for (var p = t; p != null && p != anc; p = p.parent) m = Matrix4x4.TRS(p.localPosition, p.localRotation, p.localScale) * m; return m; }
+        static Transform Lca(Transform a, Transform b) { if (a == null || b == null) return null; var s = new HashSet<Transform>(); for (var p = a; p != null; p = p.parent) s.Add(p); for (var q = b; q != null; q = q.parent) if (s.Contains(q)) return q; return null; }
         public static void Stabilize()
         {
             var cam = canvas != null ? canvas.worldCamera : null;
@@ -8211,14 +8375,24 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             if (stabSet && stabT.localPosition == setLP && stabT.localRotation == setLR) { stabT.localPosition = restLP; stabT.localRotation = restLR; }
             else { restLP = stabT.localPosition; restLR = stabT.localRotation; }
             var ct = cam.transform;
-            Vector3 p = ct.InverseTransformPoint(stabT.position); Quaternion q = Quaternion.Inverse(ct.rotation) * stabT.rotation;
+            // 2026-12-11: 월드 좌표(원점에서 약 1300)로 계산·대입하면 float 반올림(약 0.0002)으로 책이 프레임마다 0.3~1px 떨림(원래 게임보다 심해짐).
+            // 카메라와 책의 공통 부모 기준 로컬 행렬(작은 숫자)만으로 계산해 localPosition/localRotation으로 넣음
+            var anc = Lca(ct, stabT.parent);
+            Vector3 p; Quaternion q; Matrix4x4 camA = Matrix4x4.identity;
+            if (anc != null) { camA = Rel(ct, anc); var rel = camA.inverse * Rel(stabT, anc); p = rel.GetColumn(3); q = rel.rotation; }
+            else { p = ct.InverseTransformPoint(stabT.position); q = Quaternion.Inverse(ct.rotation) * stabT.rotation; }
             if (!stabHas || (p - stabP).magnitude > StabJump) { stabP = p; stabQ = q; stabHas = true; stabSince = Time.unscaledTime; }
             else if (Stab == 1 || Time.unscaledTime - stabSince < StabSettle)
             {
                 float k = 1f - Mathf.Exp(-StabRate * Mathf.Max(0.0001f, Time.unscaledDeltaTime));
                 stabP = Vector3.Lerp(stabP, p, k); stabQ = Quaternion.Slerp(stabQ, q, k);
             }
-            stabT.position = ct.TransformPoint(stabP); stabT.rotation = ct.rotation * stabQ;
+            if (anc != null)
+            {
+                var loc = Rel(stabT.parent, anc).inverse * camA * Matrix4x4.TRS(stabP, stabQ, Vector3.one);
+                stabT.localPosition = loc.GetColumn(3); stabT.localRotation = loc.rotation;
+            }
+            else { stabT.position = ct.TransformPoint(stabP); stabT.rotation = ct.rotation * stabQ; }
             setLP = stabT.localPosition; setLR = stabT.localRotation; stabSet = true;
         }
         // 수첩(3D) 자체 흔들림 점검: 카메라 기준 수첩 캔버스 위치·회전, 부모 줄기
@@ -8234,6 +8408,20 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         // 0.7.35: 떨림 점검/고침. LateUpdate에서 놓은 자리와 화면 그리기 직전(카메라가 다 움직인 뒤) 자리가 다르면 한 프레임 늦게 따라가 떨려 보임
         public static bool LateFix = true; public static int JitFrames, JitDiff; public static float JitMax; static Vector2 lastPos; static bool hooked;
         // 2026-12-11: 그리기 직전(카메라 onPreCull)에 고정. LateUpdate에서 고정하면 그 뒤 다른 스크립트가 손·카메라를 더 움직여 화면에서는 여전히 떨렸음(사용자 지적)
+        public static bool StabFirstCam = false; static string layerInfo;
+        // 2026-12-11: 원점에서 먼 곳(월드 좌표 약 1300)에서는 GPU 소수점 반올림으로 손에 든 책이 프레임마다 1px씩 떨림.
+        // 손 카메라가 그리는 동안만 플레이어를 원점 근처로 옮겨 그리고, 그린 직후 원래 자리로 되돌림(게임 상태는 그대로)
+        public static bool OriginFix = false; static Transform oShiftT; static Vector3 oShiftPos; static bool oShifted, postHooked;
+        static void OriginShift(Camera c)
+        {
+            if (oShifted) return; var me = RAPI.GetLocalPlayer(); if (me == null) return;
+            // 물리 몸체가 붙은 플레이어 뿌리는 건드리지 않고, 카메라·손이 함께 들어 있는 캐릭터 모델 쪽만 옮김
+            Transform t = null; for (var p = c.transform; p != null && p != me.transform; p = p.parent) if (p.name == "CharacterPivot") { t = p; break; }
+            if (t == null) return;
+            if (!postHooked) { postHooked = true; Camera.onPostRender += cc => { try { if (oShifted && oShiftT != null) { oShiftT.position = oShiftPos; oShifted = false; } } catch { } }; }
+            oShiftT = t; oShiftPos = t.position; Vector3 off = c.transform.position; t.position = oShiftPos - off; oShifted = true;
+        }
+        static string LayerOf() { if (layerInfo != null) return layerInfo; try { var rend = Traverse.Create(nb).Field("noteBookRenderer").GetValue<Renderer>(); if (rend == null) return "-"; var s = rend.gameObject.layer + "(" + LayerMask.LayerToName(rend.gameObject.layer) + ")"; foreach (var cc in Camera.allCameras) s += " " + cc.name + ((cc.cullingMask & (1 << rend.gameObject.layer)) != 0 ? "=그림" : "=안그림"); layerInfo = s.Replace(' ', '_'); } catch { layerInfo = "?"; } return layerInfo; }
         public static bool StabAtCull = true; public static int CullFrames; public static readonly StringBuilder CullTr = new StringBuilder(); static bool cullHooked;
         static void CullHook()
         {
@@ -8242,7 +8430,12 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             {
                 try
                 {
-                    if (canvas == null || c != canvas.worldCamera) return;
+                    if (canvas == null) return;
+                    // 2026-12-11: 기본 책은 손 카메라보다 먼저 그리는 플레이어 카메라에도 그려질 수 있음 -> 그 프레임 첫 카메라 앞에서도 고정
+                    bool camFirst = StabFirstCam && c.name == "PlayerCamera";
+                    if (c != canvas.worldCamera && !camFirst) return;
+                    // 원점 근처로 먼저 옮긴 뒤 고정해야 고정 위치를 써넣을 때 반올림이 생기지 않음
+                    if (OriginFix && c == canvas.worldCamera) OriginShift(c);
                     if (StabAtCull) Stabilize();
                     if (CullFrames > 0 && stabT != null)
                     {
@@ -8252,7 +8445,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                         Vector3 rp = rr != null ? c.transform.InverseTransformPoint(rr.position) : Vector3.zero;
                         CullTr.Append(Time.frameCount).Append(' ').Append(p.x.ToString("F5")).Append(',').Append(p.y.ToString("F5")).Append(',').Append(p.z.ToString("F5"))
                             .Append(" r").Append(e.x.ToString("F3")).Append(',').Append(e.y.ToString("F3")).Append(',').Append(e.z.ToString("F3"))
-                            .Append(" R ").Append(rp.x.ToString("F5")).Append(',').Append(rp.y.ToString("F5")).Append(',').Append(rp.z.ToString("F5")).Append('\n');
+                            .Append(" R ").Append(rp.x.ToString("F5")).Append(',').Append(rp.y.ToString("F5")).Append(',').Append(rp.z.ToString("F5"))
+                            .Append(" W ").Append(c.transform.position.ToString("F3")).Append(" PJ ").Append(c.projectionMatrix.m02.ToString("F6")).Append(',').Append(c.projectionMatrix.m12.ToString("F6"))
+                            .Append(" V ").Append(c.worldToCameraMatrix.MultiplyPoint(stabT.position).ToString("F5")).Append(" C ").Append(c.name).Append(" lay ").Append(LayerOf()).Append(" T ").Append(Time.frameCount % 2).Append(" dt ").Append((Time.deltaTime * 1000f).ToString("F1")).Append(" fx ").Append(Time.fixedTime.ToString("F3")).Append('\n');
                         if (CullFrames == 0) System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath, "RMF_shots", "culltrace.txt"), CullTr.ToString());
                     }
                 }
@@ -8774,8 +8969,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 if (warned) return;
                 var on = OnFlags(); if (on.Length == 0) return;
                 warned = true;
-                RmfSafe.Notify(Main.Lang("함께 플레이 중인데 개발 기능이 켜져 있어요 (" + string.Join(", ", on) + "). 상대 PC와 아이템 목록이 달라질 수 있어요. 저장하고 나가서 RMF_dev 폴더의 feature 파일을 끈 뒤 다시 들어오세요.",
-                    "Development features are on while playing together (" + string.Join(", ", on) + "). Item lists may differ from the other PC. Save, quit, turn off the feature files in RMF_dev, and rejoin."), 30);
+                Debug.LogWarning("[RaftMoreFoods] 함께 플레이 중 개발 기능 켜짐: " + string.Join(", ", on));
+                RmfSafe.Notify(Main.Lang("개발 기능이 켜져 있어요\n상대 PC와 아이템이 다를 수 있어요", "Dev features are on\nItems may differ from the other PC"), 30);
             }
             catch { }
         }
@@ -9808,7 +10003,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     try { if (Busy != null) Busy.SetText(busyText + " " + (int)(req.downloadProgress * 100f) + "%"); } catch { }
                     yield return new WaitForSecondsRealtime(0.5f);
                 }
-                if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { CloseBusy(); Status = "받기 실패: " + req.error; Debug.LogWarning("[RaftMoreFoods] 새 버전 받기 실패: " + req.error); Notify(Main.Lang("Raft More Foods 새 버전을 받지 못했어요. 다음에 게임을 켤 때 다시 시도해요.", "Raft More Foods: the update could not be downloaded. It will try again next time you start the game.")); yield break; }
+                if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { CloseBusy(); Status = "받기 실패: " + req.error; Debug.LogWarning("[RaftMoreFoods] 새 버전 받기 실패: " + req.error); Notify(Main.Lang("RMF 업데이트 받기 실패", "RMF update download failed")); Notify(Main.Lang("다음에 켤 때 다시 시도해요", "Will retry next launch")); yield break; }
             }
             CloseBusy();
             try
@@ -9821,10 +10016,11 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 System.IO.File.Copy(tmp, target, true);
                 System.IO.File.Delete(tmp);
                 Status = "새 버전 " + remote + " 받음";
-                Notify(Main.Lang("Raft More Foods 를 " + remote + " 버전으로 바꿨어요. 게임을 껐다 켜면 적용돼요. (같이 하는 사람도 게임을 다시 켜야 버전이 맞아요)",
-                                 "Raft More Foods was updated to " + remote + ". Restart the game to apply it (everyone playing together should restart too)."), false, 30);
+                Notify(Main.Lang("RMF " + remote + " 받음", "RMF " + remote + " downloaded"), false, 30);
+                Notify(Main.Lang("게임을 다시 켜면 적용돼요", "Restart the game to apply"), false, 30);
+                Notify(Main.Lang("같이 하는 사람도 다시 켜야 해요", "Co-op partners must restart too"), false, 30);
             }
-            catch (Exception e) { Status = "바꾸기 실패: " + e.Message; Debug.LogWarning("[RaftMoreFoods] 새 버전으로 바꾸지 못함: " + e.Message); Notify(Main.Lang("Raft More Foods 새 버전으로 바꾸지 못했어요. 다음에 게임을 켤 때 다시 시도해요.", "Raft More Foods: the update could not be installed. It will try again next time."), false, 15); }
+            catch (Exception e) { Status = "바꾸기 실패: " + e.Message; Debug.LogWarning("[RaftMoreFoods] 새 버전으로 바꾸지 못함: " + e.Message); Notify(Main.Lang("RMF 업데이트 설치 실패", "RMF update install failed"), false, 15); Notify(Main.Lang("다음에 켤 때 다시 시도해요", "Will retry next launch"), false, 15); }
         }
     }
 }
