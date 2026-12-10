@@ -3015,6 +3015,14 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             var t = Traverse.Create(item.settings_usable);
             t.Field("animationOnSelect").SetValue(from.settings_usable.AnimationOnSelect);
             t.Field("forceAnimationIndex").SetValue(from.settings_usable.ForceAnimationIndex);
+            // 0.9: 명인 요리도 같은 손 동작 (빠지면 원래 그릇 동작으로 남아 손이 화면 아래로 내려가 보였음)
+            Item_Base mi;
+            if (Mastery.MasterItems.TryGetValue(id, out mi) && mi != null)
+            {
+                var tm = Traverse.Create(mi.settings_usable);
+                tm.Field("animationOnSelect").SetValue(from.settings_usable.AnimationOnSelect);
+                tm.Field("forceAnimationIndex").SetValue(from.settings_usable.ForceAnimationIndex);
+            }
         }
         static bool posesLoaded;
 
@@ -3069,6 +3077,13 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             var t = Traverse.Create(it.settings_consumeable);
             t.Field("hungerYield").SetValue(fv[0]); t.Field("bonusHungerYield").SetValue(fv[1]);
             t.Field("thirstYield").SetValue(fv[2]); t.Field("bonusThirstYield").SetValue(fv[3]);
+            Item_Base mi; float em = Mastery.EffectMul;
+            if (Mastery.MasterItems.TryGetValue(id, out mi) && mi != null)
+            {
+                var tm = Traverse.Create(mi.settings_consumeable);
+                tm.Field("hungerYield").SetValue(fv[0] * em); tm.Field("bonusHungerYield").SetValue(fv[1] * em);
+                tm.Field("thirstYield").SetValue(fv[2] * em); tm.Field("bonusThirstYield").SetValue(fv[3] * em);
+            }
         }
         public class TexFxDef { public string src; public Color col; public float mix, chr, bright, marks, markW = 0.12f; }
         public static readonly Dictionary<string, TexFxDef> TexFx = new Dictionary<string, TexFxDef>();
