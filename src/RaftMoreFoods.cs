@@ -298,32 +298,45 @@ namespace RaftMoreFoods
         public static string En(string id) { string s; return EnNames.TryGetValue(id, out s) ? s : null; }
 
         // 요리 설명: 맛 설명(desc.txt / desc.en.txt) + 실제 수치와 효과를 코드에서 붙임 (수치를 바꾸면 설명도 같이 바뀜)
-        public static string DishDesc(DishDef d, string flavor, bool ko)
+        static string Fm(float x) { return x.ToString("0.#", System.Globalization.CultureInfo.InvariantCulture); }
+        public static string DishDesc(DishDef d, string flavor, bool ko) { return DishDesc(d, flavor, ko, 1f); }
+        // 0.9: mul = 명인 배율(1.5). 배고픔·목마름·추가 회복·효과 시간·하트 양을 함께 늘려 적음
+        public static string DishDesc(DishDef d, string flavor, bool ko, float mul)
         {
             bool juice = d.station == "juicer";
             var sb = new System.Text.StringBuilder();
             sb.Append(ko ? (juice ? "주서기 음료." : "냄비 요리.") : (juice ? "Juicer drink." : "Cooking pot dish."));
+            if (mul > 1.01f) sb.Append(ko ? " 명인이 만들어 효과가 " + Mathf.RoundToInt((mul - 1f) * 100f) + "% 더 커요." : " Made by a master: " + Mathf.RoundToInt((mul - 1f) * 100f) + "% stronger.");
             if (!string.IsNullOrEmpty(flavor)) sb.Append(" ").Append(flavor);
             var parts = new List<string>();
             if (ko)
             {
-                if (d.hunger > 0) parts.Add("배고픔 +" + d.hunger + (!juice && d.bonus > 0 ? " (추가 배고픔 +" + d.bonus + ")" : ""));
-                if (d.thirst > 0) parts.Add("목마름 +" + d.thirst + (juice && d.bonus > 0 ? " (추가 목마름 +" + d.bonus + ")" : ""));
+                if (d.hunger > 0) parts.Add("배고픔 +" + Fm(d.hunger * mul) + (!juice && d.bonus > 0 ? " (추가 배고픔 +" + Fm(d.bonus * mul) + ")" : ""));
+                if (d.thirst > 0) parts.Add("목마름 +" + Fm(d.thirst * mul) + (juice && d.bonus > 0 ? " (추가 목마름 +" + Fm(d.bonus * mul) + ")" : ""));
                 sb.Append(" 먹으면 ").Append(string.Join(", ", parts.ToArray())).Append(".");
             }
             else
             {
-                if (d.hunger > 0) parts.Add("Hunger +" + d.hunger + (!juice && d.bonus > 0 ? " (bonus +" + d.bonus + ")" : ""));
-                if (d.thirst > 0) parts.Add("Thirst +" + d.thirst + (juice && d.bonus > 0 ? " (bonus +" + d.bonus + ")" : ""));
+                if (d.hunger > 0) parts.Add("Hunger +" + Fm(d.hunger * mul) + (!juice && d.bonus > 0 ? " (bonus +" + Fm(d.bonus * mul) + ")" : ""));
+                if (d.thirst > 0) parts.Add("Thirst +" + Fm(d.thirst * mul) + (juice && d.bonus > 0 ? " (bonus +" + Fm(d.bonus * mul) + ")" : ""));
                 sb.Append(" Restores ").Append(string.Join(", ", parts.ToArray())).Append(".");
             }
-            var b = BuffText(d.buff, ko);
+            var b = BuffText(d.buff, ko, mul);
             if (b.Length > 0) sb.Append(ko ? " 효과: " : " Effect: ").Append(b).Append(".");
             return sb.ToString();
         }
 
-        public static string BuffText(string buff, bool ko)
+        public static string BuffText(string buff, bool ko) { return BuffText(buff, ko, 1f); }
+        public static string BuffText(string buff, bool ko, float mul)
         {
+            if (mul > 1.01f)
+                switch (buff)
+                {
+                    case "run": return ko ? "달리기 속도 25% 증가 (" + Fm(10f * mul) + "분)" : "run 25% faster (" + Fm(10f * mul) + " min)";
+                    case "lung": return ko ? "숨을 더 오래 참음 (" + Fm(10f * mul) + "분)" : "hold your breath longer (" + Fm(10f * mul) + " min)";
+                    case "heart": return ko ? "하트 " + Fm(25f * mul) + " 추가 (다치면 먼저 줄어들고, 시간 제한 없음)" : "+" + Fm(25f * mul) + " extra health (lost first when hurt, no time limit)";
+                    case "swim": return ko ? "헤엄 속도 25% 증가 (" + Fm(10f * mul) + "분)" : "swim 25% faster (" + Fm(10f * mul) + " min)";
+                }
             switch (buff)
             {
                 case "run": return ko ? "달리기 속도 25% 증가 (10분)" : "run 25% faster (10 min)";
@@ -401,6 +414,7 @@ namespace RaftMoreFoods
             public CustomCrop crop; // 씨앗이면 심을 작물
             public string soupId;   // 국물 요리면 국물 면 그림 id
             public bool isDish;
+            public bool master; // 0.9 명인 요리: 버프 시간·하트 양 x Mastery.EffectMul
         }
 
         public override bool CanUnload()
@@ -489,7 +503,7 @@ namespace RaftMoreFoods
             Grill.Pairs.Clear();
             if (language != null)
                 LocalizationManager.Sources.Remove(language);
-            var remove = new HashSet<int>(newItems.Values.Select(x => x.UniqueIndex).Concat(recipePapers.Select(x => x.UniqueIndex)));
+            var remove = new HashSet<int>(newItems.Values.Select(x => x.UniqueIndex).Concat(recipePapers.Select(x => x.UniqueIndex)).Concat(Mastery.MasterItems.Values.Where(x => x != null).Select(x => x.UniqueIndex)));
             foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockQuadType>())
                 Traverse.Create(q).Field("acceptableBlockTypes").GetValue<List<Item_Base>>()?.RemoveAll(x => x != null && remove.Contains(x.UniqueIndex));
             foreach (var q in Resources.FindObjectsOfTypeAll<SO_BlockCollisionMask>())
@@ -498,6 +512,7 @@ namespace RaftMoreFoods
             foreach (var o in created)
                 if (o) Destroy(o);
             created.Clear();
+            Mastery.Clear();
             newItems.Clear(); newRecipes.Clear(); recipePapers.Clear(); heldSpecs.Clear(); crops.Clear(); neededIngredients.Clear(); sprites.Clear();
             Log("Raft More Foods 내려놓기 완료");
         }
@@ -611,6 +626,7 @@ namespace RaftMoreFoods
                     var d = Data.Dishes.FirstOrDefault(x => x.id == kv.Key);
                     if (d != null) instance.SetDesc(kv.Value, Data.DishDesc(d, k, true), Data.DishDesc(d, e, false));
                     else if (k != null || e != null) instance.SetDesc(kv.Value, k, e);
+                    Item_Base mi; if (d != null && Mastery.MasterItems.TryGetValue(d.id, out mi) && mi != null) instance.SetDesc(mi, Data.DishDesc(d, k, true, Mastery.EffectMul), Data.DishDesc(d, e, false, Mastery.EffectMul));
                 }
                 foreach (var p in recipePapers)
                 {
@@ -833,7 +849,37 @@ namespace RaftMoreFoods
                 rt.Field("recipeCost").SetValue(costs.ToArray());
                 created.Add(recipe);
                 newRecipes.Add(recipe);
+
+                // 0.9 숙련도: 명인 요리(같은 모습, 효과 x1.5, 번호 23400~)와 숨은 변형 레시피(번호 5600~)
+                try
+                {
+                    var mItem = CloneItem(tpl, Mastery.MasterIndexBase + (d.index - 23120), "RMF_" + d.id + Mastery.Suffix);
+                    SetName(mItem, "명인의 " + d.ko, "Master's " + d.en, Data.DishDesc(d, null, true, Mastery.EffectMul), Data.DishDesc(d, null, false, Mastery.EffectMul));
+                    mItem.settings_Inventory.Sprite = item.settings_Inventory.Sprite;
+                    ClearCraftRecipe(mItem);
+                    float em = Mastery.EffectMul;
+                    if (d.station == "juicer") SetFood(mItem, d.hunger * em, 0, d.thirst * em, d.bonus * em, false);
+                    else SetFood(mItem, d.hunger * em, d.bonus * em, d.thirst * em, 0, false);
+                    if (heldTpl != null && heldTpl != tpl && !heldTpl.UniqueName.StartsWith("DrinkingGlass"))
+                    {
+                        var tu2 = Traverse.Create(mItem.settings_usable);
+                        tu2.Field("animationOnSelect").SetValue(heldTpl.settings_usable.AnimationOnSelect);
+                        tu2.Field("forceAnimationIndex").SetValue(heldTpl.settings_usable.ForceAnimationIndex);
+                    }
+                    heldSpecs.Add(new HeldSpec() { item = mItem, template = heldTpl, buffSource = buffSrc, soupId = d.container == "bowl" || BowlLookDrinks.Contains(d.id) ? d.id : null, isDish = true, master = true });
+                    RAPI.RegisterItem(mItem);
+                    Mastery.MasterItems[d.id] = mItem;
+                    Mastery.Build(recipe, d, mItem);
+                }
+                catch (Exception e) { RmfSafe.Report("mastery " + d.id, e); }
             }
+            // 원래 게임 레시피 번호가 변형 번호(5600~5999)와 겹치면 알림
+            try
+            {
+                var clashV = vanillaRecipes.Where(r => r != null && r.RecipeIndex >= Mastery.VariantBase && r.RecipeIndex < Mastery.VariantBase + 400).Select(r => r.name + "#" + r.RecipeIndex).ToArray();
+                if (clashV.Length > 0) RmfSafe.Notify(Main.Lang("Raft More Foods: 원래 게임 레시피 번호와 겹쳐요 (" + string.Join(", ", clashV) + ").", "Raft More Foods: recipe ID clash with the base game (" + string.Join(", ", clashV) + ")."), 20);
+            }
+            catch { }
         }
 
         // ---------------- 레시피 종이 ----------------
@@ -2320,7 +2366,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             foreach (var spec in heldSpecs.ToList())
             {
                 if (spec.item == null || spec.template == null || !spec.item.UniqueName.StartsWith("RMF_")) continue;
-                var id = spec.item.UniqueName.Substring(4);
+                var id = Mastery.Rid(spec.item.UniqueName);
                 Item_Base orig; if (!origTpl.TryGetValue(spec, out orig)) orig = spec.template;
                 string tn; var target = Models.TplOverride.TryGetValue(id, out tn) ? (V(tn) ?? orig) : orig;
                 if (target == spec.template) continue;
@@ -4974,6 +5020,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     else if (op8 == "jit") { if (a.Length > 2) RmfCookbook.LateFix = a[2] == "1"; RmfCookbook.JitDiff = 0; RmfCookbook.JitMax = 0f; RmfCookbook.JitFrames = 120; wait = 3f; log.AppendLine("JIT 시작 고침=" + RmfCookbook.LateFix); }
                     else if (op8 == "trace") { RmfCookbook.Tr.Length = 0; RmfCookbook.TrFrames = 90; wait = 2.5f; }
                     else if (op8 == "snap" && a.Length > 2) { RmfCookbook.SnapTol = float.Parse(a[2], ci8); log.AppendLine("SNAP " + RmfCookbook.SnapTol); }
+                    else if (op8 == "stab") { if (a.Length > 2) { int sv; if (int.TryParse(a[2], out sv)) RmfCookbook.Stab = sv; } if (a.Length > 3) { float sr; if (float.TryParse(a[3], System.Globalization.NumberStyles.Float, ci8, out sr)) RmfCookbook.StabRate = sr; } RmfCookbook.Apply(); log.AppendLine("STAB " + RmfCookbook.Stab + " rate " + RmfCookbook.StabRate + " " + RmfCookbook.StabInfo); }
+                    else if (op8 == "booktr") { RmfCookbook.BookTr.Length = 0; RmfCookbook.BookFrames = 60; wait = 2f; }
                     else if (op8 == "tracer") { System.IO.File.WriteAllText(System.IO.Path.Combine(ShotDir, "trace.txt"), RmfCookbook.Tr.ToString()); log.AppendLine("TRACE 저장"); }
                     else if (op8 == "jitr") log.AppendLine("JIT 남은=" + RmfCookbook.JitFrames + " 어긋난프레임=" + RmfCookbook.JitDiff + "/120 최대=" + RmfCookbook.JitMax.ToString("F2") + "px 고침=" + RmfCookbook.LateFix);
                     else if (op8 == "ov" && a.Length > 2) { RmfCookbook.Overlay = a[2] == "1"; RmfCookbook.Apply(); }
@@ -5102,12 +5150,56 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                     log.AppendLine("ITEM " + it.UniqueIndex + " " + it.UniqueName + " / " + it.settings_Inventory.DisplayName + " 쌓기=" + it.settings_Inventory.StackSize + (it.settings_buildable != null && it.settings_buildable.Placeable ? " 설치" : ""));
                                 break;
                             }
+                        case "mastery":
+                            {
+                                // mastery : 숙련도 효과 상태 / mastery set <요리> <횟수> / mastery pick <요리> [번] : 고르기 확률 시험
+                                // mastery cook <요리> : 가장 가까운 빈 냄비(주서기 요리면 주서기)에서 내 숙련도로 고른 변형으로 '조리 끝'까지 실제 호출 / mastery give <요리> [개] : 명인 요리 받기
+                                string op = a.Length > 1 ? a[1] : "info"; string mid = a.Length > 2 ? a[2] : null;
+                                var baseR = mid == null ? null : Main.newRecipes.FirstOrDefault(x => x.Result != null && Dex.IdOf(x.Result) == mid);
+                                if (op == "set" && mid != null && a.Length > 3) { int sn; if (int.TryParse(a[3], out sn) && Dex.Ensure()) { Dex.Cooked[mid] = sn; Dex.Save(); log.AppendLine("MASTERY " + mid + " 만든 횟수 = " + sn + " 단계 " + Dex.Stars(sn)); } }
+                                else if (op == "pick" && baseR != null)
+                                {
+                                    int times = a.Length > 3 ? int.Parse(a[3]) : 1000; var cnt = new Dictionary<string, int>();
+                                    for (int i = 0; i < times; i++) { var pr = Mastery.Pick(baseR); string k = pr.name + " t=" + pr.CookTime + " p=" + pr.Portions + " r=" + pr.Result.UniqueName; int c0; cnt.TryGetValue(k, out c0); cnt[k] = c0 + 1; }
+                                    log.AppendLine("MASTERY pick " + mid + " 단계 " + Mastery.Level(baseR) + " 기본 t=" + baseR.CookTime + " p=" + baseR.Portions);
+                                    foreach (var kv in cnt) log.AppendLine("  " + kv.Key + " : " + kv.Value);
+                                }
+                                else if (op == "cook" && baseR != null)
+                                {
+                                    var pot = Object.FindObjectsOfType<CookingTable>().Where(x => x.cookingType == baseR.RecipeType).OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                    if (pot == null) { log.AppendLine("MASTERY 조리대 없음"); break; }
+                                    var tr = Traverse.Create(pot);
+                                    if (tr.Field("currentRecipe").GetValue<SO_CookingTable_Recipe>() != null) { log.AppendLine("MASTERY 조리대가 비어 있지 않아 건너뜀"); break; }
+                                    var pr = Mastery.Pick(baseR); int before; Dex.Cooked.TryGetValue(mid, out before);
+                                    Mastery.MarkPressed(pot); Mastery.OnStarted(pot);
+                                    tr.Field("currentRecipe").SetValue(pr);
+                                    try { tr.Method("FinishCooking").GetValue(); } catch (Exception ce) { log.AppendLine("MASTERY 호출 오류 " + ce.Message); }
+                                    uint portions = tr.Field("finishedPortions").GetValue<uint>();
+                                    tr.Field("finishedPortions").SetValue(0u); tr.Field("currentRecipe").SetValue(null);
+                                    try { tr.Field("finishedModel").GetValue<GameObject>().SetActive(false); tr.Field("gooModel").GetValue<GameObject>().SetActive(false); } catch { }
+                                    int after; Dex.Cooked.TryGetValue(mid, out after);
+                                    log.AppendLine("MASTERY cook " + mid + " 고른 " + pr.name + " #" + pr.RecipeIndex + " 시간 " + pr.CookTime + "(기본 " + baseR.CookTime + ") 인분 " + portions + " 결과 " + pr.Result.UniqueName + " 만든 횟수 " + before + " -> " + after);
+                                    wait = 1f;
+                                }
+                                else if (op == "give" && mid != null)
+                                {
+                                    Item_Base mi; int gn = a.Length > 3 ? int.Parse(a[3]) : 1;
+                                    if (Mastery.MasterItems.TryGetValue(mid, out mi) && mi != null) { player.Inventory.AddItem(mi.UniqueName, gn); var cs = mi.settings_consumeable; log.AppendLine("MASTERY give " + mi.UniqueName + " x" + gn + " 이름 " + mi.settings_Inventory.DisplayName + " 배고픔 " + cs.HungerYield + "+" + cs.BonusHungerYield + " 목마름 " + cs.ThirstYield + "+" + cs.BonusThirstYield); }
+                                    else log.AppendLine("MASTERY 명인 요리 없음: " + mid);
+                                }
+                                else if (op == "list")
+                                {
+                                    foreach (var r in Mastery.Variants) log.AppendLine("  " + r.name + " #" + r.RecipeIndex + " t=" + r.CookTime + " p=" + r.Portions + " r=" + (r.Result != null ? r.Result.UniqueName : "-"));
+                                }
+                                log.AppendLine(Mastery.Info());
+                                break;
+                            }
                         case "cooktest":
                             {
                                 // cooktest <요리> : 가장 가까운 빈 냄비에서 '조리 끝' 함수만 실제로 불러 도감 '만든 횟수'가 오르는지 확인. 끝나면 냄비를 비움
                                 var pot = Object.FindObjectsOfType<CookingTable>().Where(x => x.cookingType == CookingRecipeType.CookingPot).OrderBy(x => (x.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
                                 var want = Main.V("RMF_" + a[1]);
-                                var rc = want == null ? null : Resources.FindObjectsOfTypeAll<SO_CookingTable_Recipe>().FirstOrDefault(x => x.Result == want);
+                                var rc = want == null ? null : Main.newRecipes.FirstOrDefault(x => x.Result == want) ?? Resources.FindObjectsOfTypeAll<SO_CookingTable_Recipe>().FirstOrDefault(x => x.Result == want);
                                 if (pot == null || rc == null) { log.AppendLine("COOKTEST 냄비 또는 레시피 없음"); break; }
                                 var tr = Traverse.Create(pot);
                                 if (tr.Field("currentRecipe").GetValue<SO_CookingTable_Recipe>() != null) { log.AppendLine("COOKTEST 냄비가 비어 있지 않아 건너뜀"); break; }
@@ -6693,7 +6785,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 var inHand = p.PlayerItemManager.useItemController.GetCurrentItemInHand();
                 if (inHand == null) return null;
                 var n = inHand.UniqueName;
-                return n.StartsWith("RMF_") ? n.Substring(4) : null;
+                return Mastery.Rid(n);
             }
             catch { return null; }
         }
@@ -7158,7 +7250,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
 
         public static bool IsDish(string id) { return Data.Dishes.Any(d => d.id == id); }
-        public static string IdOf(Item_Base it) { return it != null && it.UniqueName.StartsWith("RMF_") ? it.UniqueName.Substring(4) : null; }
+        public static string IdOf(Item_Base it) { return it != null ? Mastery.Rid(it.UniqueName) : null; }
 
         public static void MarkKnown(string id) { if (id != null && Ensure() && Known.Add(id)) { dirty = true; } }
         public static void MarkHidden(string id) { if (Ensure() && Hidden.Add(id)) dirty = true; }
@@ -7340,6 +7432,181 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
     }
 
+    // 0.9 요리 숙련도 효과 (사람마다, 조리를 시작한 사람 기준)
+    // 초보(1번): 조리 시간 x TimeMul / 숙련(3번): ExtraChance 확률로 1인분 더 / 명인(10번): 명인 요리(효과 x EffectMul)
+    // 방법: 결과만 다른 '숨은 변형 레시피'(번호 VariantBase~)를 시작한 사람 컴퓨터가 골라 조리 시작 메시지 번호로 보냄.
+    //   호스트는 같은 요리의 변형일 때만 받아들이고 그 번호로 다른 사람에게 다시 보냄(원래 게임 전달 경로 그대로).
+    //   조리 시간(호스트만 계산), 인분, 결과 아이템이 모두 레시피에 들어 있어 저장·동기화를 따로 만들지 않음.
+    // 만든 횟수: 시작 버튼을 누른 사람 컴퓨터만 셈(전에는 모든 사람이 같이 셌음).
+    public static class Mastery
+    {
+        public const uint VariantBase = 5600; public const int MasterIndexBase = 23400; public const string Suffix = "@m";
+        public static float TimeMul = 0.5f, ExtraChance = 0.10f, EffectMul = 1.5f;
+        public static bool On { get { return Dex.On && !Main.Feature("mastery_off"); } }
+        public static readonly List<SO_CookingTable_Recipe> Variants = new List<SO_CookingTable_Recipe>();
+        // 기본 레시피 번호 -> [초보, 초보+1인분, 명인, 명인+1인분]
+        public static readonly Dictionary<uint, SO_CookingTable_Recipe[]> ByBase = new Dictionary<uint, SO_CookingTable_Recipe[]>();
+        public static readonly Dictionary<uint, uint> BaseOf = new Dictionary<uint, uint>();
+        public static readonly Dictionary<string, Item_Base> MasterItems = new Dictionary<string, Item_Base>();
+        static readonly Dictionary<int, SO_Buff> longBuffs = new Dictionary<int, SO_Buff>();
+        public static CookingTable pressing, inRemote; public static int remoteDesired = -1; public static bool skip;
+        static readonly Dictionary<int, float> pressedAt = new Dictionary<int, float>();
+        static readonly Dictionary<int, bool> mine = new Dictionary<int, bool>();
+        public static int Picked, Honored, Counted; public static string LastPick = "-";
+
+        // 아이템 이름 -> 요리 id. "RMF_kimchistew@m" -> "kimchistew"
+        public static string Rid(string n)
+        {
+            if (n == null || !n.StartsWith("RMF_")) return null;
+            var s = n.Substring(4);
+            return s.EndsWith(Suffix) ? s.Substring(0, s.Length - Suffix.Length) : s;
+        }
+        public static bool IsMaster(Item_Base it) { return it != null && it.UniqueName != null && it.UniqueName.StartsWith("RMF_") && it.UniqueName.EndsWith(Suffix); }
+
+        public static void Build(SO_CookingTable_Recipe baseR, DishDef d, Item_Base master)
+        {
+            var arr = new SO_CookingTable_Recipe[4];
+            for (int v = 0; v < 4; v++)
+            {
+                var r = Object.Instantiate(baseR);
+                r.name = "RMFV_" + d.id + "_" + v;
+                var t = Traverse.Create(r);
+                uint idx = VariantBase + (uint)((d.index - 23120) * 4 + v);
+                t.Field("recipeIndex").SetValue(idx);
+                t.Field("result").SetValue(v >= 2 && master != null ? master : baseR.Result);
+                t.Field("portions").SetValue(baseR.Portions + (v % 2 == 1 ? 1u : 0u));
+                t.Field("cookTime").SetValue(Mathf.Max(1f, baseR.CookTime * TimeMul));
+                Main.created.Add(r); Variants.Add(r); BaseOf[idx] = baseR.RecipeIndex; arr[v] = r;
+            }
+            ByBase[baseR.RecipeIndex] = arr;
+        }
+        public static void Clear() { Variants.Clear(); ByBase.Clear(); BaseOf.Clear(); MasterItems.Clear(); longBuffs.Clear(); pressedAt.Clear(); mine.Clear(); pressing = inRemote = null; }
+
+        // 명인 요리 버프: 원래 버프를 복제해 지속 시간만 x EffectMul (같은 버프 종류라 겹침 규칙은 원래와 같음)
+        public static SO_Buff LongBuff(SO_Buff src)
+        {
+            if (src == null) return null;
+            SO_Buff b; if (longBuffs.TryGetValue(src.GetInstanceID(), out b) && b != null) return b;
+            b = Object.Instantiate(src); b.name = src.name + "_RMF_master";
+            var tb = Traverse.Create(b).Field("buffDuration"); tb.SetValue(tb.GetValue<float>() * EffectMul);
+            Main.created.Add(b); longBuffs[src.GetInstanceID()] = b; return b;
+        }
+
+        public static int Level(SO_CookingTable_Recipe baseR)
+        {
+            var id = baseR != null ? Dex.IdOf(baseR.Result) : null; int n;
+            if (id == null || !Dex.Ensure()) return 0;
+            Dex.Cooked.TryGetValue(id, out n); return Dex.Stars(n);
+        }
+        // 내 숙련도로 변형 고르기(기본 레시피가 모드 요리일 때만)
+        public static SO_CookingTable_Recipe Pick(SO_CookingTable_Recipe baseR)
+        {
+            if (!On || baseR == null) return baseR;
+            SO_CookingTable_Recipe[] arr; if (!ByBase.TryGetValue(baseR.RecipeIndex, out arr)) return baseR;
+            int lv = Level(baseR); if (lv <= 0) return baseR;
+            bool extra = lv >= 2 && UnityEngine.Random.value < ExtraChance;
+            var r = arr[(lv >= 3 ? 2 : 0) + (extra ? 1 : 0)] ?? baseR;
+            Picked++; LastPick = r.name + " lv" + lv;
+            return r;
+        }
+        // 호스트: 손님이 고른 번호가 이 재료로 만든 요리의 변형이면 그대로 씀. 아니면 원래대로
+        public static SO_CookingTable_Recipe Honor(SO_CookingTable_Recipe baseR, int desired)
+        {
+            if (baseR == null || desired < 0) return baseR;
+            uint b; if (!BaseOf.TryGetValue((uint)desired, out b) || b != baseR.RecipeIndex) return baseR;
+            var r = ByBase[b].FirstOrDefault(x => x != null && x.RecipeIndex == (uint)desired) ?? baseR;
+            if (r != baseR) { Honored++; LastPick = "remote " + r.name; }
+            return r;
+        }
+        public static void MarkPressed(CookingTable t) { if (t != null) pressedAt[t.GetInstanceID()] = Time.time; }
+        public static void OnStarted(CookingTable t)
+        {
+            int k = t.GetInstanceID(); float at;
+            mine[k] = pressedAt.TryGetValue(k, out at) && Time.time - at < 5f; pressedAt.Remove(k);
+        }
+        // 이 조리대의 지금 조리를 내가 시작했는지(한 번 읽으면 지움). 저장에서 불러온 조리처럼 모르면 혼자일 때만 내 것으로 봄
+        public static bool TakeMine(CookingTable t)
+        {
+            int k = t.GetInstanceID(); bool m;
+            if (mine.TryGetValue(k, out m)) { mine.Remove(k); return m; }
+            try { return Object.FindObjectsOfType<Network_Player>().Length <= 1; } catch { return false; }
+        }
+        public static bool IsExtra(SO_CookingTable_Recipe r) { uint b; return r != null && BaseOf.TryGetValue(r.RecipeIndex, out b) && (r.RecipeIndex - VariantBase) % 2 == 1; }
+        public static string Info()
+        {
+            return "숙련도 효과 " + (On ? "켜짐" : "꺼짐") + " 변형 " + Variants.Count + " 명인요리 " + MasterItems.Count + " 시간x" + TimeMul + " 1인분더 " + ExtraChance + " 효과x" + EffectMul
+                + " / 고름 " + Picked + " 손님것받음 " + Honored + " 셈 " + Counted + " 마지막 " + LastPick;
+        }
+    }
+
+    // 조리 시작 버튼을 누르는 중인 조리대 표시(호스트·손님 모두)
+    [HarmonyPatch(typeof(CookingTable), "HandleStartCooking")]
+    static class Patch_MasteryPress
+    {
+        static void Prefix(CookingTable __instance) { Mastery.pressing = __instance; }
+        static void Postfix() { Mastery.pressing = null; }
+    }
+
+    // 호스트: 내가 누른 시작이면 내 숙련도로, 손님이 보낸 시작이면 손님이 고른 변형을 받아들임
+    [HarmonyPatch(typeof(CookingTable), "GetRecipeFromIngredients")]
+    static class Patch_MasteryPick
+    {
+        static void Postfix(CookingTable __instance, ref SO_CookingTable_Recipe __result)
+        {
+            try
+            {
+                if (Mastery.skip || !Raft_Network.IsHost) return;
+                if (Mastery.inRemote == __instance) { __result = Mastery.Honor(__result, Mastery.remoteDesired); return; }
+                if (Mastery.pressing == __instance) { Mastery.MarkPressed(__instance); __result = Mastery.Pick(__result); }
+            }
+            catch (Exception e) { RmfSafe.Report("Patch_MasteryPick", e); }
+        }
+    }
+
+    // 손님: 시작 메시지를 만들 때 내 숙련도로 고른 변형 번호를 넣음(원래는 -1, 호스트가 다시 정함)
+    [HarmonyPatch(typeof(Message_CookingPot_Recipe), MethodType.Constructor, new[] { typeof(Messages), typeof(MonoBehaviour_Network), typeof(uint), typeof(int) })]
+    static class Patch_MasteryClientStart
+    {
+        static void Postfix(Message_CookingPot_Recipe __instance)
+        {
+            try
+            {
+                var t = Mastery.pressing;
+                if (t == null || Raft_Network.IsHost || __instance.Type != Messages.CookingPot_Start) return;
+                Mastery.MarkPressed(t);
+                if (!Mastery.On) return;
+                SO_CookingTable_Recipe b;
+                Mastery.skip = true;
+                try { b = Traverse.Create(t).Method("GetRecipeFromIngredients").GetValue<SO_CookingTable_Recipe>(); }
+                finally { Mastery.skip = false; }
+                var v = Mastery.Pick(b);
+                if (v != null && v != b) __instance.recipeIndex = (int)v.RecipeIndex;
+            }
+            catch (Exception e) { RmfSafe.Report("Patch_MasteryClientStart", e); }
+        }
+    }
+
+    // 호스트가 손님의 시작 메시지를 받는 동안 표시
+    [HarmonyPatch(typeof(CookingTable), "Deserialize")]
+    static class Patch_MasteryRemote
+    {
+        static void Prefix(CookingTable __instance, Message_NetworkBehaviour msg)
+        {
+            if (msg == null || msg.Type != Messages.CookingPot_Start || !Raft_Network.IsHost) return;
+            var m = msg as Message_CookingPot_Recipe;
+            Mastery.inRemote = __instance; Mastery.remoteDesired = m != null ? m.recipeIndex : -1;
+        }
+        static void Postfix() { Mastery.inRemote = null; Mastery.remoteDesired = -1; }
+    }
+
+    // 조리가 시작되면(모든 컴퓨터) 내가 누른 시작인지 기록
+    [HarmonyPatch(typeof(CookingTable), "StartCooking")]
+    static class Patch_MasteryStarted
+    {
+        static void Postfix(CookingTable __instance, bool __result) { try { if (__result) Mastery.OnStarted(__instance); } catch { } }
+    }
+
+    // 조리가 끝나면: 내가 시작한 조리만 만든 횟수를 셈(사람마다)
     [HarmonyPatch(typeof(CookingTable), "FinishCooking")]
     static class Patch_DexCooked
     {
@@ -7347,9 +7614,15 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         {
             try
             {
-                if (!Dex.On) return;
+                bool m = Mastery.TakeMine(__instance);
+                if (!Dex.On || !m) return;
                 var rc = Traverse.Create(__instance).Field("currentRecipe").GetValue<SO_CookingTable_Recipe>();
-                if (rc != null && rc.Result != null) Dex.AddCooked(Dex.IdOf(rc.Result));
+                if (rc == null || rc.Result == null) return;
+                var id = Dex.IdOf(rc.Result);
+                if (id == null || !Dex.IsDish(id)) return;
+                Mastery.Counted++;
+                if (Mastery.IsExtra(rc)) RmfSafe.Notify(Main.Lang("숙련 솜씨: " + rc.Result.settings_Inventory.DisplayName + " 1인분 더!", "Skilled cook: one more serving of " + rc.Result.settings_Inventory.DisplayName + "!"), 5);
+                Dex.AddCooked(id);
             }
             catch (Exception e) { RmfSafe.Report("Patch_DexCooked", e); }
         }
@@ -7533,12 +7806,12 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 {
                     var kv = l.Split('='); if (kv.Length != 2) continue; float f; if (kv[0] == "flip") { FlipY = kv[1].Trim() == "1"; continue; }
                     if (!float.TryParse(kv[1], System.Globalization.NumberStyles.Float, ci, out f)) continue;
-                    if (kv[0] == "x") PX = f; else if (kv[0] == "y") PY = f; else if (kv[0] == "w") PW = f; else if (kv[0] == "h") PH = f;
+                    if (kv[0] == "x") PX = f; else if (kv[0] == "y") PY = f; else if (kv[0] == "w") PW = f; else if (kv[0] == "h") PH = f; else if (kv[0] == "stab") Stab = (int)f; else if (kv[0] == "stabrate") StabRate = f;
                 }
             }
             catch { }
         }
-        static void SaveCfg() { try { var ci = System.Globalization.CultureInfo.InvariantCulture; System.IO.File.WriteAllText(CfgPath, "x=" + PX.ToString("F2", ci) + "\ny=" + PY.ToString("F2", ci) + "\nw=" + PW.ToString("F2", ci) + "\nh=" + PH.ToString("F2", ci) + "\nflip=" + (FlipY ? 1 : 0) + "\n"); } catch { } }
+        static void SaveCfg() { try { var ci = System.Globalization.CultureInfo.InvariantCulture; System.IO.File.WriteAllText(CfgPath, "x=" + PX.ToString("F2", ci) + "\ny=" + PY.ToString("F2", ci) + "\nw=" + PW.ToString("F2", ci) + "\nh=" + PH.ToString("F2", ci) + "\nflip=" + (FlipY ? 1 : 0) + "\nstab=" + Stab + "\nstabrate=" + StabRate.ToString("F2", ci) + "\n"); } catch { } }
         static void LoadFav() { favLoaded = true; try { if (System.IO.File.Exists(FavPath)) foreach (var x in System.IO.File.ReadAllText(FavPath).Split(new[] { ',', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries)) Fav.Add(x.Trim()); } catch { } }
         public static void ToggleFav(string id) { if (!favLoaded) LoadFav(); if (id == null) return; if (!Fav.Remove(id)) Fav.Add(id); try { System.IO.File.WriteAllText(FavPath, string.Join(",", Fav.ToArray())); } catch { } }
 
@@ -7724,7 +7997,56 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             lastPos = rr.anchoredPosition;
             if (TrFrames > 0) { TrFrames--; Tr.Append(Time.frameCount).Append(" ").Append(rr.anchoredPosition.x.ToString("F2")).Append(" ").Append(r.x.ToString("F2")).Append(" ").Append(r.y.ToString("F2")).Append(" ").Append(r.width.ToString("F2")).Append(" ").Append(r.height.ToString("F2")).Append("\n"); }
         }
-        public static int TrFrames; public static readonly StringBuilder Tr = new StringBuilder(); public static float SnapTol = 1.5f; static Rect snapR;
+
+        // 0.7.35: 수첩(원래 3D 수첩 모델 + 글자판) 떨림 줄이기. 도감이 열려 있는 동안만 작동, 닫으면 원래대로
+        // Stab: 0 끔, 1 부드럽게(빠른 떨림만 거름, StabRate 초당), 2 고정(열고 StabSettle초 뒤 자세로 멈춤). RMF_cookbook.txt 의 stab=, stabrate= 로 저장
+        public static int Stab = 1; public static float StabRate = 3f, StabSettle = 0.8f, StabJump = 0.05f; public static string StabInfo = "-";
+        static Transform stabT; static bool stabHas, stabBad; static float stabSince; static Vector3 stabP, restLP, setLP; static Quaternion stabQ, restLR, setLR; static bool stabSet;
+        static Transform BookRoot(Camera cam)
+        {
+            if (nb == null || canvas == null) return null;
+            var rend = Traverse.Create(nb).Field("noteBookRenderer").GetValue<Renderer>(); if (rend == null) { StabInfo = "수첩 그림 없음"; return null; }
+            var anc = new HashSet<Transform>(); for (var p = rend.transform; p != null; p = p.parent) anc.Add(p);
+            Transform root = null; for (var q = canvas.transform; q != null; q = q.parent) if (anc.Contains(q)) { root = q; break; }
+            // 안전: 카메라나 플레이어 몸을 움직이게 되는 부모면 쓰지 않음
+            if (root == null || cam.transform.IsChildOf(root) || root.GetComponent<Network_Player>() != null || root.GetComponentInParent<Network_Player>() == null && root.parent == null) { StabInfo = "공통 부모 부적합: " + (root != null ? root.name : "없음"); stabBad = true; return null; }
+            StabInfo = "고정 대상 " + root.name + " (부모 " + (root.parent != null ? root.parent.name : "-") + ")";
+            return root;
+        }
+        static void StabRelease()
+        {
+            if (stabT != null && stabSet && stabT.localPosition == setLP && stabT.localRotation == setLR) { stabT.localPosition = restLP; stabT.localRotation = restLR; }
+            stabHas = false; stabSet = false;
+        }
+        public static void Stabilize()
+        {
+            var cam = canvas != null ? canvas.worldCamera : null;
+            if (Stab <= 0 || !Active || cam == null || stabBad) { if (stabHas || stabSet) StabRelease(); return; }
+            if (stabT == null) { stabT = BookRoot(cam); stabSet = false; if (stabT == null) return; }
+            // 이 프레임에 애니메이션이 자세를 다시 썼는지 확인: 안 썼으면(지난번 우리가 놓은 그대로) 원래 자세로 되돌린 뒤 잼 -> 쌓이지 않게
+            if (stabSet && stabT.localPosition == setLP && stabT.localRotation == setLR) { stabT.localPosition = restLP; stabT.localRotation = restLR; }
+            else { restLP = stabT.localPosition; restLR = stabT.localRotation; }
+            var ct = cam.transform;
+            Vector3 p = ct.InverseTransformPoint(stabT.position); Quaternion q = Quaternion.Inverse(ct.rotation) * stabT.rotation;
+            if (!stabHas || (p - stabP).magnitude > StabJump) { stabP = p; stabQ = q; stabHas = true; stabSince = Time.unscaledTime; }
+            else if (Stab == 1 || Time.unscaledTime - stabSince < StabSettle)
+            {
+                float k = 1f - Mathf.Exp(-StabRate * Mathf.Max(0.0001f, Time.unscaledDeltaTime));
+                stabP = Vector3.Lerp(stabP, p, k); stabQ = Quaternion.Slerp(stabQ, q, k);
+            }
+            stabT.position = ct.TransformPoint(stabP); stabT.rotation = ct.rotation * stabQ;
+            setLP = stabT.localPosition; setLR = stabT.localRotation; stabSet = true;
+        }
+        // 수첩(3D) 자체 흔들림 점검: 카메라 기준 수첩 캔버스 위치·회전, 부모 줄기
+        public static int BookFrames; public static readonly StringBuilder BookTr = new StringBuilder();
+        public static void BookTrace()
+        {
+            if (BookFrames <= 0 || canvas == null) return; BookFrames--; var cam = canvas.worldCamera != null ? canvas.worldCamera : Camera.main; if (cam == null) return;
+            BookTr.Append(Time.frameCount);
+            var p = canvas.transform; for (int lv = 0; lv < 7 && p != null; lv++, p = p.parent) { Vector3 lp = cam.transform.InverseTransformPoint(p.position); Vector3 le = (Quaternion.Inverse(cam.transform.rotation) * p.rotation).eulerAngles; BookTr.Append(" | L").Append(lv).Append(" ").Append(lp.x.ToString("F5")).Append(",").Append(lp.y.ToString("F5")).Append(",").Append(lp.z.ToString("F5")).Append(" r").Append(le.x.ToString("F3")).Append(",").Append(le.y.ToString("F3")).Append(",").Append(le.z.ToString("F3")); }
+            BookTr.Append("\n");
+            if (BookFrames == 0) { var q = canvas.transform; var chain = ""; while (q != null) { chain = q.name + "/" + chain; q = q.parent; } BookTr.Append("chain ").Append(chain).Append(" cam=").Append(cam.name).Append(" camChain="); var cq = cam.transform; while (cq != null) { BookTr.Append(cq.name).Append("<"); cq = cq.parent; } BookTr.Append("\n"); System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath, "RMF_shots", "booktrace.txt"), BookTr.ToString()); }
+        }        public static int TrFrames; public static readonly StringBuilder Tr = new StringBuilder(); public static float SnapTol = 1.5f; static Rect snapR;
         // 0.7.35: 떨림 점검/고침. LateUpdate에서 놓은 자리와 화면 그리기 직전(카메라가 다 움직인 뒤) 자리가 다르면 한 프레임 늦게 따라가 떨려 보임
         public static bool LateFix = true; public static int JitFrames, JitDiff; public static float JitMax; static Vector2 lastPos; static bool hooked;
         public static void Hook() { if (hooked) return; hooked = true; Canvas.willRenderCanvases += () => { try { if (!Active || !Overlay || ovRaw == null) return; Vector2 before = lastPos; if (LateFix) Late(); else { var r = SR((RectTransform)host.transform); var cvs = ovGo.GetComponent<Canvas>(); float sf = cvs != null && cvs.scaleFactor > 0f ? cvs.scaleFactor : 1f; lastPos = new Vector2(r.x, Screen.height - r.yMax) / sf; } if (JitFrames > 0) { JitFrames--; float d = (lastPos - before).magnitude; if (d > 0.05f) JitDiff++; JitMax = Mathf.Max(JitMax, d); if (!LateFix) lastPos = before; } } catch { } }; }        static bool MouseT(out Vector2 t)
@@ -7998,14 +8320,14 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     + "\n\n오징어, 새우, 문어는 낚시로 잡아요.\n참치는 금속 낚싯대로만 드물게 잡혀요."
                     + "\n\n모드 요리는 만들면 2인분이 나와요.\n그릇이나 잔으로 두 번 떠요."
                     + "\n\n요리를 1번 만들면 그 요리가 도감에 등록돼요.\n수집한 요리가 33%, 66%, 100%가 되면 보상을 받아요."
-                    + "\n\n요리를 만들면 만든 횟수를 세어 도장이 찍혀요.\n마지막 재료를 넣은 사람이 만든 것으로 세요.\n#1|1번|초보|(조리 시간 50% 감소)\n#2|3번|숙련|(10% 확률로 1인분 더)\n#3|10번|명인|(요리 효과 50% 증가)"
+                    + "\n\n요리를 만들면 만든 횟수를 세어 도장이 찍혀요.\n조리를 시작한 사람이 만든 것으로 세요.\n#1|1번|초보|(조리 시간 50% 감소)\n#2|3번|숙련|(10% 확률로 1인분 더)\n#3|10번|명인|(요리 효과 50% 증가)"
                     + "\n\n카드의 별을 누르면 즐겨찾기가 되어 모든 요리 맨 위에 보여요.";
                 string en = "Recipe papers come from floating barrels, mystery packages and fishing.\nPut them on a recipe board or wall to cook in a pot or juicer."
                     + "\n\nRice, flour and seeds come from floating barrels.\nPlant seeds in crop plots to farm them.\nCraft gim from 3 sea vines."
                     + "\n\nCatch squid, shrimp and octopus by fishing.\nTuna bites rarely, and only on a metal rod."
                     + "\n\nMod dishes make 2 portions when cooked.\nScoop twice with bowls or cups."
                     + "\n\nCook a dish once to add it to the cookbook.\nCollect 33%, 66% and 100% of dishes for rewards."
-                    + "\n\nEach time you cook, the dish gets a stamp count.\nThe player who adds the last ingredient gets the count.\n#1|1x|Novice|(cooking time -50%)\n#2|3x|Skilled|(10% chance of 1 more portion)\n#3|10x|Master|(dish effects +50%)"
+                    + "\n\nEach time you cook, the dish gets a stamp count.\nThe player who starts cooking gets the count.\n#1|1x|Novice|(cooking time -50%)\n#2|3x|Skilled|(10% chance of 1 more portion)\n#3|10x|Master|(dish effects +50%)"
                     + "\n\nTap a card's star to favourite it. Favourites stay at the top of All.";
                 float yy = 280f; const float LX = 1126f, LW = 390f, FPX = 16f, LH = 21f, PG = 15f; bool firstPara = true;
                 foreach (var para in Main.Lang(ko, en).Split(new[] { "\n\n" }, StringSplitOptions.None))
@@ -8056,6 +8378,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         {
             try
             {
+                CoopGuard.Tick();
                 Dex.Tick();
                 if (!Dex.On) { if (RmfCookbook.Active) RmfCookbook.Close(); return; }
                 RmfDexTab.Tick();
@@ -8068,12 +8391,34 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             catch { }
         }
 
-        void LateUpdate() { try { RmfCookbook.Hook(); RmfCookbook.Late(); } catch { } }
+        void LateUpdate() { try { RmfCookbook.Hook(); RmfCookbook.Stabilize(); RmfCookbook.Late(); RmfCookbook.BookTrace(); } catch { } }
         void OnGUI()
         {
             if (!Dex.On) return;
             try { RmfDexTab.DrawHelp(); RmfCookbook.Render(); RmfCookbook.DrawHelp(); }
             catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 오류: " + e.Message); }
+        }
+    }
+
+    // 함께 플레이 안전 알림: 개발 기능(RMF_dev/feature_* 파일)은 이 PC에서만 켜짐. 켠 채로 다른 사람과 놀면
+    // 아이템·레시피 목록이 상대 PC와 달라 저장이 꼬일 수 있어서, 다른 플레이어가 보이면 한 번 알림(모드 버전 차이는 모드 로더가 접속을 막음)
+    public static class CoopGuard
+    {
+        static float next; static bool warned; public static readonly string[] Flags = { "v09", "v010", "v011", "farm08" };
+        public static string[] OnFlags() { return Flags.Where(f => Main.Feature(f)).ToArray(); }
+        public static void Tick()
+        {
+            if (Time.unscaledTime < next) return; next = Time.unscaledTime + 5f;
+            try
+            {
+                if (Object.FindObjectsOfType<Network_Player>().Length <= 1) { warned = false; return; }
+                if (warned) return;
+                var on = OnFlags(); if (on.Length == 0) return;
+                warned = true;
+                RmfSafe.Notify(Main.Lang("함께 플레이 중인데 개발 기능이 켜져 있어요 (" + string.Join(", ", on) + "). 상대 PC와 아이템 목록이 달라질 수 있어요. 저장하고 나가서 RMF_dev 폴더의 feature 파일을 끈 뒤 다시 들어오세요.",
+                    "Development features are on while playing together (" + string.Join(", ", on) + "). Item lists may differ from the other PC. Save, quit, turn off the feature files in RMF_dev, and rejoin."), 30);
+            }
+            catch { }
         }
     }
 
@@ -8268,7 +8613,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 arr = Resources.LoadAll<SO_CookingTable_Recipe>("SO_CookingRecipes");
             }
             if (Main.newRecipes.Count == 0 || arr.Contains(Main.newRecipes[0])) { f.SetValue(arr); return; }
-            f.SetValue(arr.Concat(Main.newRecipes).ToArray());
+            f.SetValue(arr.Concat(Main.newRecipes).Concat(Mastery.Variants).ToArray());
         }
 
         public static void Remove()
@@ -8276,7 +8621,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             var f = Traverse.Create(typeof(CookingTable)).Field("allRecipes");
             var arr = f.GetValue<SO_CookingTable_Recipe[]>();
             if (arr != null)
-                f.SetValue(arr.Where(x => !Main.newRecipes.Contains(x)).ToArray());
+                f.SetValue(arr.Where(x => !Main.newRecipes.Contains(x) && !Mastery.Variants.Contains(x)).ToArray());
         }
     }
 
@@ -8609,9 +8954,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             foreach (var sp in Main.heldSpecs)
             {
                 string tn;
-                if (sp.item == null || !sp.item.UniqueName.StartsWith("RMF_") || !Models.TplOverride.TryGetValue(sp.item.UniqueName.Substring(4), out tn)) continue;
+                if (sp.item == null || !sp.item.UniqueName.StartsWith("RMF_") || !Models.TplOverride.TryGetValue(Mastery.Rid(sp.item.UniqueName), out tn)) continue;
                 var t = Main.V(tn);
-                if (t != null && sp.template != t) { sp.template = t; Models.ApplyAnim(sp.item.UniqueName.Substring(4), tn); }
+                if (t != null && sp.template != t) { sp.template = t; Models.ApplyAnim(Mastery.Rid(sp.item.UniqueName), tn); }
             }
             var dict = Traverse.Create(controller).Field("connectionDictionary").GetValue<Dictionary<string, ItemConnection>>();
             foreach (var spec in Main.heldSpecs)
@@ -8630,7 +8975,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 // 3인칭 동작은 원본 이름(예: Raw_Herring)으로 위치를 움직이므로, 복제본은 원본의 위치·회전을 매 프레임 따라감
                 var fol = obj.AddComponent<RmfFollow>();
                 fol.src = src.obj.transform;
-                fol.id = spec.item.UniqueName.StartsWith("RMF_") ? spec.item.UniqueName.Substring(4) : spec.item.UniqueName;
+                fol.id = spec.item.UniqueName.StartsWith("RMF_") ? Mastery.Rid(spec.item.UniqueName) : spec.item.UniqueName;
                 fol.snap = Models.DefaultSnap.Contains(fol.id);
                 // 0.9: 다이아 낚싯대는 원래 낚싯대와 같은 자리·같은 부모라 따라가기 없이 그대로 둠(음식용 손바닥 맞춤이 낚싯대를 밀어냄)
                 bool rodLike = spec.item.UniqueName == "RMF_diamondrod"; if (rodLike) { Object.DestroyImmediate(fol); obj.AddComponent<RmfCopyLocal>().src = src.obj.transform; }
@@ -8645,7 +8990,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             var oc = Object.Instantiate(o, o.transform.parent, false);
                             oc.SetActive(false);
                             // 차가운 요리(김밥)는 김이 나지 않게
-                            if (spec.isDish && PlateRelief.Cold.Contains(spec.item.UniqueName.Substring(4)) && oc.GetComponentInChildren<ParticleSystem>(true) != null)
+                            if (spec.isDish && PlateRelief.Cold.Contains(Mastery.Rid(spec.item.UniqueName)) && oc.GetComponentInChildren<ParticleSystem>(true) != null)
                             {
                                 foreach (var ps0 in oc.GetComponentsInChildren<ParticleSystem>(true)) { var em0 = ps0.emission; em0.enabled = false; var mn0 = ps0.main; mn0.playOnAwake = false; ps0.Clear(); }
                                 foreach (var rr0 in oc.GetComponentsInChildren<Renderer>(true)) rr0.enabled = false;
@@ -8691,7 +9036,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     if (srcBuff != null)
                     {
                         var mine = obj.GetComponent<ApplyBuffComponent>() ?? obj.AddComponent<ApplyBuffComponent>();
-                        mine.buffEffect = srcBuff.buffEffect;
+                        mine.buffEffect = spec.master ? Mastery.LongBuff(srcBuff.buffEffect) : srcBuff.buffEffect;
                         mine.er_applyBuff = srcBuff.er_applyBuff;
                     }
                     // 0.7.34: 하트 추가는 버프가 아니라 AddBonusHealthComponent(양)가 따로 처리함 -> 이것도 복사 (전에는 빠져서 하트가 안 붙었을 수 있음)
@@ -8700,7 +9045,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     if (srcHeart != null)
                     {
                         var mh = obj.AddComponent<AddBonusHealthComponent>();
-                        Traverse.Create(mh).Field("amount").SetValue(Traverse.Create(srcHeart).Field("amount").GetValue<float>());
+                        Traverse.Create(mh).Field("amount").SetValue(Traverse.Create(srcHeart).Field("amount").GetValue<float>() * (spec.master ? Mastery.EffectMul : 1f));
                     }
                 }
                 else
@@ -8719,9 +9064,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 }
 
                 // 새 재료: 코드로 만든 입체 모양 (새우·오징어·문어·참치·쌀·밀가루·마늘·양파·배추·씨앗)
-                if (spec.item.UniqueName.StartsWith("RMF_") && Models.Has(spec.item.UniqueName.Substring(4)))
+                if (spec.item.UniqueName.StartsWith("RMF_") && Models.Has(Mastery.Rid(spec.item.UniqueName)))
                 {
-                    try { Models.Apply(obj, spec.item.UniqueName.Substring(4)); }
+                    try { Models.Apply(obj, Mastery.Rid(spec.item.UniqueName)); }
                     catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 재료 모양 실패 " + spec.item.UniqueName + ": " + e.Message); }
                 }
 
@@ -8735,7 +9080,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 // 음료: 음료 색 바꾸기 / 접시 요리: 3D 모델(GLB)이 있으면 접시째 바꿈
                 if (spec.isDish)
                 {
-                    var did = spec.item.UniqueName.Substring(4);
+                    var did = Mastery.Rid(spec.item.UniqueName);
                     try
                     {
                         if (Data.DrinkLooks.ContainsKey(did)) Dishes.RegisterDrink(obj, did);
