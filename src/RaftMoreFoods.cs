@@ -7920,10 +7920,11 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public static int Tab; static int listTab; static string sel; static float scroll, scrollT; static bool dragThumb; static bool cfgLoaded;
         // 카드 칸(시안 v16)
         const float GX0 = 642f, CW = 100f, CH = 103f, GAP = 4f, GY0 = 313f, CLIPB = 795f, LASTB = 742f, TRX = 1061f, TRW = 6f;
-        const float TX0 = 1093f, TABW = 85f, TABH = 38f, TABP = 89f, TABCY = 112f;
+        const float TABIW = 297f / 261f, TABIH = 150f / 120f; static readonly Color TON = new Color(0.11f, 0.10f, 0.20f, 1f);
+        const float TX0 = 1098.5f /* 2026-12-11: 오른쪽 면(1079~1578) 가운데, 양쪽 여백 19.5 */, TABW = 84f, TABH = 38f, TABP = 94f /* 탭 사이 틈 8 */, TABCY = 112f;
         static Color C(int r, int g, int b, int a) { return new Color(r / 255f, g / 255f, b / 255f, a / 255f); }
         static Color C(int r, int g, int b) { return C(r, g, b, 255); }
-        static readonly Color INK = C(45, 42, 60), SUB = C(95, 80, 65), TCOL = C(42, 37, 70), TOFF = C(78, 68, 80), TITLE = C(42, 47, 83), BROWN = C(62, 40, 25), ORC = C(160, 105, 55);
+        static readonly Color INK = C(45, 42, 60), SUB = C(95, 80, 65), TCOL = C(42, 37, 70), TOFF = C(46, 44, 74), TITLE = C(42, 47, 83), BROWN = C(62, 40, 25), ORC = C(160, 105, 55);
         static string L(string ko, string en) { return Main.Lang(ko, en); }
         static string CfgPath { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_cookbook.txt"); } }
         static string FavPath { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dexfav.txt"); } }
@@ -8451,11 +8452,11 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     string nm = L(TabKo[i], TabEn[i]);
                     if (on)
                     {
-                        float w = (TABW + 2f) * 1.08f, h = (TABH + 2f) * 1.08f; cy -= 2f;
-                        Q(T("cb_glow"), new Rect(cx - w / 2f + 2f, cy + h / 2f - 6f, w - 4f, 12f), UV1, new Color(0.16f, 0.10f, 0.04f, 0.6f));
-                        Img("cb_tab" + i, cx, cy, w, h); Txt(nm, cx, cy, Fit(nm, 19f, TABW * 1.08f - 22f, 12f), TCOL, 0.5f);
+                        // 2026-12-11: 찢은 색종이 탭(그림 297x150 = 몸통 261x120 + 그림자 여백). 그림자는 그림에 들어 있음
+                        float w = (TABW + 2f) * 1.08f, h = (TABH + 2f) * 1.08f; cy -= 3f;
+                        Img("cb_tab" + i, cx, cy + h * 0.0167f, w * TABIW, h * TABIH); Txt(nm, cx, cy, Fit(nm, 19f, TABW * 1.08f - 22f, 12f), TON, 0.5f);
                     }
-                    else { Img("cb_tab" + i + "_off", cx, cy, TABW + 2f, TABH + 2f); Txt(nm, cx, cy, Fit(nm, 18f, TABW - 20f, 12f), TOFF, 0.5f); }
+                    else { Img("cb_tab" + i + "_off", cx, cy + (TABH + 2f) * 0.0167f, (TABW + 2f) * TABIW, (TABH + 2f) * TABIH); Txt(nm, cx, cy, Fit(nm, 18f, TABW - 20f, 12f), TOFF, 0.5f); }
                 }
         }
         static void DrawDetail(string id)
