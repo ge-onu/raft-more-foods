@@ -1017,9 +1017,9 @@ namespace RaftMoreFoods
         {
             if (!Dex.On) return;
             CreateDecor("trophy_chefhat", 23300, "trophy_chefhat", 0.34f, "요리사 모자 트로피", "Chef Hat Trophy",
-                "요리 도감에서 모드 요리를 33% 맛보면 받는 장식이에요. 바닥이나 선반에 놓을 수 있어요.", "Reward for tasting 33% of the mod dishes in the cookbook. Place it as a decoration.");
+                "요리 도감에서 모드 요리를 33% 모으면(1번 이상 만들면) 받는 장식이에요. 바닥이나 선반에 놓을 수 있어요.", "Reward for collecting (cooking at least once) 33% of the mod dishes in the cookbook. Place it as a decoration.");
             CreateDecor("trophy_apron", 23301, "trophy_apron", 0.42f, "앞치마 트로피", "Apron Trophy",
-                "요리 도감에서 모드 요리를 66% 맛보면 받는 장식이에요. 바닥이나 선반에 놓을 수 있어요.", "Reward for tasting 66% of the mod dishes in the cookbook. Place it as a decoration.");
+                "요리 도감에서 모드 요리를 66% 모으면(1번 이상 만들면) 받는 장식이에요. 바닥이나 선반에 놓을 수 있어요.", "Reward for collecting (cooking at least once) 66% of the mod dishes in the cookbook. Place it as a decoration.");
             CreateDiamondRod();
         }
         // 0.9 도감 100% 보상: 다이아 낚싯대(23302). 원래 금속 낚싯대를 복제해 손 모양은 그대로 빌리고(낚시 기능 포함) 청록 광택 색만 입힘. 닳지 않음(Patch_DiamondRod)
@@ -7185,7 +7185,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         static string loadedKey;
         public static readonly HashSet<string> Known = new HashSet<string>(), Tasted = new HashSet<string>(), Seen = new HashSet<string>(), Rewards = new HashSet<string>(), Given = new HashSet<string>(), Hidden = new HashSet<string>();
         public static readonly Dictionary<string, int> Cooked = new Dictionary<string, int>();
-        static bool dirty; static float nextSave, nextScan;
+        static bool dirty; static float nextSave, nextScan; static int savedTotal;
 
         static string Key()
         {
@@ -7198,7 +7198,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             var k = Key(); if (k == null) return false;
             if (k == loadedKey) return true;
             if (loadedKey != null && dirty) Save();
-            Known.Clear(); Tasted.Clear(); Seen.Clear(); Rewards.Clear(); Given.Clear(); Hidden.Clear(); Cooked.Clear();
+            Known.Clear(); Tasted.Clear(); Seen.Clear(); Rewards.Clear(); Given.Clear(); Hidden.Clear(); Cooked.Clear(); savedTotal = 0;
             loadedKey = k;
             try
             {
@@ -7216,10 +7216,16 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                         else if (key == "given") foreach (var x in list) Given.Add(x);
                         else if (key == "hidden") foreach (var x in list) Hidden.Add(x);
                         else if (key.StartsWith("cooked.")) { int n; if (int.TryParse(v, out n)) Cooked[key.Substring(7)] = n; }
+                        else if (key == "total") int.TryParse(v, out savedTotal);
                     }
                 // 0.7.35: 예전 규칙(레시피 종이만 있어도 등록)으로 들어간 것 정리. 만들었거나 먹은 요리만 남김
                 int before = Known.Count; Known.RemoveWhere(x => !IsCollected(x));
                 if (Known.Count != before) { dirty = true; Debug.Log("[RaftMoreFoods] 도감 정리: 레시피만 있던 요리 " + (before - Known.Count) + "개 등록 해제"); }
+                // 업데이트로 요리가 늘었으면 알림(받은 보상은 그대로 유지)
+                int nowTotal = Data.Dishes.Length;
+                if (savedTotal > 0 && nowTotal > savedTotal) RmfSafe.Notify(Main.Lang("요리 도감에 새 요리 " + (nowTotal - savedTotal) + "종이 생겼어요. 이미 받은 보상은 그대로예요. (" + CollectedCount() + "/" + nowTotal + ")", "The cookbook has " + (nowTotal - savedTotal) + " new dishes. Rewards you already got are kept. (" + CollectedCount() + "/" + nowTotal + ")"), 12);
+                // 개발 기능을 잠깐 꺼서 요리 수가 줄어도 기록은 낮추지 않음(다시 켤 때 같은 알림이 반복되지 않게)
+                if (nowTotal > savedTotal) { savedTotal = nowTotal; dirty = true; }
             }
             catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 도감 읽기 실패: " + e.Message); }
             return true;
@@ -7240,6 +7246,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 sb.AppendLine("reward=" + string.Join(",", Rewards.ToArray()));
                 sb.AppendLine("given=" + string.Join(",", Given.ToArray()));
                 sb.AppendLine("hidden=" + string.Join(",", Hidden.ToArray()));
+                sb.AppendLine("total=" + Mathf.Max(savedTotal, Data.Dishes.Length));
                 foreach (var kv in Cooked) sb.AppendLine("cooked." + kv.Key + "=" + kv.Value);
                 var tmp = p + ".tmp"; System.IO.File.WriteAllText(tmp, sb.ToString());
                 if (System.IO.File.Exists(p)) System.IO.File.Delete(p);
@@ -7597,6 +7604,34 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Mastery.inRemote = __instance; Mastery.remoteDesired = m != null ? m.recipeIndex : -1;
         }
         static void Postfix() { Mastery.inRemote = null; Mastery.remoteDesired = -1; }
+    }
+
+    // 0.8 농사: 물 여러 번 (Advanced Basic Cultivation 기능 참고, 코드는 새로 씀). 자라는 시간을 N등분해 한 단계 자랄 때마다 밭이 마름.
+    // 다시 물을 주거나 비가 오면(원래 게임이 자동으로 적심) 이어서 자람. 각 컴퓨터가 같은 자람 시간으로 같은 때 말리므로 메시지 불필요
+    [HarmonyPatch(typeof(Plant), "Grow")]
+    static class Patch_WaterStages
+    {
+        public static readonly Dictionary<string, int> Need = new Dictionary<string, int> { { "SilverAlgae", 3 }, { "SeaVine", 10 } };
+        public static int Dried;
+        static void Prefix(Plant __instance, out float __state)
+        {
+            __state = -1f;
+            try { if (Main.Farm08 && __instance != null && !__instance.FullyGrown() && __instance.item != null && __instance.name.StartsWith("RMF_Plant_") && Need.ContainsKey(__instance.item.UniqueName)) __state = __instance.GetGrowTimer(); } catch { }
+        }
+        static void Postfix(Plant __instance, float __state)
+        {
+            if (__state < 0f) return;
+            try
+            {
+                int n = Need[__instance.item.UniqueName]; float total = __instance.growTime * 60f; if (n <= 1 || total <= 0f) return;
+                float after = __instance.GetGrowTimer(); if (after >= total) return;
+                int s0 = (int)(__state / total * n), s1 = (int)(after / total * n);
+                if (s1 <= s0) return;
+                var cp = __instance.cropplot; int si = __instance.plantationSlotIndex;
+                if (cp != null && cp.plantationSlots != null && si >= 0 && si < cp.plantationSlots.Count && cp.plantationSlots[si].hasWater) { cp.plantationSlots[si].RemoveWater(); Dried++; }
+            }
+            catch (Exception e) { RmfSafe.Report("Patch_WaterStages", e); }
+        }
     }
 
     // 조리가 시작되면(모든 컴퓨터) 내가 누른 시작인지 기록
