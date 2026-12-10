@@ -4971,6 +4971,11 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     else if (op8 == "preview" && a.Length > 2) RmfCookbook.PreviewAll = a[2] == "1";
                     else if (op8 == "z" && a.Length > 2) { RmfCookbook.ZOff = float.Parse(a[2], ci8); RmfCookbook.Apply(); }
                     else if (op8 == "zt" && a.Length > 2) { RmfCookbook.ZAlways = a[2] == "1"; RmfCookbook.Apply(); }
+                    else if (op8 == "jit") { if (a.Length > 2) RmfCookbook.LateFix = a[2] == "1"; RmfCookbook.JitDiff = 0; RmfCookbook.JitMax = 0f; RmfCookbook.JitFrames = 120; wait = 3f; log.AppendLine("JIT 시작 고침=" + RmfCookbook.LateFix); }
+                    else if (op8 == "trace") { RmfCookbook.Tr.Length = 0; RmfCookbook.TrFrames = 90; wait = 2.5f; }
+                    else if (op8 == "snap" && a.Length > 2) { RmfCookbook.SnapTol = float.Parse(a[2], ci8); log.AppendLine("SNAP " + RmfCookbook.SnapTol); }
+                    else if (op8 == "tracer") { System.IO.File.WriteAllText(System.IO.Path.Combine(ShotDir, "trace.txt"), RmfCookbook.Tr.ToString()); log.AppendLine("TRACE 저장"); }
+                    else if (op8 == "jitr") log.AppendLine("JIT 남은=" + RmfCookbook.JitFrames + " 어긋난프레임=" + RmfCookbook.JitDiff + "/120 최대=" + RmfCookbook.JitMax.ToString("F2") + "px 고침=" + RmfCookbook.LateFix);
                     else if (op8 == "ov" && a.Length > 2) { RmfCookbook.Overlay = a[2] == "1"; RmfCookbook.Apply(); }
                     else if (op8 == "col" && a.Length > 2) RmfCookbook.ColMode = int.Parse(a[2]);
                     else if (op8 == "prog" && a.Length > 2) RmfCookbook.ProgOverride = float.Parse(a[2], ci8);
@@ -7355,7 +7360,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     {
         public static bool On = true; public static Color TabColor = new Color(1f, 0.78f, 0.55f, 1f); public static float IconScale = 1.15f, GapScale = 1f, HatTilt = -12f, HatX = 0f;
         // 위치(dexTab3): 책 맨 아래. PlaceLevel = 띠 묶음에서 몇 단계 위 부모의 아래 끝에 붙일지(-1이면 띠 바로 아래), BottomMargin = 그 끝에서 띠 높이 몇 배 위
-        public static int PlaceLevel = 1; public static float BottomMargin = -0.05f;
+        public static int PlaceLevel = 1; public static float BottomMargin = 0.105f;
         static GameObject hatObj;
         // 그림 띠(dexTab4): 사용자 승인 그림 dextab_ko / dextab_en(언어 따라). ImgScale = 원래 띠 높이의 몇 배, XShift = 오른쪽 끝을 띠 높이 몇 배만큼 왼쪽으로
         public static bool UseImage = true; public static float ImgScale = 1.05f, XShift = 0f; public static bool OnTop = true;
@@ -7712,9 +7717,17 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             }
             if (!ovGo.activeSelf) ovGo.SetActive(true);
             var r = SR((RectTransform)host.transform); var cvs = ovGo.GetComponent<Canvas>(); float sf = cvs != null && cvs.scaleFactor > 0f ? cvs.scaleFactor : 1f;
+            // 0.7.35: 수첩의 미세한 흔들림(프레임마다 0.1~0.9px)을 그대로 따라가면 글자·그림이 부들부들 떨려 보임 -> 정수 픽셀에 고정, SnapTol px 넘게 바뀔 때만 따라감
+            if (SnapTol > 0f) { if (snapR.width <= 0f || Mathf.Abs(r.x - snapR.x) > SnapTol || Mathf.Abs(r.y - snapR.y) > SnapTol || Mathf.Abs(r.xMax - snapR.xMax) > SnapTol || Mathf.Abs(r.yMax - snapR.yMax) > SnapTol) snapR = new Rect(Mathf.Round(r.x), Mathf.Round(r.y), Mathf.Round(r.width), Mathf.Round(r.height)); r = snapR; }
             var rr = ovRaw.rectTransform; rr.anchorMin = rr.anchorMax = rr.pivot = Vector2.zero; rr.anchoredPosition = new Vector2(r.x, Screen.height - r.yMax) / sf; rr.sizeDelta = new Vector2(r.width, r.height) / sf;
             ovRaw.texture = rt; ovRaw.uvRect = FlipY ? new Rect(0f, 1f, 1f, -1f) : new Rect(0f, 0f, 1f, 1f);
-        }        static bool MouseT(out Vector2 t)
+            lastPos = rr.anchoredPosition;
+            if (TrFrames > 0) { TrFrames--; Tr.Append(Time.frameCount).Append(" ").Append(rr.anchoredPosition.x.ToString("F2")).Append(" ").Append(r.x.ToString("F2")).Append(" ").Append(r.y.ToString("F2")).Append(" ").Append(r.width.ToString("F2")).Append(" ").Append(r.height.ToString("F2")).Append("\n"); }
+        }
+        public static int TrFrames; public static readonly StringBuilder Tr = new StringBuilder(); public static float SnapTol = 1.5f; static Rect snapR;
+        // 0.7.35: 떨림 점검/고침. LateUpdate에서 놓은 자리와 화면 그리기 직전(카메라가 다 움직인 뒤) 자리가 다르면 한 프레임 늦게 따라가 떨려 보임
+        public static bool LateFix = true; public static int JitFrames, JitDiff; public static float JitMax; static Vector2 lastPos; static bool hooked;
+        public static void Hook() { if (hooked) return; hooked = true; Canvas.willRenderCanvases += () => { try { if (!Active || !Overlay || ovRaw == null) return; Vector2 before = lastPos; if (LateFix) Late(); else { var r = SR((RectTransform)host.transform); var cvs = ovGo.GetComponent<Canvas>(); float sf = cvs != null && cvs.scaleFactor > 0f ? cvs.scaleFactor : 1f; lastPos = new Vector2(r.x, Screen.height - r.yMax) / sf; } if (JitFrames > 0) { JitFrames--; float d = (lastPos - before).magnitude; if (d > 0.05f) JitDiff++; JitMax = Mathf.Max(JitMax, d); if (!LateFix) lastPos = before; } } catch { } }; }        static bool MouseT(out Vector2 t)
         {
             t = Vector2.zero; if (host == null || canvas == null) return false; var r = (RectTransform)host.transform;
             Camera cam = null; if (canvas.renderMode != RenderMode.ScreenSpaceOverlay) { cam = canvas.worldCamera; if (cam == null) cam = Camera.main; }
@@ -8055,7 +8068,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             catch { }
         }
 
-        void LateUpdate() { try { RmfCookbook.Late(); } catch { } }
+        void LateUpdate() { try { RmfCookbook.Hook(); RmfCookbook.Late(); } catch { } }
         void OnGUI()
         {
             if (!Dex.On) return;
