@@ -6908,8 +6908,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         static readonly string[] Fish = { "Raw_Herring", "Raw_Pomfret", "Raw_Mackerel", "Raw_Tilapia", "Raw_Salmon", "Raw_Catfish", "RMF_shrimp", "RMF_squid", "RMF_octopus", "RMF_tuna" };
         // 미끼 등급별 무게(비율). 높은 미끼일수록 큰 생선·해산물이 잘 잡힘
         static readonly float[][] Weights = { new[] { 8f, 8f, 6f, 6f, 1f, 1f, 4f, 2f, 0.5f, 0f }, new[] { 5f, 5f, 7f, 7f, 3f, 3f, 4f, 4f, 1.5f, 0.3f }, new[] { 3f, 3f, 6f, 6f, 5f, 5f, 3f, 4f, 3f, 1f } };
-        // 트로피 물고기 확률 (낚싯대는 미끼를 쓰면 항상 트로피라서 통발은 훨씬 낮게)
-        static readonly float[] TrophyChance = { 0.05f, 0.07f, 0.10f };
+        // 트로피 물고기 확률: 2026-12-10 사용자 결정으로 통발에서는 나오지 않음(트로피는 낚싯대 전용). 먹는 물고기·해산물만 잡힘
+        static readonly float[] TrophyChance = { 0f, 0f, 0f };
         public static readonly HashSet<string> CatchNames = new HashSet<string>(Fish);
 
         Storage_Small st; Block block; Transform model, buoy; LineRenderer rope;
@@ -7098,7 +7098,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
 
         static Item_Base Roll(int tier, string bait)
         {
-            if (UnityEngine.Random.value < TrophyChance[tier])
+            if (TrophyChance[tier] > 0f && UnityEngine.Random.value < TrophyChance[tier])
             {
                 try
                 {
