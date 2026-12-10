@@ -5018,6 +5018,32 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     var ci4 = System.Globalization.CultureInfo.InvariantCulture; if (a.Length > 3) RmfDexTab.TabColor = new Color(float.Parse(a[1], ci4), float.Parse(a[2], ci4), float.Parse(a[3], ci4), 1f); if (a.Length > 4) RmfDexTab.IconScale = float.Parse(a[4], ci4);
                     RmfDexTab.Remake(); log.AppendLine("DEXTAB " + RmfDexTab.Info); break;
                 }
+                case "camcomps":
+                {
+                    // 모든 카메라의 붙은 기능과 후처리 안티에일리어싱 설정
+                    foreach (var c in Camera.allCameras)
+                    {
+                        log.AppendLine("CAM " + c.name + " 깊이=" + c.depth + " 켜짐=" + c.enabled + " 층=" + c.cullingMask + " = " + string.Join(",", c.GetComponents<Component>().Select(x => x.GetType().Name).ToArray()));
+                        foreach (var comp in c.GetComponents<Component>())
+                        {
+                            var tp = comp.GetType(); if (tp.Name != "PostProcessLayer") continue;
+                            var f = tp.GetField("antialiasingMode"); log.AppendLine("   PostProcessLayer AA=" + (f != null ? f.GetValue(comp) : "?"));
+                        }
+                    }
+                    break;
+                }
+                case "camaa":
+                {
+                    // camaa <카메라이름> <0|1|2|3> : 그 카메라의 후처리 안티에일리어싱 바꾸기(0 없음,1 FXAA,2 SMAA,3 TAA)
+                    foreach (var c in Camera.allCameras) if (c.name == a[1]) foreach (var comp in c.GetComponents<Component>()) { var tp = comp.GetType(); if (tp.Name != "PostProcessLayer") continue; var f = tp.GetField("antialiasingMode"); f.SetValue(comp, System.Enum.ToObject(f.FieldType, int.Parse(a[2]))); log.AppendLine("CAMAA " + c.name + " -> " + f.GetValue(comp)); }
+                    break;
+                }
+                case "burst":
+                    {
+                        // burst N x0 x1 : 프레임마다 실제 화면을 읽어 좌우 이동(픽셀, 소수점) 측정 -> RMF_shots/burst.txt (x0,x1은 화면 폭 비율)
+                        int bn = a.Length > 1 ? int.Parse(a[1]) : 40; float bx0 = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 0.01f, bx1 = a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 0.13f;
+                        Main.instance.StartCoroutine(RmfBurst.Run(bn, bx0, bx1)); wait = bn / 30f + 1.5f; break;
+                    }
                 case "cb":
                 {
                     // cb [info|on|off|place x y w h|flip 0/1|tab n|sel id [탭]|scroll v|fav id|preview 0/1] : 요리 도감(수첩 화면) 점검
@@ -5036,12 +5062,16 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     else if (op8 == "trace") { RmfCookbook.Tr.Length = 0; RmfCookbook.TrFrames = 90; wait = 2.5f; }
                     else if (op8 == "snap" && a.Length > 2) { RmfCookbook.SnapTol = float.Parse(a[2], ci8); log.AppendLine("SNAP " + RmfCookbook.SnapTol); }
                     else if (op8 == "stab") { if (a.Length > 2) { int sv; if (int.TryParse(a[2], out sv)) RmfCookbook.Stab = sv; } if (a.Length > 3) { float sr; if (float.TryParse(a[3], System.Globalization.NumberStyles.Float, ci8, out sr)) RmfCookbook.StabRate = sr; } RmfCookbook.Apply(); log.AppendLine("STAB " + RmfCookbook.Stab + " rate " + RmfCookbook.StabRate + " " + RmfCookbook.StabInfo); }
-                    else if (op8 == "booktr") { RmfCookbook.BookTr.Length = 0; RmfCookbook.BookFrames = 60; wait = 2f; }
+                    else if (op8 == "cull" && a.Length > 2) { RmfCookbook.StabAtCull = a[2] == "1"; log.AppendLine("CULL " + RmfCookbook.StabAtCull); }
+                            else if (op8 == "culltr") { RmfCookbook.CullTr.Length = 0; RmfCookbook.CullFrames = 90; wait = 2.5f; }
+                            else if (op8 == "booktr") { RmfCookbook.BookTr.Length = 0; RmfCookbook.BookFrames = 60; wait = 2f; }
                     else if (op8 == "tracer") { System.IO.File.WriteAllText(System.IO.Path.Combine(ShotDir, "trace.txt"), RmfCookbook.Tr.ToString()); log.AppendLine("TRACE 저장"); }
                     else if (op8 == "jitr") log.AppendLine("JIT 남은=" + RmfCookbook.JitFrames + " 어긋난프레임=" + RmfCookbook.JitDiff + "/120 최대=" + RmfCookbook.JitMax.ToString("F2") + "px 고침=" + RmfCookbook.LateFix);
                     else if (op8 == "ov" && a.Length > 2) { RmfCookbook.Overlay = a[2] == "1"; RmfCookbook.Apply(); }
                     else if (op8 == "col" && a.Length > 2) RmfCookbook.ColMode = int.Parse(a[2]);
                     else if (op8 == "prog" && a.Length > 2) RmfCookbook.ProgOverride = float.Parse(a[2], ci8);
+                    else if (op8 == "bookdump") { log.AppendLine(RmfCookbook.BookDump(ShotDir)); wait = 0.5f; break; }
+                    else if (op8 == "uvmask") { log.AppendLine(RmfCookbook.UvMask(ShotDir)); wait = 0.5f; break; }
                     log.AppendLine(RmfCookbook.Dump()); wait = 0.5f; break;
                 }
                 case "luredome": Main.LureDome = float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture); Patch_LegendLure.Reset(); log.AppendLine("LUREDOME " + Main.LureDome); break;
@@ -7840,6 +7870,42 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
 
     // 0.7.35: 요리 도감(수첩 화면). 수첩 캔버스(NotebookCanvas)에 그림 한 장(RawImage)을 붙이고, 그 그림(RenderTexture)에 시안 좌표(1672x941 기준)로 그림
     // 시안 v16: 탭 모든 요리/식사/음료/숨은 효과/모드 설명, 왼쪽 쪽 카드 4줄 스크롤, 오른쪽 쪽 상세
+    public static class RmfBurst
+    {
+        public static System.Collections.IEnumerator Run(int n, float fx0, float fx1)
+        {
+            var rows = new List<float[][]>(); int w = 0, h = 0; var times = new List<float>();
+            for (int k = 0; k < n; k++)
+            {
+                yield return new WaitForEndOfFrame();
+                Texture2D tex = null;
+                try
+                {
+                    tex = ScreenCapture.CaptureScreenshotAsTexture(); w = tex.width; h = tex.height;
+                    var ys = new[] { 0.3f, 0.5f, 0.72f }; var pr = new float[ys.Length][];
+                    for (int li = 0; li < ys.Length; li++) { var px = tex.GetPixels(0, (int)(h * ys[li]), w, 1); pr[li] = px.Select(c => 0.3f * c.r + 0.59f * c.g + 0.11f * c.b).ToArray(); }
+                    rows.Add(pr); times.Add(Time.unscaledTime);
+                }
+                catch { }
+                if (tex != null) Object.Destroy(tex);
+            }
+            var sb = new StringBuilder(); int x0 = (int)(w * fx0), x1 = (int)(w * fx1); const int R = 12;
+            sb.AppendLine("BURST " + rows.Count + "장 화면 " + w + "x" + h + " 구간 x " + x0 + "~" + x1 + " 간격 " + (times.Count > 1 ? ((times[times.Count - 1] - times[0]) / (times.Count - 1) * 1000f).ToString("F1") : "-") + "ms");
+            var sh = new List<float>(); float prev = 0f; var steps = new List<float>();
+            for (int k = 1; k < rows.Count; k++)
+            {
+                var ssd = new double[2 * R + 1];
+                for (int s = -R; s <= R; s++) { double v = 0; for (int li = 0; li < 3; li++) for (int x = Mathf.Max(x0, R); x < Mathf.Min(x1, w - R); x++) { double d = rows[0][li][x] - rows[k][li][x + s]; v += d * d; } ssd[s + R] = v; }
+                int bi = 0; for (int i = 1; i < ssd.Length; i++) if (ssd[i] < ssd[bi]) bi = i;
+                float sub = 0f; if (bi > 0 && bi < ssd.Length - 1) { double den = ssd[bi - 1] - 2 * ssd[bi] + ssd[bi + 1]; if (den > 1e-9) sub = (float)(0.5 * (ssd[bi - 1] - ssd[bi + 1]) / den); }
+                float val = bi - R + sub; sh.Add(val); steps.Add(Mathf.Abs(val - prev)); prev = val;
+            }
+            if (sh.Count > 0) sb.AppendLine("이동 폭 " + (sh.Max() - Mathf.Min(0f, sh.Min())).ToString("F2") + "px, 프레임간 평균 " + steps.Average().ToString("F2") + "px 최대 " + steps.Max().ToString("F2") + "px");
+            sb.AppendLine(string.Join(",", sh.Select(v => v.ToString("F2")).ToArray()));
+            System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath, "RMF_shots", "burst.txt"), sb.ToString());
+        }
+    }
+
     public static class RmfCookbook
     {
         public static bool Active, Edit, PreviewAll; public static string Info = ""; public static float ZOff = -1f; public static bool ZAlways = true; static Material zMat; public static bool Overlay = true; public static int ColMode = 1; /* 0=그대로 1=sRGB 쓰기 켬 2=끔 */ static GameObject ovGo; static UnityEngine.UI.RawImage ovRaw;
@@ -7848,8 +7914,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public static void ScrollTo(float v) { scrollT = scroll = v; }
         const float TX = 590f, TY = 26f, TW = 990f, TH = 800f, K = 1.25f; // 0.7.35: 펼친 면 전체를 덮도록 넓힘(예전 600,30,970,790)
         // 그림을 붙일 자리(캔버스 단위, 가운데 기준). RMF_cookbook.txt 에 저장(F10 으로 조절)
-        public static float PX = 4.9f, PY = -2.14f, PW = 537.87f, PH = 434.43f; public static bool FlipY;
-        static readonly float D_PX = 4.9f, D_PY = -2.14f, D_PW = 537.87f, D_PH = 434.43f;
+        public static float PX = -1.3f, PY = -3.4f, PW = 518.5f, PH = 431f; public static bool FlipY; // 2026-12-11: 기본 책 종이(아래 쌓인 종이 포함)에 맞춤. 배경 cb_bg는 기본 책처럼 가운데로 휘는 한 장 종이 모양
+        static readonly float D_PX = -1.3f, D_PY = -3.4f, D_PW = 518.5f, D_PH = 431f;
         static RenderTexture rt; static GameObject host; static UnityEngine.UI.RawImage raw; static NoteBookUI nb; static Canvas canvas; static readonly List<GameObject> hiddenPages = new List<GameObject>();
         public static int Tab; static int listTab; static string sel; static float scroll, scrollT; static bool dragThumb; static bool cfgLoaded;
         // 카드 칸(시안 v16)
@@ -8116,7 +8182,33 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }        public static int TrFrames; public static readonly StringBuilder Tr = new StringBuilder(); public static float SnapTol = 1.5f; static Rect snapR;
         // 0.7.35: 떨림 점검/고침. LateUpdate에서 놓은 자리와 화면 그리기 직전(카메라가 다 움직인 뒤) 자리가 다르면 한 프레임 늦게 따라가 떨려 보임
         public static bool LateFix = true; public static int JitFrames, JitDiff; public static float JitMax; static Vector2 lastPos; static bool hooked;
-        public static void Hook() { if (hooked) return; hooked = true; Canvas.willRenderCanvases += () => { try { if (!Active || !Overlay || ovRaw == null) return; Vector2 before = lastPos; if (LateFix) Late(); else { var r = SR((RectTransform)host.transform); var cvs = ovGo.GetComponent<Canvas>(); float sf = cvs != null && cvs.scaleFactor > 0f ? cvs.scaleFactor : 1f; lastPos = new Vector2(r.x, Screen.height - r.yMax) / sf; } if (JitFrames > 0) { JitFrames--; float d = (lastPos - before).magnitude; if (d > 0.05f) JitDiff++; JitMax = Mathf.Max(JitMax, d); if (!LateFix) lastPos = before; } } catch { } }; }        static bool MouseT(out Vector2 t)
+        // 2026-12-11: 그리기 직전(카메라 onPreCull)에 고정. LateUpdate에서 고정하면 그 뒤 다른 스크립트가 손·카메라를 더 움직여 화면에서는 여전히 떨렸음(사용자 지적)
+        public static bool StabAtCull = true; public static int CullFrames; public static readonly StringBuilder CullTr = new StringBuilder(); static bool cullHooked;
+        static void CullHook()
+        {
+            if (cullHooked) return; cullHooked = true;
+            Camera.onPreCull += c =>
+            {
+                try
+                {
+                    if (canvas == null || c != canvas.worldCamera) return;
+                    if (StabAtCull) Stabilize();
+                    if (CullFrames > 0 && stabT != null)
+                    {
+                        CullFrames--;
+                        Vector3 p = c.transform.InverseTransformPoint(stabT.position); var e = (Quaternion.Inverse(c.transform.rotation) * stabT.rotation).eulerAngles;
+                        Transform rr = null; try { var rend = Traverse.Create(nb).Field("noteBookRenderer").GetValue<Renderer>(); if (rend != null) rr = rend.transform; } catch { }
+                        Vector3 rp = rr != null ? c.transform.InverseTransformPoint(rr.position) : Vector3.zero;
+                        CullTr.Append(Time.frameCount).Append(' ').Append(p.x.ToString("F5")).Append(',').Append(p.y.ToString("F5")).Append(',').Append(p.z.ToString("F5"))
+                            .Append(" r").Append(e.x.ToString("F3")).Append(',').Append(e.y.ToString("F3")).Append(',').Append(e.z.ToString("F3"))
+                            .Append(" R ").Append(rp.x.ToString("F5")).Append(',').Append(rp.y.ToString("F5")).Append(',').Append(rp.z.ToString("F5")).Append('\n');
+                        if (CullFrames == 0) System.IO.File.WriteAllText(System.IO.Path.Combine(Application.persistentDataPath, "RMF_shots", "culltrace.txt"), CullTr.ToString());
+                    }
+                }
+                catch { }
+            };
+        }
+        public static void Hook() { CullHook(); if (hooked) return; hooked = true; Canvas.willRenderCanvases += () => { try { if (!Active || !Overlay || ovRaw == null) return; Vector2 before = lastPos; if (LateFix) Late(); else { var r = SR((RectTransform)host.transform); var cvs = ovGo.GetComponent<Canvas>(); float sf = cvs != null && cvs.scaleFactor > 0f ? cvs.scaleFactor : 1f; lastPos = new Vector2(r.x, Screen.height - r.yMax) / sf; } if (JitFrames > 0) { JitFrames--; float d = (lastPos - before).magnitude; if (d > 0.05f) JitDiff++; JitMax = Mathf.Max(JitMax, d); if (!LateFix) lastPos = before; } } catch { } }; }        static bool MouseT(out Vector2 t)
         {
             t = Vector2.zero; if (host == null || canvas == null) return false; var r = (RectTransform)host.transform;
             Camera cam = null; if (canvas.renderMode != RenderMode.ScreenSpaceOverlay) { cam = canvas.worldCamera; if (cam == null) cam = Camera.main; }
@@ -8214,6 +8306,65 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             foreach (Transform ch in canvas.transform) if (ch.name.StartsWith("NoteBookPage") && (ch.gameObject.activeSelf || hiddenPages.Contains(ch.gameObject))) sb.AppendLine(ch.name + " 화면=" + SR((RectTransform)ch) + " 로컬=" + ch.localPosition.ToString("F2") + " 회전=" + ch.localEulerAngles.ToString("F1") + " 캔버스=" + (ch.GetComponent<Canvas>() != null));
             sb.AppendLine("색모드=" + ColMode + " sRGB쓰기=" + GL.sRGBWrite + " rt sRGB=" + (rt != null && rt.sRGB) + " 색공간=" + QualitySettings.activeColorSpace + " 겹그림=" + Overlay); sb.AppendLine("그림 로컬=" + host.transform.localPosition.ToString("F2") + " z깊이항상=" + ZAlways + " 재질=" + (raw.material != null ? raw.material.shader.name : "-") + " 캔버스 정렬=" + canvas.sortingOrder + " 크기비=" + canvas.transform.lossyScale.ToString("F5"));
             Vector2 m; bool ins = MouseT(out m); sb.AppendLine("마우스 시안좌표=" + m + " 안=" + ins + " 탭=" + Tab + " 고름=" + sel + " 스크롤=" + scroll.ToString("F0"));
+            return sb.ToString();
+        }
+        // 개발용: 손에 든 기본 책의 종이가 무엇으로 그려지는지(3D 모델 재질/화면 이미지) 찾고 그림을 저장
+        static Texture2D ReadTex(Texture t)
+        {
+            var tmp = RenderTexture.GetTemporary(t.width, t.height, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB); Graphics.Blit(t, tmp);
+            var prev = RenderTexture.active; RenderTexture.active = tmp; var o = new Texture2D(t.width, t.height, TextureFormat.RGBA32, false); o.ReadPixels(new Rect(0, 0, t.width, t.height), 0, 0); o.Apply(); RenderTexture.active = prev; RenderTexture.ReleaseTemporary(tmp); return o;
+        }
+        // 개발용: 기본 책 3D 모델의 삼각형을 화면에 투영해, 화면 픽셀마다 (u,v,깊이)를 기록(앞에 있는 면만). bookuv.bin 저장
+        public static string UvMask(string dir)
+        {
+            var smr = Object.FindObjectsOfType<SkinnedMeshRenderer>().FirstOrDefault(s => s.name == "Notebook" && s.gameObject.activeInHierarchy); if (smr == null) return "책 모델 없음";
+            Camera cam = null; foreach (var c in Camera.allCameras) if (c.enabled && (c.cullingMask & (1 << smr.gameObject.layer)) != 0 && (cam == null || c.depth > cam.depth)) cam = c;
+            if (cam == null) return "카메라 없음";
+            var mesh = new Mesh(); smr.BakeMesh(mesh); var vs = mesh.vertices; var uv = mesh.uv; var tris = mesh.triangles;
+            int W = Screen.width, H = Screen.height; var zb = new float[W * H]; var ub = new float[W * H * 2]; for (int i = 0; i < zb.Length; i++) zb[i] = float.MaxValue;
+            var sc = smr.transform.lossyScale; var m = Matrix4x4.TRS(smr.transform.position, smr.transform.rotation, Vector3.one);
+            var sp = new Vector3[vs.Length]; for (int i = 0; i < vs.Length; i++) { var w = m.MultiplyPoint3x4(vs[i]); var p = cam.WorldToScreenPoint(w); sp[i] = new Vector3(p.x, H - p.y, p.z); }
+            int cnt = 0;
+            for (int t = 0; t < tris.Length; t += 3)
+            {
+                Vector3 a = sp[tris[t]], b = sp[tris[t + 1]], c = sp[tris[t + 2]]; if (a.z <= 0 || b.z <= 0 || c.z <= 0) continue;
+                Vector2 ua = uv[tris[t]], ub2 = uv[tris[t + 1]], uc = uv[tris[t + 2]];
+                int x0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x)))), x1 = Mathf.Min(W - 1, Mathf.CeilToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x))));
+                int y0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, Mathf.Min(b.y, c.y)))), y1 = Mathf.Min(H - 1, Mathf.CeilToInt(Mathf.Max(a.y, Mathf.Max(b.y, c.y))));
+                float den = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y); if (Mathf.Abs(den) < 1e-6f) continue;
+                for (int y = y0; y <= y1; y++) for (int x = x0; x <= x1; x++)
+                {
+                    float px = x + 0.5f, py = y + 0.5f; float l1 = ((b.y - c.y) * (px - c.x) + (c.x - b.x) * (py - c.y)) / den, l2 = ((c.y - a.y) * (px - c.x) + (a.x - c.x) * (py - c.y)) / den, l3 = 1 - l1 - l2;
+                    if (l1 < 0 || l2 < 0 || l3 < 0) continue; float z = l1 * a.z + l2 * b.z + l3 * c.z; int k = y * W + x; if (z >= zb[k]) continue;
+                    zb[k] = z; var u = ua * l1 + ub2 * l2 + uc * l3; ub[k * 2] = u.x; ub[k * 2 + 1] = u.y; cnt++;
+                }
+            }
+            using (var fs = System.IO.File.Create(System.IO.Path.Combine(dir, "bookuv.bin"))) using (var bw = new System.IO.BinaryWriter(fs)) { bw.Write(W); bw.Write(H); for (int i = 0; i < zb.Length; i++) { bw.Write(zb[i] == float.MaxValue ? -1f : zb[i]); bw.Write(ub[i * 2]); bw.Write(ub[i * 2 + 1]); } }
+            string corners = ""; if (EnsureHost()) { var cs4 = new Vector3[4]; ((RectTransform)host.transform).GetWorldCorners(cs4); foreach (var c4 in cs4) { var p4 = cam.WorldToScreenPoint(c4); corners += " " + p4.x.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "," + (H - p4.y).ToString("F2", System.Globalization.CultureInfo.InvariantCulture); } }
+            return "UVMASK 모서리(왼아래,왼위,오위,오아래)=" + corners + " 카메라=" + cam.name + " 정점=" + vs.Length + " 삼각형=" + tris.Length / 3 + " 칠한픽셀=" + cnt + " 배율=" + sc.ToString("F3");
+        }
+        public static string BookDump(string dir)
+        {
+            var sb = new StringBuilder(); if (!EnsureHost()) return "책 없음";
+            var cpos = canvas.transform.position; int n = 0; var done = new HashSet<Texture>();
+            foreach (var r in Object.FindObjectsOfType<Renderer>())
+            {
+                if (r == null || !r.enabled || !r.gameObject.activeInHierarchy) continue; float d = Vector3.Distance(r.bounds.center, cpos); if (d > 1.2f) continue;
+                string path = r.name; var p = r.transform.parent; for (int k = 0; k < 4 && p != null; k++, p = p.parent) path = p.name + "/" + path;
+                var mf = r.GetComponent<MeshFilter>(); string mesh = mf != null && mf.sharedMesh != null ? mf.sharedMesh.name : (r is SkinnedMeshRenderer ? ((SkinnedMeshRenderer)r).sharedMesh?.name : "-");
+                sb.AppendLine("R " + r.GetType().Name + " " + path + " 메시=" + mesh + " 거리=" + d.ToString("F2") + " 층=" + r.gameObject.layer + " 크기=" + r.bounds.size.ToString("F3"));
+                foreach (var m in r.sharedMaterials)
+                {
+                    if (m == null) continue; var t = m.mainTexture; sb.AppendLine("   재질=" + m.name + " 셰이더=" + m.shader.name + " 그림=" + (t != null ? t.name + " " + t.width + "x" + t.height : "-") + " 색=" + (m.HasProperty("_Color") ? m.color.ToString() : "-"));
+                    if (t != null && !done.Contains(t) && n < 12) { done.Add(t); try { var rd = ReadTex(t); System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "book_" + (n++) + "_" + t.name + ".png"), rd.EncodeToPNG()); Object.Destroy(rd); } catch (System.Exception e) { sb.AppendLine("   저장 실패 " + e.Message); } }
+                }
+            }
+            foreach (var g in canvas.GetComponentsInChildren<UnityEngine.UI.Graphic>(true))
+            {
+                var rr = SR(g.rectTransform); if (rr.width < 150 || rr.height < 150) continue; var im = g as UnityEngine.UI.Image;
+                string path = g.name; var p = g.transform.parent; for (int k = 0; k < 3 && p != null; k++, p = p.parent) path = p.name + "/" + path;
+                sb.AppendLine("UI " + g.GetType().Name + " " + path + " 켜짐=" + g.gameObject.activeInHierarchy + " 화면=" + rr + " 그림=" + (im != null && im.sprite != null ? im.sprite.name + " " + im.sprite.texture.name + " " + im.sprite.rect : (g.mainTexture != null ? g.mainTexture.name : "-")) + " 색=" + g.color);
+            }
             return sb.ToString();
         }
         static Rect SR(RectTransform r)
@@ -8458,7 +8609,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             catch { }
         }
 
-        void LateUpdate() { try { RmfCookbook.Hook(); RmfCookbook.Stabilize(); RmfCookbook.Late(); RmfCookbook.BookTrace(); } catch { } }
+        void LateUpdate() { try { RmfCookbook.Hook(); if (!RmfCookbook.StabAtCull) RmfCookbook.Stabilize(); RmfCookbook.Late(); RmfCookbook.BookTrace(); } catch { } }
         void OnGUI()
         {
             if (!Dex.On) return;
