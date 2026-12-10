@@ -4949,6 +4949,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     // dextab [색r g b] : 수첩 도감 띠 다시 만들기 / 'open'이면 수첩 열기·닫기(사진용)
                     if (a.Length > 1 && a[1] == "click") { var tb = GameObject.Find("RMF_DexTab"); var bb = tb != null ? tb.GetComponentInChildren<UnityEngine.UI.Button>(true) : null; if (bb != null) bb.onClick.Invoke(); wait = 1.5f; log.AppendLine("DEXTAB 누름 " + (bb != null) + " 도감열림=" + RmfDexUI.open); break; }
                     if (a.Length > 1 && a[1] == "info") { log.AppendLine(RmfDexTab.Dump()); break; }
+                                if (a.Length > 2 && a[1] == "tuck") { var ci9 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.TuckFrac = float.Parse(a[2], ci9); if (a.Length > 3) RmfDexTab.SortAdd = int.Parse(a[3]); if (a.Length > 4) RmfDexTab.XShift = float.Parse(a[4], ci9); if (a.Length > 5) RmfDexTab.BottomMargin = float.Parse(a[5], ci9); RmfDexTab.Remake(); log.AppendLine("DEXTAB tuck=" + RmfDexTab.TuckFrac + " sort=" + RmfDexTab.SortAdd + " x=" + RmfDexTab.XShift + " bm=" + RmfDexTab.BottomMargin); break; }
                     if (a.Length > 2 && a[1] == "place") { var ci5 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.PlaceLevel = int.Parse(a[2]); if (a.Length > 3) RmfDexTab.BottomMargin = float.Parse(a[3], ci5); RmfDexTab.Remake(); log.AppendLine("DEXTAB " + RmfDexTab.Info); break; }
                     if (a.Length > 2 && a[1] == "img") { var ci7 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.ImgScale = float.Parse(a[2], ci7); if (a.Length > 3) RmfDexTab.XShift = float.Parse(a[3], ci7); RmfDexTab.Remake(); log.AppendLine("DEXTAB " + RmfDexTab.Info); break; }
                     if (a.Length > 2 && a[1] == "hat") { var ci6 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.IconScale = float.Parse(a[2], ci6); if (a.Length > 3) RmfDexTab.HatX = float.Parse(a[3], ci6); if (a.Length > 4) RmfDexTab.HatTilt = float.Parse(a[4], ci6); RmfDexTab.Remake(); log.AppendLine("DEXTAB " + RmfDexTab.Info); break; }
@@ -7354,13 +7355,13 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     {
         public static bool On = true; public static Color TabColor = new Color(1f, 0.78f, 0.55f, 1f); public static float IconScale = 1.15f, GapScale = 1f, HatTilt = -12f, HatX = 0f;
         // 위치(dexTab3): 책 맨 아래. PlaceLevel = 띠 묶음에서 몇 단계 위 부모의 아래 끝에 붙일지(-1이면 띠 바로 아래), BottomMargin = 그 끝에서 띠 높이 몇 배 위
-        public static int PlaceLevel = 1; public static float BottomMargin = 0.3f;
+        public static int PlaceLevel = 1; public static float BottomMargin = -0.05f;
         static GameObject hatObj;
         // 그림 띠(dexTab4): 사용자 승인 그림 dextab_ko / dextab_en(언어 따라). ImgScale = 원래 띠 높이의 몇 배, XShift = 오른쪽 끝을 띠 높이 몇 배만큼 왼쪽으로
-        public static bool UseImage = true; public static float ImgScale = 1.8f, XShift = -0.05f; public static bool OnTop = true;
+        public static bool UseImage = true; public static float ImgScale = 1.05f, XShift = 0f; public static bool OnTop = true;
         // 사용자 키보드 조절(dexTab5): 수첩 열고 F8. 값은 RMF_dextab.txt에 바로 저장(이 PC). OffX/OffY = 띠 높이 단위 이동
         public static float OffX = 0f, OffY = 0f; public static bool Edit; static NoteBookUI nbRef; static bool loaded;
-        static readonly float D_Img = 1.8f, D_XShift = -0.05f; static readonly bool D_Top = true;
+        static readonly float D_Img = 1.05f, D_XShift = 0f; static readonly bool D_Top = true;
         static string CfgPath { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dextab.txt"); } }
         static void LoadCfg()
         {
@@ -7408,14 +7409,18 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         public static void Place()
         {
-            if (made == null || colLast == null) return; var rt = (RectTransform)made.transform; Transform anc = colLast.parent; for (int i = 0; i < PlaceLevel && anc.parent != null; i++) anc = anc.parent;
+            if (made == null || colLast == null) return; var rt = (RectTransform)made.transform; try { PlaceInner(rt); } finally { if (tuck != null) { var tr = (RectTransform)tuck.transform; tr.anchorMin = rt.anchorMin; tr.anchorMax = rt.anchorMax; tr.pivot = rt.pivot; tr.sizeDelta = rt.sizeDelta; tr.localScale = rt.localScale; tr.rotation = rt.rotation; tr.position = rt.position; tuck.SetActive(made.activeInHierarchy); } }
+        }
+        static void PlaceInner(RectTransform rt)
+        {
+            Transform anc = colLast.parent; for (int i = 0; i < PlaceLevel && anc.parent != null; i++) anc = anc.parent;
             var ar = anc as RectTransform; if (ar == null) return;
             var ac = new Vector3[4]; ar.GetWorldCorners(ac); var lc = new Vector3[4]; colLast.GetWorldCorners(lc);
             // 세계 좌표에서 띠 한 칸 높이 방향(아래->위)과 크기
             Vector3 up = lc[1] - lc[0]; float hgt = up.magnitude; Vector3 upN = up / Mathf.Max(1e-6f, hgt);
             float ancBottom = Mathf.Min(Vector3.Dot(ac[0], upN), Vector3.Dot(ac[3], upN)); float lastBottom = Vector3.Dot(lc[0], upN);
             Vector3 rightN = (lc[3] - lc[0]).normalized;
-            if (rt.pivot == new Vector2(1f, 0f)) rt.position = lc[3] - rightN * ((XShift - OffX) * hgt) + upN * (ancBottom + (BottomMargin + OffY) * hgt - lastBottom);
+            if (rt.pivot == new Vector2(1f, 0f)) rt.position = lc[3] + rightN * (TuckFrac * rt.rect.width * rt.lossyScale.x) - rightN * ((XShift - OffX) * hgt) + upN * (ancBottom + (BottomMargin + OffY) * hgt - lastBottom);
             else rt.position = colLast.position + upN * (ancBottom + BottomMargin * hgt - lastBottom);
             if (Info.Contains(" | 놓음")) return; Info += " | 놓음 단계=" + PlaceLevel + "(" + anc.name + ") 내림=" + ((lastBottom - ancBottom) / hgt).ToString("F2") + "칸";
         }
@@ -7426,7 +7431,10 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             while (t != null && lv < 8) { var r = t as RectTransform; var masks = string.Join(",", t.GetComponents<Component>().Where(c => c != null && (c.GetType().Name.Contains("Mask") || c.GetType().Name.Contains("Layout") || c is Canvas)).Select(c => c.GetType().Name).ToArray()); sb.AppendLine("단계" + lv + " " + t.name + (r != null ? " 화면=" + ScreenRect(r) : "") + " [" + masks + "]"); if (t.GetComponent<NoteBookUI>() != null) break; t = t.parent; lv++; }
             return sb.ToString();
         }
-        public static void Remake() { if (made != null) Object.Destroy(made); made = null; next = 0f; Tick(); }
+        public static void Remake() { if (made != null) Object.Destroy(made); if (tuck != null) Object.Destroy(tuck); made = null; tuck = null; next = 0f; Tick(); }
+        // 0.7.35: 원래 인덱스처럼 오른쪽 끝을 곧게 잘라(TuckFrac = 그림 너비 비율) 원래 인덱스 오른쪽 끝선에 맞춤 -> 책장 사이에 꽂힌 모양.
+        // 띠 묶음의 잘라내기(마스크)에 걸리지 않게 maskable 끔(모자 왼쪽·띠 아래가 대각선으로 잘리던 문제)
+        static GameObject tuck; public static float TuckFrac = 0.05f; public static int SortAdd = 1000;
         static void Make()
         {
             if (!loaded) LoadCfg();
@@ -7463,11 +7471,13 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             {
                 foreach (var c in go.GetComponentsInChildren<Component>(true)) { if (c == null) continue; var pi = c.GetType().GetProperty("text"); if (pi != null && pi.PropertyType == typeof(string) && pi.CanWrite && !(c is UnityEngine.UI.InputField)) pi.SetValue(c, "", null); }
                 foreach (var im2 in imgs) if (im2 != bgImg) im2.enabled = false;
-                bgImg.sprite = tabSp; bgImg.type = UnityEngine.UI.Image.Type.Simple; bgImg.color = Color.white; bgImg.preserveAspect = true;
+                bgImg.sprite = tabSp; bgImg.color = Color.white; bgImg.preserveAspect = true;
+                bgImg.type = UnityEngine.UI.Image.Type.Filled; bgImg.fillMethod = UnityEngine.UI.Image.FillMethod.Horizontal; bgImg.fillOrigin = 0; bgImg.fillAmount = 1f - TuckFrac; bgImg.maskable = false;
+                try { var zm = new Material(bgImg.materialForRendering); zm.name = "RMF_DexTabMat"; zm.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always); bgImg.material = zm; } catch { }
                 float hh = last.rect.height * ImgScale, ww = hh * tabSp.rect.width / tabSp.rect.height;
                 rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.pivot = new Vector2(1f, 0f); rt.sizeDelta = new Vector2(ww, hh);
                 // 왼쪽 책장 모서리가 모자를 덮지 않게 이 띠만 수첩 위에 그림(겹친 캔버스 + 클릭 받기)
-                if (OnTop) { var pc = last.GetComponentInParent<Canvas>(); var cv = go.GetComponent<Canvas>() ?? go.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = (pc != null ? pc.sortingOrder : 0) + 50; if (go.GetComponent<UnityEngine.UI.GraphicRaycaster>() == null) go.AddComponent<UnityEngine.UI.GraphicRaycaster>(); }
+                if (OnTop) { var pc = last.GetComponentInParent<Canvas>(); var cv = go.GetComponent<Canvas>() ?? go.AddComponent<Canvas>(); cv.overrideSorting = true; cv.sortingOrder = (pc != null ? pc.sortingOrder : 0) + SortAdd; if (go.GetComponent<UnityEngine.UI.GraphicRaycaster>() == null) go.AddComponent<UnityEngine.UI.GraphicRaycaster>(); }
                 if (bgImg.transform != go.transform) { var br = bgImg.rectTransform; br.anchorMin = Vector2.zero; br.anchorMax = Vector2.one; br.offsetMin = br.offsetMax = Vector2.zero; }
             }
             // 요리사 모자 그림(트로피 아이콘)을 띠 왼쪽 끝에 (그림 띠가 없을 때만)
