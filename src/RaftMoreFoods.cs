@@ -292,7 +292,7 @@ namespace RaftMoreFoods
         public static readonly Dictionary<string, string> EnNames = new Dictionary<string, string>
         {
             { "squid", "Squid" }, { "shrimp", "Shrimp" }, { "octopus", "Octopus" }, { "tuna", "Tuna" },
-            { "rice", "Rice" }, { "flour", "Flour" }, { "laver", "Dried Seaweed (Gim)" },
+            { "rice", "Rice" }, { "flour", "Flour" }, { "laver", "Dried Seaweed" },
             { "garlic", "Garlic" }, { "onion", "Onion" }, { "cabbage", "Napa Cabbage" },
             { "seed_garlic", "Garlic Seeds" }, { "seed_onion", "Onion Seeds" }, { "seed_cabbage", "Napa Cabbage Seeds" }, { "seed_rice", "Rice Seeds" },
             { "grilled_squid", "Grilled Squid" }, { "grilled_shrimp", "Grilled Shrimp" }, { "grilled_octopus", "Grilled Octopus" }, { "grilled_tuna", "Grilled Tuna" },
@@ -8586,6 +8586,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         static float Txt(string s, float x, float cy, float px, Color c, float ax) { return Txt(s, x, cy, px, c, ax, false); }
         // 2026-12-12: 한국어가 아닌 게임 언어(독일어·러시아어·중국어 등)에서는 원래 게임 재료 이름이 그 언어로 와서 도감 글자판(한글+영문)에 없는 글자가 빠짐 -> 영어 이름으로, 그래도 없는 글자가 있으면 아이템 코드 이름으로
+        static readonly Dictionary<string, string> ShortEn = new Dictionary<string, string> { { "Head_PoisonPuffer", "Puffer Head" } };
         static readonly Dictionary<Item_Base, string> ingNameCache = new Dictionary<Item_Base, string>(); static string ingNameLang = "";
         static string IngName(Item_Base x)
         {
@@ -8601,6 +8602,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             {
                 try { var t = LocalizationManager.GetTranslation(x.settings_Inventory.LocalizationTerm, true, 0, true, false, null, "English"); if (!string.IsNullOrEmpty(t)) n = t.Split('@')[0]; } catch { }
             }
+            // 2026-12-12: 영어 이름이 한국어보다 많이 줄어드는 원래 게임 재료는 도감에서만 짧은 이름으로(화면 배치는 그대로)
+            string sn; if (ShortEn.TryGetValue(x.UniqueName, out sn)) n = sn;
             if (LoadFont() && (string.IsNullOrEmpty(n) || n.Any(ch => ch != ' ' && !gl.ContainsKey(ch))))
                 n = x.UniqueName.Replace("Placeable_", "").Replace('_', ' ');
             ingNameCache[x] = n; return n;
@@ -9242,7 +9245,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         static readonly string[][][] GuideEn = {
             new[] {
                 new[] { "Getting recipes", "Recipe papers come from floating barrels, mystery packages and fishing.\nPut them on a recipe board or wall to cook in a pot or juicer." },
-                new[] { "New ingredients", "Rice, flour and seeds come from floating barrels.\nPlant seeds in crop plots to farm them.\nCraft gim from 3 sea vines." },
+                new[] { "New ingredients", "Rice, flour and seeds come from floating barrels.\nPlant seeds in crop plots to farm them.\nCraft dried seaweed from 3 sea vines." },
                 new[] { "Seafood", "Catch squid, shrimp and octopus by fishing.\nTuna bites rarely, and only on a metal rod." },
                 new[] { "Two portions", "Mod dishes make 2 portions when cooked.\nScoop twice with bowls or cups." } },
             new[] {
@@ -9321,7 +9324,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     + "\n\n요리를 만들면 만든 횟수를 세어 도장이 찍혀요.\n조리를 시작한 사람이 만든 것으로 세요.\n#1|1번|초보|(조리 시간 50% 감소)\n#2|3번|숙련|(10% 확률로 1인분 더)\n#3|10번|명인|(요리 효과 50% 증가)"
                     + "\n\n카드의 별을 누르면 즐겨찾기가 되어 모든 요리 맨 위에 보여요.";
                 string en = "Recipe papers come from floating barrels, mystery packages and fishing.\nPut them on a recipe board or wall to cook in a pot or juicer."
-                    + "\n\nRice, flour and seeds come from floating barrels.\nPlant seeds in crop plots to farm them.\nCraft gim from 3 sea vines."
+                    + "\n\nRice, flour and seeds come from floating barrels.\nPlant seeds in crop plots to farm them.\nCraft dried seaweed from 3 sea vines."
                     + "\n\nCatch squid, shrimp and octopus by fishing.\nTuna bites rarely, and only on a metal rod."
                     + "\n\nMod dishes make 2 portions when cooked.\nScoop twice with bowls or cups."
                     + "\n\nCook a dish once to add it to the cookbook.\nCollect 33%, 66% and 100% of dishes for rewards."

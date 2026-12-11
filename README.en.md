@@ -12,7 +12,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 
 - **57 dishes**: 50 cooking pot meals and 7 juicer drinks. Mostly Korean home cooking (Spicy Fish Stew, Kimchi Stew, Bibimbap, Bulgogi, Tteokbokki) plus dishes like Seafood Paella, Cream Pasta and Strawberry Cake.
 - **Mod dishes make 2 portions**: scoop twice with bowls or cups.
-- **12 new ingredients**: Squid, Shrimp, Octopus, Tuna, Rice, Flour, Dried Seaweed (Gim), Garlic, Onion, Napa Cabbage, Sugarcane, Sugar
+- **12 new ingredients**: Squid, Shrimp, Octopus, Tuna, Rice, Flour, Dried Seaweed, Garlic, Onion, Napa Cabbage, Sugarcane, Sugar
 - **4 seeds and 5 crops**: garlic, onion, napa cabbage, rice and sugarcane. Grow them on a crop plot.
 - **More farming**: plant 7 island ingredients such as chili, turmeric and juniper, and crops sometimes finish as a good harvest (+1) or bumper crop (+2).
 - **Cookbook and mastery**: see collected dishes, ingredients and cook counts in the notebook (T). Fill the cookbook for rewards, and earn mastery stamps by cooking a dish again and again.
@@ -75,8 +75,8 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 | <img src="assets/icons/ojingeobokkeum.png" width="48"> | **Spicy Squid** | <img src="assets/icons/squid.png" width="20"> Squid ×1, Chili ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 45 | 0 | 55 |  |
 | <img src="assets/icons/pajeon.png" width="48"> | **Seafood Pancake** | <img src="assets/icons/flour.png" width="20"> Flour ×1, <img src="assets/icons/squid.png" width="20"> Squid ×1, <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1, Egg ×1 | 55 | 0 | 65 |  |
 | <img src="assets/icons/sukhoe.png" width="48"> | **Boiled Octopus** | <img src="assets/icons/octopus.png" width="20"> Octopus ×1, Chili ×1 | 40 | 5 | 50 | Swim 25% faster (10 min) |
-| <img src="assets/icons/kimbap.png" width="48"> | **Tuna Gimbap** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/laver.png" width="20"> Dried Seaweed (Gim) ×1, <img src="assets/icons/tuna.png" width="20"> Tuna ×1, Egg ×1 | 60 | 0 | 75 |  |
-| <img src="assets/icons/jumeokbap.png" width="48"> | **Rice Ball** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/laver.png" width="20"> Dried Seaweed (Gim) ×1, Raw Salmon or Raw Mackerel ×1 | 40 | 0 | 50 |  |
+| <img src="assets/icons/kimbap.png" width="48"> | **Tuna Gimbap** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/laver.png" width="20"> Dried Seaweed ×1, <img src="assets/icons/tuna.png" width="20"> Tuna ×1, Egg ×1 | 60 | 0 | 75 |  |
+| <img src="assets/icons/jumeokbap.png" width="48"> | **Rice Ball** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/laver.png" width="20"> Dried Seaweed ×1, Raw Salmon or Raw Mackerel ×1 | 40 | 0 | 50 |  |
 | <img src="assets/icons/kimchijjigae.png" width="48"> | **Kimchi Stew** | <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, Raw Meat ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1 | 45 | 5 | 50 | Run 25% faster (10 min) |
 | <img src="assets/icons/sujebi.png" width="48"> | **Sujebi Soup** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Raw Potato ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1 | 40 | 15 | 45 |  |
 | <img src="assets/icons/friedrice.png" width="48"> | **Shrimp Fried Rice** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1, Egg ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 55 | 0 | 60 |  |
@@ -127,7 +127,7 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 | <img src="assets/icons/tuna.png" width="48"> | **Tuna** | Fishing with the metal rod and no bait, 3% |
 | <img src="assets/icons/rice.png" width="48"> | **Rice** | Floating barrels 10% (1 to 3), harvesting rice |
 | <img src="assets/icons/flour.png" width="48"> | **Flour** | Floating barrels 10% (1 to 3) |
-| <img src="assets/icons/laver.png" width="48"> | **Dried Seaweed (Gim)** | Crafting menu, food tab: 3 Sea Vine -> 1 |
+| <img src="assets/icons/laver.png" width="48"> | **Dried Seaweed** | Crafting menu, food tab: 3 Sea Vine -> 1 |
 | <img src="assets/icons/garlic.png" width="48"> | **Garlic** | Crop plot (Garlic Seeds) |
 | <img src="assets/icons/onion.png" width="48"> | **Onion** | Crop plot (Onion Seeds) |
 | <img src="assets/icons/cabbage.png" width="48"> | **Napa Cabbage** | Crop plot (Napa Cabbage Seeds) |
