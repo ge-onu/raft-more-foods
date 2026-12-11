@@ -260,7 +260,9 @@ namespace AdvancedSolarBattery
             var ic = LoadIcon("asb_icon_inf.png") ?? MakeIcon(baseBattery.settings_Inventory.Sprite, false); if (ic != null) infItem.settings_Inventory.Sprite = ic;
             var r = Traverse.Create(infItem.settings_recipe);
             r.Field("amountToCraft").SetValue(1);
-            r.Field("learnedFromBeginning").SetValue(true);
+            // 0.2.1 (2026-12-12 사용자): 처음부터 보이지 않게. 연구대에서 고급 배터리와 정체불명의 에너지원을 둘 다 연구하면 배움
+            r.Field("learnedFromBeginning").SetValue(false);
+            r.Field("learnedViaBlueprint").SetValue(false); r.Field("_hiddenInResearchTable").SetValue(false); r.Field("blueprintItem").SetValue(null);
             infItem.settings_recipe.NewCost = new[] { new CostMultiple(new[] { baseBattery }, 1), new CostMultiple(new[] { energyItem }, 1) };
             RAPI.RegisterItem(infItem);
         }

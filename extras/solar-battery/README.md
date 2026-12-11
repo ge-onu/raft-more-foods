@@ -18,7 +18,7 @@
 
 - **태양광 배터리**는 고급 배터리를 받는 칸이면 어디든 꽂을 수 있습니다. 비가 오거나 밤이면 충전이 멈추고, 지붕 아래와 눈 지역에서도 충전됩니다. 충전 중에는 패널에 초록 불이 켜집니다. 충전 속도는 게임의 하루 길이 설정을 따릅니다.
 - **태양광 배터리 배우기**: 연구대에 고급 배터리를 넣어 연구하면 배웁니다(유리, 구리 주괴, 회로판도 연구돼 있어야 합니다).
-- **무한 동력 배터리**는 처음부터 만드는 법을 알고 있습니다.
+- **무한 동력 배터리 배우기**: 낚시로 정체불명의 에너지원을 얻은 뒤, 연구대에서 고급 배터리와 에너지원을 둘 다 연구하면 배웁니다.
 - **정체불명의 에너지원**은 낚싯대로 물고기를 끌어올릴 때 0.2% 확률로 2~3개 함께 올라옵니다. 가방이 차 있으면 발밑에 떨어집니다.
 
 ## 설치
@@ -50,6 +50,7 @@ A battery mod for **Raft** (Steam) that takes the worry out of recharging. It ad
 | **Mysterious Energy Source** | Ingredient for the Infinite Power Battery. | Cannot be crafted. Found only by fishing |
 
 - **Solar Battery** fits any slot that takes an Advanced Battery. It stops charging at night and in rain, and still charges under a roof and in snow. Learn it by researching an Advanced Battery at the Research Table.
+- **Infinite Power Battery** is learned at the Research Table once you have researched both an Advanced Battery and a Mysterious Energy Source.
 - **Mysterious Energy Source**: 0.2% chance per fish caught to bring up 2 or 3.
 - **Install**: put `AdvancedSolarBattery.rmod` from the latest `rmb-v` release on the [Releases](https://github.com/ge-onu/raft-more-foods/releases) page into Raft's `mods` folder. Every player needs the same version.
 - **Automatic updates**: the mod checks GitHub when the game starts and downloads new versions. Restart the game to apply them.
