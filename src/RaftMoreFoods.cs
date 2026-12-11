@@ -4414,6 +4414,56 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     var tps = player != null && player.currentModel != null ? player.currentModel.thirdPersonSettings : null;
                     switch (a[0])
                     {
+                        case "pos":
+                        {
+                            // 2026-12-12 홍보 사진: pos : 플레이어 위치(뗏목 기준 좌표)와 보는 방향(yaw, pitch)
+                            var pv = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                            var lp = pv.InverseTransformPoint(player.transform.position);
+                            float ry = 0, rp = 0;
+                            foreach (var ml in player.GetComponentsInChildren<MouseLook>(true))
+                            {
+                                var tr = Traverse.Create(ml);
+                                if (ml.axes == MouseLook.RotationAxes.MouseX) ry = tr.Property("rotX").GetValue<float>();
+                                else if (ml.axes == MouseLook.RotationAxes.MouseY) rp = tr.Property("rotY").GetValue<float>();
+                            }
+                            var ci = System.Globalization.CultureInfo.InvariantCulture;
+                            log.AppendLine("POS " + lp.x.ToString("0.00", ci) + " " + lp.y.ToString("0.00", ci) + " " + lp.z.ToString("0.00", ci) + " yaw=" + (ry - pv.eulerAngles.y).ToString("0.0", ci) + " pitch=" + rp.ToString("0.0", ci) + " 세계=" + player.transform.position.ToString("F1"));
+                            break;
+                        }
+                        case "goto":
+                        {
+                            // goto x y z [yaw] [pitch] : 뗏목 기준 좌표로 플레이어를 옮기고 보는 방향을 맞춤 (홍보 사진 촬영용)
+                            var ci = System.Globalization.CultureInfo.InvariantCulture;
+                            var pv = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                            var wp = pv.TransformPoint(new Vector3(float.Parse(a[1], ci), float.Parse(a[2], ci), float.Parse(a[3], ci)));
+                            player.transform.position = wp;
+                            if (a.Length > 5)
+                            {
+                                float yaw = float.Parse(a[4], ci) + pv.eulerAngles.y, pitch = float.Parse(a[5], ci);
+                                foreach (var ml in player.GetComponentsInChildren<MouseLook>(true))
+                                {
+                                    var tr = Traverse.Create(ml);
+                                    if (ml.axes == MouseLook.RotationAxes.MouseX) { tr.Field("targetRotX").SetValue(yaw); tr.Property("rotX").SetValue(yaw); }
+                                    else if (ml.axes == MouseLook.RotationAxes.MouseY) { tr.Field("targetRotY").SetValue(pitch); tr.Property("rotY").SetValue(pitch); }
+                                }
+                            }
+                            log.AppendLine("GOTO " + wp.ToString("F2"));
+                            wait = 1f; break;
+                        }
+                        case "hud":
+                        {
+                            // hud 0|1 : 화면 UI(상태 막대, 단축칸, 조준점) 숨기기/되살리기. 홍보 사진용
+                            bool on = a.Length > 1 && a[1] == "1";
+                            if (!on)
+                            {
+                                RmfCookbook.HiddenCanvases.Clear();
+                                foreach (var cv in Object.FindObjectsOfType<Canvas>())
+                                    if (cv.isRootCanvas && cv.enabled && cv.renderMode != RenderMode.WorldSpace) { cv.enabled = false; RmfCookbook.HiddenCanvases.Add(cv); }
+                            }
+                            else { foreach (var cv in RmfCookbook.HiddenCanvases) if (cv != null) cv.enabled = true; RmfCookbook.HiddenCanvases.Clear(); }
+                            log.AppendLine("HUD " + (on ? "켜짐" : "숨김 " + RmfCookbook.HiddenCanvases.Count));
+                            wait = 0.4f; break;
+                        }
                         case "hold":
                             {
                                 var item = Main.V(a[1]);
@@ -8586,6 +8636,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         static float Txt(string s, float x, float cy, float px, Color c, float ax) { return Txt(s, x, cy, px, c, ax, false); }
         // 2026-12-12: 한국어가 아닌 게임 언어(독일어·러시아어·중국어 등)에서는 원래 게임 재료 이름이 그 언어로 와서 도감 글자판(한글+영문)에 없는 글자가 빠짐 -> 영어 이름으로, 그래도 없는 글자가 있으면 아이템 코드 이름으로
+        public static readonly List<Canvas> HiddenCanvases = new List<Canvas>();
         static readonly Dictionary<string, string> ShortEn = new Dictionary<string, string> { { "Head_PoisonPuffer", "Puffer Head" } };
         static readonly Dictionary<Item_Base, string> ingNameCache = new Dictionary<Item_Base, string>(); static string ingNameLang = "";
         static string IngName(Item_Base x)
