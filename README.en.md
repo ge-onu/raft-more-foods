@@ -2,11 +2,11 @@
 
 [한국어](README.md) | **English**
 
-A mod for **Raft** (Steam) that adds 57 new dishes, mostly Korean home cooking, plus new ingredients, crops and a cookbook. It runs on the **Raft Mod Loader (RML)**.
+A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigger. It adds 57 dishes, mostly Korean home cooking, and new ingredients that you grow on your farm, catch in a fish trap and collect in a cookbook. It runs on the **Raft Mod Loader (RML)**.
 
 ![Dishes](docs/showcase.png)
 
-> **Status: 0.11.0.** Dishes, ingredients, crops, farming, the cookbook, the fish trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
+> **Status: 0.11.1.** Dishes, ingredients, crops, farming, the cookbook, the fish trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
 
 ## What it adds
 
@@ -16,7 +16,7 @@ A mod for **Raft** (Steam) that adds 57 new dishes, mostly Korean home cooking, 
 - **4 seeds and 5 crops**: garlic, onion, napa cabbage, rice and sugarcane. Grow them on a crop plot.
 - **More farming**: plant 7 island ingredients such as chili, turmeric and juniper, and crops sometimes finish as a good harvest (+1) or bumper crop (+2).
 - **Cookbook and mastery**: see collected dishes, ingredients and cook counts in the notebook (T). Fill the cookbook for rewards, and earn mastery stamps by cooking a dish again and again.
-- **Fish trap**: hang it on the raft edge and it catches fish with bait.
+- **Fish trap**: place it on a foundation next to the sea, add raw meat as bait, and it catches fish every 3 minutes.
 - **4 grilled foods**: Grilled Squid, Grilled Shrimp, Grilled Octopus, Grilled Tuna. Put raw seafood on a grill.
 - **57 recipe papers**: one per dish. Place one on a recipe board or a wall to learn that dish.
 - **10 buff dishes** that reuse the game's own buffs: run faster, swim faster, hold breath longer, extra health.
@@ -31,6 +31,8 @@ When playing together, **every player needs the same version** of the mod.
 
 > **Playing with other mods:** Raft More Foods works on its own, and farming the 7 island ingredients is built in. If a mod such as [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc) already lets you plant the same crop, that mod's crop is used and this mod does not register its own. If the host runs a mod marked "required by all players", guests must install that mod too, in the same version. Before removing such a mod, harvest the crops planted with it (they disappear from the plots once it is removed).
 
+
+> **Companion mod:** [Raft More Batteries](extras/solar-battery/README.md), by the same author, adds a Solar Battery that charges itself in daylight and an Infinite Power Battery that never runs down. Install it separately.
 
 ## Automatic updates
 
@@ -159,9 +161,20 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 
 ## Fish trap
 
-- Crafting menu, Other tab: Plank ×6, Rope ×4, Scrap ×2, Nail ×4
-- Place it at the raft edge facing the sea and it hangs in the water. With bait inside it catches a fish every 3 minutes using 1 bait. Different baits catch different fish, including this mod's seafood such as squid.
-- One bait type, up to 10; holds up to 15 catches.
+- **Learn:** not known from the start. Research plank, rope, scrap and nail at the research table, then learn it there like the base game's item nets.
+- **Craft:** Crafting menu, Other tab, next to the item nets. Plank ×6, Rope ×4, Scrap ×2, Nail ×4
+- **Place:** only on a foundation next to the sea, one per tile. It snaps to the middle of the tile and turns to face the sea (where it can't go, the preview turns red with a reason). A post goes in at the sea edge and the trap hangs from it in the water.
+- **Bait:** the first slot of the trap window is the bait slot. Only raw drumstick, raw meat and raw shark meat go there, one kind at a time. Other items can't go in the bait slot, and bait can't go in the catch slots.
+- **Catch:** every 3 minutes it uses 1 bait.
+
+  | Bait | Fish per catch |
+  |---|---|
+  | Raw drumstick | 1 |
+  | Raw meat | 1-2 |
+  | Raw shark meat | 2-3 |
+
+  It catches herring, pomfret, mackerel, tilapia, salmon, catfish and this mod's shrimp, squid, octopus and tuna. Better meat catches bigger fish more often; tuna comes rarely and only with raw meat or shark meat. Trophy fish are rod-only and never come from the trap.
+- **Good to know:** it holds up to 15 catches in 15 slots and stops when full. While the window is open the trap is pulled up and does not fish. Look at the post or the trap to see catches and bait; you can also open it from the post.
 
 ## Cookbook and mastery
 
