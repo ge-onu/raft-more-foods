@@ -237,7 +237,7 @@
     {
       "id": "fishcurry",
       "ko": "코코넛 생선 카레",
-      "en": "Coconut Fish Curry",
+      "en": "Coconut Curry",
       "station": "pot",
       "container": "bowl",
       "cost": [
@@ -316,7 +316,7 @@
     {
       "id": "dakbokkeum",
       "ko": "닭볶음탕",
-      "en": "Spicy Braised Chicken",
+      "en": "Spicy Chicken",
       "station": "pot",
       "container": "bowl",
       "cost": [
@@ -452,7 +452,7 @@
     {
       "id": "mackerelset",
       "ko": "고등어 구이 정식",
-      "en": "Grilled Mackerel Set",
+      "en": "Grilled Mackerel",
       "station": "pot",
       "container": "plate",
       "cost": [
@@ -565,7 +565,7 @@
     {
       "id": "bokjiri",
       "ko": "복어 지리",
-      "en": "Puffer Fish Clear Soup",
+      "en": "Pufferfish Soup",
       "station": "pot",
       "container": "bowl",
       "cost": [
@@ -621,7 +621,7 @@
     {
       "id": "skewer",
       "ko": "파인애플 고기꼬치",
-      "en": "Pineapple Meat Skewer",
+      "en": "Pineapple Skewer",
       "station": "pot",
       "container": "plate",
       "cost": [
@@ -647,7 +647,7 @@
     {
       "id": "mushroomsoup",
       "ko": "버섯 크림수프",
-      "en": "Mushroom Cream Soup",
+      "en": "Mushroom Soup",
       "station": "pot",
       "container": "bowl",
       "cost": [
@@ -773,7 +773,7 @@
     {
       "id": "compote",
       "ko": "꿀 과일 조림",
-      "en": "Honey Fruit Compote",
+      "en": "Fruit Compote",
       "station": "pot",
       "container": "bowl",
       "cost": [
@@ -975,7 +975,7 @@
     {
       "id": "ojingeobokkeum",
       "ko": "오징어볶음",
-      "en": "Spicy Stir-fried Squid",
+      "en": "Spicy Squid",
       "station": "pot",
       "container": "plate",
       "cost": [
@@ -1141,7 +1141,7 @@
     {
       "id": "sujebi",
       "ko": "수제비",
-      "en": "Hand-torn Noodle Soup",
+      "en": "Sujebi Soup",
       "station": "pot",
       "container": "bowl",
       "cost": [
@@ -1197,7 +1197,7 @@
     {
       "id": "garlicshrimp",
       "ko": "마늘 버터 새우구이",
-      "en": "Garlic Butter Shrimp",
+      "en": "Garlic Shrimp",
       "station": "pot",
       "container": "plate",
       "cost": [

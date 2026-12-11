@@ -157,9 +157,9 @@ namespace RaftMoreFoods
             new DishDef(23160, "bibimbap", "비빔밥", "Bibimbap", "pot", "bowl", 55, 10, 65, null, C("KK:rice",1), C("Egg",1), C("KK:cabbage",1), C("Chili",1)),
             new DishDef(23161, "kimchifriedrice", "김치볶음밥", "Kimchi Fried Rice", "pot", "plate", 55, 0, 60, null, C("KK:rice",1), C("KK:cabbage",1), C("Chili",1), C("Egg",1)),
             new DishDef(23162, "bulgogi", "불고기", "Bulgogi", "pot", "plate", 55, 0, 65, null, C("Raw_GenericMeat",1), C("KK:onion",1), C("KK:garlic",1), C("KK:sugar",1)),
-            new DishDef(23163, "jeyuk", "제육볶음", "Spicy Stir-fried Pork", "pot", "plate", 55, 0, 60, null, C("Raw_GenericMeat",1), C("Chili",1), C("KK:onion",1), C("KK:sugar",1)),
+            new DishDef(23163, "jeyuk", "제육볶음", "Spicy Pork", "pot", "plate", 55, 0, 60, null, C("Raw_GenericMeat",1), C("Chili",1), C("KK:onion",1), C("KK:sugar",1)),
             new DishDef(23164, "mandu", "만두", "Dumplings", "pot", "plate", 50, 0, 55, null, C("KK:flour",1), C("Raw_GenericMeat",1), C("KK:cabbage",1), C("KK:onion",1)),
-            new DishDef(23165, "kalguksu", "해물칼국수", "Seafood Knife-cut Noodles", "pot", "bowl", 50, 20, 55, null, C("KK:flour",1), C("KK:shrimp",1), C("KK:squid",1), C("KK:garlic",1)),
+            new DishDef(23165, "kalguksu", "해물칼국수", "Seafood Kalguksu", "pot", "bowl", 50, 20, 55, null, C("KK:flour",1), C("KK:shrimp",1), C("KK:squid",1), C("KK:garlic",1)),
             new DishDef(23166, "yeonpotang", "연포탕", "Octopus Soup", "pot", "bowl", 45, 25, 55, null, C("KK:octopus",1), C("KK:garlic",1), C("KK:onion",1), C("KK:cabbage",1)),
             new DishDef(23167, "shrimptempura", "새우튀김", "Shrimp Tempura", "pot", "plate", 50, 0, 55, null, C("KK:shrimp",2), C("KK:flour",1), C("Egg",1)),
             new DishDef(23168, "paella", "해물 파에야", "Seafood Paella", "pot", "plate", 60, 0, 70, null, C("KK:rice",1), C("KK:shrimp",1), C("KK:squid",1), C("Turmeric",1)),
@@ -167,7 +167,7 @@ namespace RaftMoreFoods
             new DishDef(23170, "fishandchips", "피시 앤 칩스", "Fish and Chips", "pot", "plate", 50, 0, 55, null, C("Raw_Herring|Raw_Pomfret|Raw_Mackerel|Raw_Tilapia",1), C("Raw_Potato",1), C("KK:flour",1)),
             new DishDef(23171, "creampasta", "크림 파스타", "Cream Pasta", "pot", "plate", 55, 0, 60, null, C("KK:flour",1), C("Egg",1), C("Bucket_Milk",1), C("Raw_GenericMeat",1)),
             new DishDef(23172, "porkribs", "바비큐 폭립", "BBQ Pork Ribs", "pot", "plate", 60, 0, 65, null, C("Raw_GenericMeat",1), C("Chili",1), C("KK:sugar",1)),
-            new DishDef(23173, "tangsuyuk", "탕수육", "Sweet and Sour Pork", "pot", "plate", 55, 5, 60, null, C("Raw_GenericMeat",1), C("KK:flour",1), C("Pineapple",1), C("KK:sugar",1)),
+            new DishDef(23173, "tangsuyuk", "탕수육", "Tangsuyuk", "pot", "plate", 55, 5, 60, null, C("Raw_GenericMeat",1), C("KK:flour",1), C("Pineapple",1), C("KK:sugar",1)),
             new DishDef(23174, "tteokbokki", "떡볶이", "Tteokbokki", "pot", "bowl", 50, 10, 55, null, C("KK:rice",1), C("Chili",1), C("KK:cabbage",1), C("KK:sugar",1)),
             new DishDef(23175, "pudding", "푸딩", "Custard Pudding", "pot", "plate", 35, 10, 45, null, C("Egg",1), C("Bucket_Milk",1), C("KK:sugar",1)),
             new DishDef(23176, "strawberrycake", "딸기 케이크", "Strawberry Cake", "pot", "plate", 40, 5, 50, null, C("KK:flour",1), C("Egg",1), C("Strawberry",1), C("KK:sugar",1)),
@@ -190,27 +190,27 @@ namespace RaftMoreFoods
         {
             new DishDef(23120, "maeuntang", "매운탕", "Spicy Fish Stew", "pot", "bowl", 40, 5, 45, "run", C("Raw_Mackerel|Raw_Tilapia",2), C("Chili",1), C("Raw_Potato|Raw_Beet",1)),
             new DishDef(23121, "curry", "카레라이스", "Curry Rice", "pot", "bowl", 55, 0, 65, null, C("Raw_GenericMeat|Raw_Drumstick",1), C("Turmeric",1), C("Raw_Potato",1), C("KK:rice",1)),
-            new DishDef(23122, "fishcurry", "코코넛 생선 카레", "Coconut Fish Curry", "pot", "bowl", 40, 10, 50, null, C("Raw_Herring|Raw_Pomfret",2), C("Coconut",1), C("Turmeric",1)),
+            new DishDef(23122, "fishcurry", "코코넛 생선 카레", "Coconut Curry", "pot", "bowl", 40, 10, 50, null, C("Raw_Herring|Raw_Pomfret",2), C("Coconut",1), C("Turmeric",1)),
             new DishDef(23123, "miyeokguk", "미역국", "Seaweed Soup", "pot", "bowl", 25, 10, 30, "heart", C("SilverAlgae",1), C("Raw_GenericMeat",1), C("Raw_Potato",1)),
             new DishDef(23124, "baeksuk", "닭백숙", "Chicken Herb Soup", "pot", "bowl", 45, 15, 60, null, C("Raw_Drumstick",2), C("Juniper",1), C("Raw_Potato",1)),
-            new DishDef(23125, "dakbokkeum", "닭볶음탕", "Spicy Braised Chicken", "pot", "bowl", 55, 0, 60, null, C("Raw_Drumstick",2), C("Chili",1), C("Raw_Potato",1)),
+            new DishDef(23125, "dakbokkeum", "닭볶음탕", "Spicy Chicken", "pot", "bowl", 55, 0, 60, null, C("Raw_Drumstick",2), C("Chili",1), C("Raw_Potato",1)),
             new DishDef(23126, "honeychicken", "허니 치킨", "Honey Chicken", "pot", "plate", 55, 0, 60, null, C("Raw_Drumstick",2), C("Jar_Honey",1), C("Chili",1)),
             new DishDef(23127, "salmonsteak", "연어 스테이크", "Salmon Steak", "pot", "plate", 45, 5, 55, "lung", C("Raw_Salmon",1), C("Turmeric",1), C("Raw_Potato",1), C("Berries_Red",1)),
             new DishDef(23128, "salmonbutter", "연어 버터구이", "Butter Salmon", "pot", "plate", 40, 5, 45, "lung", C("Raw_Salmon",1), C("Bucket_Milk",1), C("Raw_Potato",1)),
             new DishDef(23129, "catfishjorim", "메기 조림", "Braised Catfish", "pot", "plate", 50, 0, 55, null, C("Raw_Catfish",1), C("Chili",1), C("Raw_Beet",1)),
-            new DishDef(23130, "mackerelset", "고등어 구이 정식", "Grilled Mackerel Set", "pot", "plate", 50, 5, 55, null, C("Raw_Mackerel",2), C("Raw_Potato",1), C("SilverAlgae",1)),
+            new DishDef(23130, "mackerelset", "고등어 구이 정식", "Grilled Mackerel", "pot", "plate", 50, 5, 55, null, C("Raw_Mackerel",2), C("Raw_Potato",1), C("SilverAlgae",1)),
             new DishDef(23131, "tilapiajjim", "틸라피아 버섯찜", "Steamed Tilapia", "pot", "bowl", 45, 10, 50, null, C("Raw_Tilapia",2), C("CaveMushroom",1), C("Juniper",1)),
             new DishDef(23132, "sharkjeongol", "상어 전골", "Shark Hot Pot", "pot", "bowl", 50, 10, 60, null, C("Raw_Shark",1), C("CaveMushroom",1), C("Bucket_Milk",1), C("Raw_Potato",1)),
             new DishDef(23133, "sharkfin", "상어 지느러미 수프", "Shark Fin Soup", "pot", "bowl", 35, 10, 50, "heart", C("Raw_Shark",1), C("SilverAlgae",1), C("CaveMushroom",1), C("Egg",1)),
-            new DishDef(23134, "bokjiri", "복어 지리", "Puffer Fish Clear Soup", "pot", "bowl", 35, 30, 60, null, C("Head_PoisonPuffer",1), C("SilverAlgae",1), C("Juniper",1), C("Raw_Potato",1)),
+            new DishDef(23134, "bokjiri", "복어 지리", "Pufferfish Soup", "pot", "bowl", 35, 30, 60, null, C("Head_PoisonPuffer",1), C("SilverAlgae",1), C("Juniper",1), C("Raw_Potato",1)),
             new DishDef(23135, "jangjorim", "장조림", "Soy Braised Meat", "pot", "bowl", 45, 0, 70, null, C("Raw_GenericMeat",1), C("Raw_Beet",2), C("Jar_Honey",1)),
-            new DishDef(23136, "skewer", "파인애플 고기꼬치", "Pineapple Meat Skewer", "pot", "plate", 40, 15, 45, null, C("Raw_GenericMeat",1), C("Pineapple",1), C("Chili",1)),
-            new DishDef(23137, "mushroomsoup", "버섯 크림수프", "Mushroom Cream Soup", "pot", "bowl", 40, 15, 45, null, C("CaveMushroom",2), C("Bucket_Milk",1), C("Raw_Potato",1)),
+            new DishDef(23136, "skewer", "파인애플 고기꼬치", "Pineapple Skewer", "pot", "plate", 40, 15, 45, null, C("Raw_GenericMeat",1), C("Pineapple",1), C("Chili",1)),
+            new DishDef(23137, "mushroomsoup", "버섯 크림수프", "Mushroom Soup", "pot", "bowl", 40, 15, 45, null, C("CaveMushroom",2), C("Bucket_Milk",1), C("Raw_Potato",1)),
             new DishDef(23138, "gratin", "감자 그라탕", "Potato Gratin", "pot", "plate", 40, 5, 45, null, C("Raw_Potato",2), C("Bucket_Milk",1), C("Egg",1)),
             new DishDef(23139, "gyeranjjim", "계란찜", "Steamed Eggs", "pot", "bowl", 35, 10, 40, null, C("Egg",2), C("Bucket_Milk",1)),
             new DishDef(23140, "fishomelette", "생선 오믈렛", "Fish Omelette", "pot", "plate", 40, 0, 55, null, C("Raw_Herring|Raw_Pomfret",1), C("Egg",2), C("Chili",1)),
             new DishDef(23141, "pancake", "바나나 팬케이크", "Banana Pancakes", "pot", "plate", 45, 0, 55, null, C("Banana",1), C("Egg",2), C("Bucket_Milk",1)),
-            new DishDef(23142, "compote", "꿀 과일 조림", "Honey Fruit Compote", "pot", "bowl", 35, 20, 55, null, C("Strawberry",2), C("Mango",1), C("Jar_Honey",1)),
+            new DishDef(23142, "compote", "꿀 과일 조림", "Fruit Compote", "pot", "bowl", 35, 20, 55, null, C("Strawberry",2), C("Mango",1), C("Jar_Honey",1)),
             new DishDef(23143, "bananamilk", "바나나 우유", "Banana Milk", "juicer", "glass", 10, 45, 50, null, C("Banana",2), C("Bucket_Milk",1)),
             new DishDef(23144, "strawmilk", "딸기 우유", "Strawberry Milk", "juicer", "glass", 10, 45, 50, null, C("Strawberry",2), C("Bucket_Milk",1)),
             new DishDef(23145, "hwachae", "수박 화채", "Watermelon Punch", "juicer", "glass", 10, 70, 50, null, C("Watermelon",1), C("Strawberry",1), C("Berries_Red",1), C("Bucket_Milk",1)),
@@ -218,15 +218,15 @@ namespace RaftMoreFoods
             new DishDef(23147, "punch", "파인애플 펀치", "Pineapple Punch", "juicer", "glass", 5, 30, 35, "swim", C("Pineapple",1), C("Coconut",1), C("Berries_Red",2)),
             new DishDef(23148, "goldenmilk", "골든 밀크", "Golden Milk", "juicer", "glass", 5, 25, 35, "heart", C("Turmeric",1), C("Jar_Honey",1), C("Bucket_Milk",1)),
             new DishDef(23149, "berryade", "베리 에이드", "Berry Ade", "juicer", "glass", 5, 55, 45, null, C("Berries_Red",2), C("Strawberry",1), C("Coconut",1)),
-            new DishDef(23150, "ojingeobokkeum", "오징어볶음", "Spicy Stir-fried Squid", "pot", "plate", 45, 0, 55, null, C("KK:squid",1), C("Chili",1), C("KK:onion",1)),
+            new DishDef(23150, "ojingeobokkeum", "오징어볶음", "Spicy Squid", "pot", "plate", 45, 0, 55, null, C("KK:squid",1), C("Chili",1), C("KK:onion",1)),
             new DishDef(23151, "pajeon", "해물파전", "Seafood Pancake", "pot", "plate", 55, 0, 65, null, C("KK:flour",1), C("KK:squid",1), C("KK:shrimp",1), C("Egg",1)),
             new DishDef(23152, "sukhoe", "문어숙회", "Boiled Octopus", "pot", "plate", 40, 5, 50, "swim", C("KK:octopus",1), C("Chili",1)),
             new DishDef(23153, "kimbap", "참치김밥", "Tuna Gimbap", "pot", "plate", 60, 0, 75, null, C("KK:rice",1), C("KK:laver",1), C("KK:tuna",1), C("Egg",1)),
             new DishDef(23154, "jumeokbap", "주먹밥", "Rice Ball", "pot", "plate", 40, 0, 50, null, C("KK:rice",1), C("KK:laver",1), C("Raw_Salmon|Raw_Mackerel",1)),
             new DishDef(23155, "kimchijjigae", "김치찌개", "Kimchi Stew", "pot", "bowl", 45, 5, 50, "run", C("KK:cabbage",1), C("Chili",1), C("Raw_GenericMeat",1), C("KK:garlic",1)),
-            new DishDef(23156, "sujebi", "수제비", "Hand-torn Noodle Soup", "pot", "bowl", 40, 15, 45, null, C("KK:flour",1), C("Raw_Potato",1), C("KK:garlic",1)),
+            new DishDef(23156, "sujebi", "수제비", "Sujebi Soup", "pot", "bowl", 40, 15, 45, null, C("KK:flour",1), C("Raw_Potato",1), C("KK:garlic",1)),
             new DishDef(23157, "friedrice", "새우 볶음밥", "Shrimp Fried Rice", "pot", "plate", 55, 0, 60, null, C("KK:rice",1), C("KK:shrimp",1), C("Egg",1), C("KK:onion",1)),
-            new DishDef(23158, "garlicshrimp", "마늘 버터 새우구이", "Garlic Butter Shrimp", "pot", "plate", 45, 5, 55, null, C("KK:shrimp",2), C("KK:garlic",1), C("Bucket_Milk",1)),
+            new DishDef(23158, "garlicshrimp", "마늘 버터 새우구이", "Garlic Shrimp", "pot", "plate", 45, 5, 55, null, C("KK:shrimp",2), C("KK:garlic",1), C("Bucket_Milk",1)),
             new DishDef(23159, "tunasteak", "참치 스테이크", "Tuna Steak", "pot", "plate", 50, 5, 55, "lung", C("KK:tuna",1), C("KK:garlic",1), C("Raw_Potato",1)),
         };
 
@@ -5608,6 +5608,21 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                         case "growall":
                             foreach (var cp in PlantManager.allCropplots) foreach (var ps in cp.plantationSlots) if (ps != null && ps.plant != null) { ps.AddWater(); ps.plant.SetGrowTimer(float.MaxValue); }
                             log.AppendLine("growall"); break;
+                        case "langcheck":
+                            {
+                                // langcheck : 모드 아이템의 영어 이름·설명에 한글이 남았는지, 지금 언어로 보이는 아이템 이름·설명에 한글이 있는지
+                                var hg = new System.Text.RegularExpressions.Regex("[\uAC00-\uD7A3]"); int bad = 0, shown = 0;
+                                foreach (var kv in Main.Names) { var n = kv.Value; if (hg.IsMatch(n[1] ?? "") || hg.IsMatch(n[3] ?? "")) { bad++; if (bad <= 40) log.AppendLine("KO_IN_EN " + kv.Key.UniqueName + " | " + n[1] + " | " + n[3]); } }
+                                if (!Main.IsKorean) foreach (var it in ItemManager.GetAllItems()) { if (it == null) continue; var s1 = it.settings_Inventory.DisplayName ?? ""; var s2 = it.settings_Inventory.Description ?? ""; if (hg.IsMatch(s1) || hg.IsMatch(s2)) { shown++; if (shown <= 40) log.AppendLine("KO_SHOWN " + it.UniqueName + " | " + s1 + " | " + s2); } }
+                                log.Append(RmfCookbook.FitReport());
+        log.AppendLine("LANGCHECK 이름 " + Main.Names.Count + " 영어칸한글 " + bad + " 보이는한글 " + shown + " ko=" + Main.IsKorean); break;
+                            }
+                        case "lang":
+                            {
+                                // lang [언어 코드] : 시험용 게임 언어 바꾸기(de, ru, zh-CN, en, ko). 인자 없으면 지금 언어만 알려 줌
+                                if (a.Length > 1) { try { LocalizationManager.CurrentLanguageCode = a[1]; } catch (Exception e) { log.AppendLine("LANG 실패 " + e.Message); } }
+                                log.AppendLine("LANG " + LocalizationManager.CurrentLanguage + " " + LocalizationManager.CurrentLanguageCode + " ko=" + Main.IsKorean); break;
+                            }
                         case "recipeinfo":
                         {
                             // recipeinfo [이름...] : 제작 분류·하위 분류·순서. 이름 없으면 Other·Tools 분류 전체를 하위 분류별로
@@ -8570,6 +8585,47 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             return t.w * k;
         }
         static float Txt(string s, float x, float cy, float px, Color c, float ax) { return Txt(s, x, cy, px, c, ax, false); }
+        // 2026-12-12: 한국어가 아닌 게임 언어(독일어·러시아어·중국어 등)에서는 원래 게임 재료 이름이 그 언어로 와서 도감 글자판(한글+영문)에 없는 글자가 빠짐 -> 영어 이름으로, 그래도 없는 글자가 있으면 아이템 코드 이름으로
+        static readonly Dictionary<Item_Base, string> ingNameCache = new Dictionary<Item_Base, string>(); static string ingNameLang = "";
+        static string IngName(Item_Base x)
+        {
+            if (x == null) return "";
+            string n = x.settings_Inventory.DisplayName;
+            if (Main.IsKorean) return n;
+            string lc = ""; try { lc = LocalizationManager.CurrentLanguageCode ?? ""; } catch { }
+            if (lc != ingNameLang) { ingNameCache.Clear(); ingNameLang = lc; }
+            string cached; if (ingNameCache.TryGetValue(x, out cached)) return cached;
+            string[] nm;
+            if (Main.Names.TryGetValue(x, out nm) && !string.IsNullOrEmpty(nm[1])) n = nm[1];
+            else
+            {
+                try { var t = LocalizationManager.GetTranslation(x.settings_Inventory.LocalizationTerm, true, 0, true, false, null, "English"); if (!string.IsNullOrEmpty(t)) n = t.Split('@')[0]; } catch { }
+            }
+            if (LoadFont() && (string.IsNullOrEmpty(n) || n.Any(ch => ch != ' ' && !gl.ContainsKey(ch))))
+                n = x.UniqueName.Replace("Placeable_", "").Replace('_', ' ');
+            ingNameCache[x] = n; return n;
+        }
+        // 2026-12-12 langcheck: 지금 언어로 도감 글자가 얼마나 줄어드는지(카드 이름·상세 제목·재료 이름). 한국어 최소(카드 11.5, 제목 24)와 비교용
+        public static string FitReport()
+        {
+            if (!LoadFont()) return "FIT 글자판 없음";
+            var sb = new StringBuilder(); float minCard = 99f, minTitle = 99f, minIng = 99f; int small = 0;
+            foreach (var d in Data.Dishes)
+            {
+                string nm = L(d.ko, d.en); float fs = nm.Length > 7 ? 11.5f : 13.5f;
+                float card = Fit(nm, fs, CW - 12f, 1f), title = Fit(nm, 34f, 164f, 1f);
+                minCard = Mathf.Min(minCard, card); minTitle = Mathf.Min(minTitle, title);
+                if (card < 10.5f || title < 20f) { small++; sb.AppendLine("FIT_DISH " + d.id + " '" + nm + "' 카드 " + card.ToString("F1") + " 제목 " + title.ToString("F1")); }
+                foreach (var c in d.cost) foreach (var tk in c[0].Split('|'))
+                {
+                    Item_Base x = null; if (tk.StartsWith("KK:")) Main.newItems.TryGetValue(tk.Substring(3), out x); else x = Main.V(tk);
+                    string inm = x != null ? IngName(x) : tk; float ip = Fit(inm, 15f, 80f, 1f); minIng = Mathf.Min(minIng, ip);
+                    if (ip < 10.5f) { small++; sb.AppendLine("FIT_ING " + d.id + " '" + inm + "' " + ip.ToString("F1")); }
+                }
+            }
+            sb.AppendLine("FIT 최소 카드 " + minCard.ToString("F1") + " 제목 " + minTitle.ToString("F1") + " 재료 " + minIng.ToString("F1") + " 작은것 " + small);
+            return sb.ToString();
+        }
         // 폭에 맞춰 글자 크기 줄이기
         static float Fit(string s, float px, float maxW, float minPx) { float w = TxtW(s, px); if (w <= maxW || w <= 0f) return px; return Mathf.Max(minPx, px * maxW / w); }
         static List<string> DescLines(string desc, float px, float w)
@@ -9130,7 +9186,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 foreach (var tk in c[0].Split('|'))
                 {
                     Item_Base x = null; if (tk.StartsWith("KK:")) Main.newItems.TryGetValue(tk.Substring(3), out x); else x = Main.V(tk);
-                    g.Add(new IngRow { sp = x != null ? x.settings_Inventory.Sprite : null, name = x != null ? x.settings_Inventory.DisplayName : tk });
+                    g.Add(new IngRow { sp = x != null ? x.settings_Inventory.Sprite : null, name = x != null ? IngName(x) : tk });
                 }
                 groups.Add(g); qty.Add("x" + c[1]);
             }

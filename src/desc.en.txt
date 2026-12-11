@@ -41,15 +41,15 @@ garlicshrimp=Shrimp sizzled in garlic butter.
 tunasteak=A thick tuna steak grilled with garlic and potatoes.
 
 # Ingredients and seeds
-squid=Ingredient. Sometimes caught while fishing without bait. Grill it, or use it in Spicy Stir-fried Squid and Seafood Pancake.
-shrimp=Ingredient. Sometimes caught while fishing without bait. Grill it, or use it in Shrimp Fried Rice, Seafood Pancake and Garlic Butter Shrimp.
+squid=Ingredient. Sometimes caught while fishing without bait. Grill it, or use it in Spicy Squid and Seafood Pancake.
+shrimp=Ingredient. Sometimes caught while fishing without bait. Grill it, or use it in Shrimp Fried Rice, Seafood Pancake and Garlic Shrimp.
 octopus=Ingredient. Rarely caught while fishing without bait. Grill it, or use it in Boiled Octopus.
 tuna=Ingredient. Rarely caught, only with the metal fishing rod and no bait. Grill it whole on the advanced grill, or use it in Tuna Gimbap and Tuna Steak.
 rice=Ingredient. Found in floating barrels, or grown from rice seeds. Used in Curry Rice, Tuna Gimbap, Rice Ball and Shrimp Fried Rice.
-flour=Ingredient. Found in floating barrels. Used in Seafood Pancake and Hand-torn Noodle Soup.
+flour=Ingredient. Found in floating barrels. Used in Seafood Pancake and Sujebi Soup.
 laver=Ingredient. Dried seaweed sheets made from 3 Sea Vines (crafting menu). Used in Tuna Gimbap and Rice Ball.
-garlic=Ingredient. Grown on a crop plot. Used in Kimchi Stew, Hand-torn Noodle Soup, Garlic Butter Shrimp and Tuna Steak.
-onion=Ingredient. Grown on a crop plot. Used in Spicy Stir-fried Squid and Shrimp Fried Rice.
+garlic=Ingredient. Grown on a crop plot. Used in Kimchi Stew, Sujebi Soup, Garlic Shrimp and Tuna Steak.
+onion=Ingredient. Grown on a crop plot. Used in Spicy Squid and Shrimp Fried Rice.
 cabbage=Ingredient. Grown on a crop plot. Used in Kimchi Stew.
 seed_garlic=Seed. Plant it on a crop plot to grow garlic. Sometimes found in floating barrels; harvesting grown garlic gives seeds back.
 seed_onion=Seed. Plant it on a crop plot to grow onions. Sometimes found in floating barrels; harvesting grown onions gives seeds back.

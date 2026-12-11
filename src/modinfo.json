@@ -2,7 +2,7 @@
   "name": "Raft More Foods",
   "slug": "raft-more-foods",
   "author": "ge-onu",
-  "description": "뗏목 위 식탁을 넓혀 주는 요리 모드예요. 한식 위주 요리 57종과 새 재료를 더하고, 밭에서 기르고(농사) 바다에서 잡고(통발) 수첩(T)의 요리 도감에 모을 수 있어요. 모드 요리는 한 번 만들면 2인분이에요. 함께 플레이하면 모두 같은 버전을 설치해야 해요.",
+  "description": "57 new dishes, mostly Korean home cooking, plus farming, a fish trap and a cookbook.\n한식 위주 요리 57종과 농사, 통발, 요리 도감을 더해요.",
   "version": "0.11.1",
   "license": "MIT",
   "icon": "icon.png",
