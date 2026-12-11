@@ -10,5 +10,6 @@
   "gameVersion": "1.0",
   "requiredByAllPlayers": true,
   "isModPermanent": false,
-  "excludedFiles": []
+  "excludedFiles": [],
+  "updateUrl": "https://raw.githubusercontent.com/ge-onu/raft-more-foods/main/extras/solar-battery/version.txt"
 }
