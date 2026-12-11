@@ -3,7 +3,7 @@
   "slug": "advanced-solar-battery",
   "author": "ge-onu",
   "description": "A Solar Battery that charges itself in daylight and an Infinite Power Battery that never runs down.\n낮에 스스로 충전되는 태양광 배터리와 닳지 않는 무한 동력 배터리를 더해요.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "license": "MIT",
   "icon": "icon.png",
   "banner": "banner.jpg",
