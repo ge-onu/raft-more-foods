@@ -3,6 +3,7 @@ using HMLLibrary;
 using RaftModLoader;
 using I2.Loc;
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
@@ -16,6 +17,40 @@ using Random = UnityEngine.Random;
 // 충전은 방장만 계산하고, 원래 게임의 배터리 갱신 메시지로 손님에게 전달됨(풍력발전기와 같은 방식).
 namespace AdvancedSolarBattery
 {
+    // 모드 로더는 자동 시작 모드들을 동시에 컴파일함. 다른 모드가 아직 컴파일 중일 때 게임 코드를 패치하면 로더(Mono)가 가끔 통째로 꺼짐
+    // (2026-12-13 켜기 시험: 먼저 뜬 모드가 패치하는 동안 다른 모드 컴파일이 돌면 8번 중 3~4번 꺼짐).
+    // 그래서 다른 자동 시작 모드가 다 뜰 때까지(최대 30초) 기다렸다가 원래 시작을 그대로 실행함. 기능·순서는 같고 시작 시점만 늦어짐
+    static class AsbLoadWait
+    {
+        public static IEnumerator Wait(Mod self)
+        {
+            float until = Time.realtimeSinceStartup + 30f, calm = 0f, t0 = Time.realtimeSinceStartup; bool waited = false;
+            while (Time.realtimeSinceStartup < until)
+            {
+                if (OthersLoading(self)) { calm = 0f; waited = true; }
+                else { calm += Time.unscaledDeltaTime; if (calm >= 0.5f) break; }
+                yield return null;
+            }
+            if (waited) Debug.Log("[ASB] 다른 모드가 다 뜰 때까지 기다림: " + (Time.realtimeSinceStartup - t0).ToString("0.0") + "초");
+        }
+        static bool OthersLoading(Mod self)
+        {
+            try
+            {
+                var start = ModManagerPage.OnStartUserPermanentMods != null ? ModManagerPage.OnStartUserPermanentMods.list : null;
+                foreach (var md in ModManagerPage.modList)
+                {
+                    if (md == null || md.modinfo == null || (self != null && md.modinfo.mainClass == self)) continue;
+                    var st = md.modinfo.modState;
+                    if (st == ModInfo.ModStateEnum.compiling) return true;
+                    if (st == ModInfo.ModStateEnum.idle && md.modinfo.modFile != null
+                        && ((start != null && start.Contains(md.modinfo.modFile.Name.ToLower())) || (md.jsonmodinfo != null && md.jsonmodinfo.isModPermanent))) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+    }
     public class Main : Mod
     {
 
@@ -121,7 +156,14 @@ namespace AdvancedSolarBattery
                 throw new ModLoadException("메인 메뉴에서만 불러올 수 있어요 (Mod must be loaded on the main menu)");
         }
 
-        public void Start()
+        // 0.2.2: 다른 자동 시작 모드가 다 뜬 뒤에 시작 (AsbLoadWait 설명 참고)
+        public IEnumerator Start()
+        {
+            yield return StartCoroutine(AsbLoadWait.Wait(this));
+            StartNow();
+        }
+
+        void StartNow()
         {
             instance = this;
             try { StartCoroutine(AsbAutoUpdate.Run(version)); } catch (Exception e) { Debug.LogWarning("[ASB] 업데이트 확인 시작 실패: " + e.Message); }
