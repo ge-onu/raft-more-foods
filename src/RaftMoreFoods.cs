@@ -491,9 +491,26 @@ namespace RaftMoreFoods
         void PatchEach()
         {
             harmony = new Harmony("com.geonu.raftmorefoods");
+            // 0.11.2: 다른 모드가 이미 고친 함수를 다시 패치할 때 하모니가 불러온 어셈블리를 모두 훑는데, 그때 게임이 가끔 꺼짐(12/01·12/03·12/04·12/13 기록).
+            // 어느 곳이었는지 알 수 있게 그런 곳만 패치 직전에 기록함
+            var already = new HashSet<System.Reflection.MethodBase>();
+            try { foreach (var m in Harmony.GetAllPatchedMethods()) already.Add(m); } catch { }
             foreach (var t in typeof(Main).Assembly.GetTypes())
             {
-                if (t.GetCustomAttributes(typeof(HarmonyPatch), true).Length == 0) continue;
+                var attrs = t.GetCustomAttributes(typeof(HarmonyPatch), true);
+                if (attrs.Length == 0) continue;
+                try
+                {
+                    Type dt = null; string mn = null; Type[] at = null;
+                    foreach (HarmonyPatch a in attrs) { if (a.info.declaringType != null) dt = a.info.declaringType; if (a.info.methodName != null) mn = a.info.methodName; if (a.info.argumentTypes != null) at = a.info.argumentTypes; }
+                    var target = dt != null && mn != null ? AccessTools.Method(dt, mn, at) : null;
+                    if (target != null && already.Contains(target))
+                    {
+                        var pi = Harmony.GetPatchInfo(target);
+                        Debug.Log("[RaftMoreFoods] 다른 모드도 고친 곳 패치: " + dt.Name + "." + mn + " (" + (pi != null ? string.Join(", ", pi.Owners.ToArray()) : "?") + ")");
+                    }
+                }
+                catch { }
                 try { harmony.CreateClassProcessor(t).Patch(); }
                 catch (Exception e) { RmfSafe.Report("patch " + t.Name, e); }
             }
@@ -2176,6 +2193,13 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
 
         // 아이템 보호: 모드가 켜진 채 월드를 열 때마다 마지막 저장본(-Latest)을 RMF_backups 에 따로 복사 (월드별 최근 10개 유지)
         // 모드 없이(원래 게임으로) 같은 월드를 열고 저장하면 모드 아이템이 빠진 채 저장되므로, 그때 이 백업으로 되돌릴 수 있음
+        // 0.11.2: 나무통 보상 (원래 Pickup.AddItemToInventory 패치와 같은 시점에 모드 로더가 불러 줌)
+        public override void LocalPlayerEvent_PickupItem(PickupItem item)
+        {
+            try { var p = RAPI.GetLocalPlayer(); Patch_BarrelLoot.Apply(item, p != null ? p.Inventory : null); }
+            catch (Exception e) { RmfSafe.Report("LocalPlayerEvent_PickupItem", e); }
+        }
+
         public override void WorldEvent_WorldLoaded()
         {
             try { BackupWorld(); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 월드 백업 실패: " + e.Message); }
@@ -10403,10 +10427,11 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     }
 
     // 떠다니는 나무통: 쌀, 밀가루, 씨앗, 레시피 종이
-    [HarmonyPatch(typeof(Pickup), "AddItemToInventory")]
+    // 0.11.2: Pickup.AddItemToInventory는 모드 로더도 패치하는 곳이라, 같은 곳을 다시 패치하다 게임 시작 때 가끔 꺼지는 일을 피하려고
+    // 하모니 패치 대신 모드 로더가 그 자리에서 불러 주는 줍기 알림(LocalPlayerEvent_PickupItem)으로 받음. 부르는 시점·대상(내 캐릭터)은 같음
     static class Patch_BarrelLoot
     {
-        static void Postfix(PickupItem item, PlayerInventory ___playerInventory)
+        internal static void Apply(PickupItem item, PlayerInventory ___playerInventory)
         {
             try
             {

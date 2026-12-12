@@ -958,15 +958,17 @@ namespace AdvancedSolarBattery
     class ModLoadException : Exception { public ModLoadException(string message) : base(message) { } }
 
     // 손에 든 모습: 원래 고급 배터리 손 모델을 복제하고 판을 얹음
-    [HarmonyPatch(typeof(Network_Player), "Start")]
+    // 0.2.2: Network_Player.Start는 Raft More Foods도 패치하는 곳이라, 같은 곳을 두 모드가 패치하다 게임 시작 때 가끔 꺼지는 일을 피하려고
+    // 손 아이템 연결표(connectionDictionary)를 만드는 UseItemController.Awake 바로 뒤로 옮김. 목록과 연결표에 둘 다 넣으므로 결과는 같음
+    [HarmonyPatch(typeof(UseItemController), "Awake")]
     static class Patch_Held
     {
-        static void Prefix(Network_Player __instance)
+        static void Postfix(UseItemController __instance)
         {
             try
             {
                 if (Main.item == null || Main.baseBattery == null) return;
-                var controller = __instance.PlayerItemManager.useItemController;
+                var controller = __instance;
                 if (controller.allConnections.Any(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == Main.ItemIndex)) return;
                 var src = controller.allConnections.FirstOrDefault(c => c.inventoryItem != null && c.inventoryItem.UniqueIndex == Main.baseBattery.UniqueIndex);
                 if (src == null || src.obj == null) { Debug.LogWarning("[ASB] 고급 배터리 손 모델 없음"); return; }
