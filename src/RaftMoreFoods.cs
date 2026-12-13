@@ -3858,6 +3858,21 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public static readonly Dictionary<string, float> GrillYaw = new Dictionary<string, float>();
         public static readonly Dictionary<string, Vector3> GrillRot = new Dictionary<string, Vector3>(), GrillPos = new Dictionary<string, Vector3>(), SlotPos = new Dictionary<string, Vector3>();
         public static readonly List<KeyValuePair<GameObject, string>> GrillModels = new List<KeyValuePair<GameObject, string>>();
+        // 석쇠가 없어지면 그 모델 기록과 새로 만든 메시를 지움(전에는 쌓이기만 해서 오래 할수록 목록 검사가 느려지고 메모리가 늘었음)
+        public static void ForgetGrill(GameObject root)
+        {
+            try
+            {
+                GrillModels.RemoveAll(x => x.Key == null || x.Key == root);
+                foreach (var mf in root.GetComponentsInChildren<MeshFilter>(true))
+                {
+                    if (mf == null) continue;
+                    if (mf.sharedMesh != null && mf.sharedMesh.name.EndsWith("_fit") && originalMesh.ContainsKey(mf)) Object.Destroy(mf.sharedMesh);
+                    originalMesh.Remove(mf); originalMats.Remove(mf);
+                }
+            }
+            catch { }
+        }
         public static void ApplyGrill(GameObject root, string id)
         {
             float m; if (!GrillScale.TryGetValue(id, out m)) m = 1f;
@@ -5234,6 +5249,15 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                     int nk = 0; foreach (var g in Object.FindObjectsOfType<Seagull>()) { try { NetworkIDManager.SendIDBehaviourDead(g.ObjectIndex, typeof(Seagull)); nk++; } catch { Object.Destroy(g.gameObject); } }
                                     log.AppendLine("GULLTRAP 갈매기 없앰 " + nk);
                                 }
+                                else if (sub == "drift" && a.Length > 2)
+                                {
+                                    // gulltrap drift <m/s> [초] : 닻을 잠시 풀고 뗏목을 앞으로 밀어 움직이는 뗏목에서 덫을 점검(시간이 지나면 닻 복구)
+                                    RmfGullTrap.DriftSpeed = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture);
+                                    RmfGullTrap.DriftUntil = Time.time + (a.Length > 3 ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 60f);
+                                    RmfGullTrap.DriftAngle = a.Length > 4 ? float.Parse(a[4], System.Globalization.CultureInfo.InvariantCulture) : 0f; // 덫 정면 기준 각도(0=덫 정면 쪽, 90=오른쪽, 180=뒤)
+                                    RmfGullTrap.DriftSpin = a.Length > 5 ? float.Parse(a[5], System.Globalization.CultureInfo.InvariantCulture) : 0f; // 초당 회전(도)
+                                    log.AppendLine("GULLTRAP 뗏목 밀기 " + RmfGullTrap.DriftSpeed + "m/s 각도 " + RmfGullTrap.DriftAngle + " 회전 " + RmfGullTrap.DriftSpin + "도/초");
+                                }
                                 else if (sub == "cmd") log.AppendLine("GULLTRAP rmf_gull: " + Main.CmdGull(a.Skip(2).ToArray())); // 콘솔 명령 rmf_gull 점검
                                 else if (sub == "shrink" && a.Length > 2) { RmfGullTrap.GullDoorScale = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); log.AppendLine("GULLTRAP 문 지날 때 배율 " + RmfGullTrap.GullDoorScale); }
                                 else if (sub == "pose" && a.Length > 2) { RmfGullTrap.NestPose = a[2] == "nest"; log.AppendLine("GULLTRAP 웅크리기 " + RmfGullTrap.NestPose); }
@@ -5457,6 +5481,46 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                 log.AppendLine("PLACE " + (nb2 != null ? nb2.name + " " + nb2.transform.position.ToString("F2") : "실패"));
                                 wait = 1f; break;
                             }
+                        case "grillbench":
+                        {
+                            // grillbench [횟수] : 석쇠(그릴)를 놓고 치우기를 반복하며 시간을 잼 + 예전 방식(생길 때 해산물 모델 모두 맞춤) 비용을 같은 석쇠에서 따로 잼(점검용)
+                            int nb = a.Length > 1 ? int.Parse(a[1]) : 5;
+                            var fndB = Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName.StartsWith("Block_Foundation")).OrderBy(b => (b.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                            if (fndB == null) { log.AppendLine("GRILLBENCH 파운데이션 없음"); break; }
+                            var protos = Resources.FindObjectsOfTypeAll<Block>().Where(b => !b.gameObject.scene.IsValid() && b.buildableItem != null && b.GetComponentInChildren<CookingSlot>(true) != null).GroupBy(b => b.buildableItem.UniqueName).Select(g => g.First().buildableItem).ToList();
+                            log.AppendLine("GRILLBENCH 석쇠 있는 블록: " + string.Join(", ", protos.Select(x => x.UniqueName).ToArray()));
+                            var fcolB = fndB.GetComponentInChildren<Collider>(); var ptopB = fcolB.bounds.center; ptopB.y = fcolB.bounds.max.y;
+                            var pivB = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                            foreach (var gi in protos)
+                            {
+                                var placeMs = new List<double>(); var removeMs = new List<double>(); double oldMs = 0, firstShowMs = 0; int lazyN = 0;
+                                int gm0 = Models.GrillModels.Count;
+                                for (int k = 0; k < nb; k++)
+                                {
+                                    var sw = System.Diagnostics.Stopwatch.StartNew();
+                                    var blk = player.BlockCreator.CreateBlockCheat(gi, pivB.InverseTransformPoint(ptopB + Vector3.up * 0.02f), Vector3.zero, DPS.Default, -1);
+                                    sw.Stop(); placeMs.Add(sw.Elapsed.TotalMilliseconds);
+                                    if (blk == null) { log.AppendLine("GRILLBENCH " + gi.UniqueName + " 놓기 실패"); break; }
+                                    var lz = blk.GetComponentsInChildren<RmfGrillLazy>(true);
+                                    if (k == 0)
+                                    {
+                                        lazyN = lz.Length;
+                                        // 처음 보일 때 비용: 칸 하나의 새우만 켜 봄(실제로 재료를 올린 것과 같음)
+                                        var one = lz.FirstOrDefault(); if (one != null) { var sw3 = System.Diagnostics.Stopwatch.StartNew(); one.gameObject.SetActive(true); sw3.Stop(); firstShowMs = sw3.Elapsed.TotalMilliseconds; one.gameObject.SetActive(false); }
+                                        // 예전 방식 비용: 생기자마자 모든 칸·모든 해산물 모델을 맞춤
+                                        var sw2 = System.Diagnostics.Stopwatch.StartNew();
+                                        foreach (var z in lz) { try { Models.ApplyGrill(z.gameObject, z.id); } catch { } }
+                                        sw2.Stop(); oldMs = sw2.Elapsed.TotalMilliseconds;
+                                        foreach (var z in lz) Models.ForgetGrill(z.gameObject);
+                                    }
+                                    var sw4 = System.Diagnostics.Stopwatch.StartNew();
+                                    try { BlockCreator.RemoveBlock(blk, player, true); } catch { Object.Destroy(blk.gameObject); }
+                                    sw4.Stop(); removeMs.Add(sw4.Elapsed.TotalMilliseconds);
+                                }
+                                log.AppendLine("GRILLBENCH " + gi.UniqueName + " 지연칸 " + lazyN + "개 | 놓기 ms " + string.Join("/", placeMs.Select(x => x.ToString("F0")).ToArray()) + " | 치우기 ms " + string.Join("/", removeMs.Select(x => x.ToString("F0")).ToArray()) + " | 처음 보일 때(1개) " + firstShowMs.ToString("F0") + "ms | 예전 방식이면 놓을 때마다 +" + oldMs.ToString("F0") + "ms | 모델 목록 " + gm0 + "->" + Models.GrillModels.Count);
+                            }
+                            wait = 1.5f; break;
+                        }
                         case "rodlist":
                 {
                     // 다이아·금속 낚싯대 복제본 전부: 경로, 층, 렌더러 종류·메시·크기·켜짐
@@ -7399,13 +7463,28 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 // 0.7.35: 연결을 먼저 넣은 뒤 모양을 맞춤. 전에는 연결이 없을 때 맞춰서 큰 재료(문어·참치)가 작은 재료로 취급돼
                 // 한 칸(고등어 자리)에 붙어 한쪽으로 치우쳤음. 개발 PC에서는 설정 다시 읽기 때 고쳐져서 안 보였음
                 ___itemConnections.Add(new CookItemConnection() { name = pair.Value.UniqueName, cookableItem = pair.Value, rawItem = raw, cookedItem = cooked });
-                if (raw != null) try { Models.ApplyGrill(raw, rawId); } catch { }
-                if (cooked != null) try { Models.ApplyGrill(cooked, "grilled_" + rawId); } catch { }
+                // 2026-12-14: 석쇠가 생길 때마다(설치, 손에 든 미리보기) 칸마다 해산물 모델을 모두 맞추느라 게임이 잠깐 멈췄음.
+                // 이제 그 재료가 실제로 석쇠에 올라가 처음 보일 때 한 번만 맞춤(미리보기 석쇠는 아예 안 맞춤)
+                RmfGrillLazy.Hook(raw, rawId);
+                RmfGrillLazy.Hook(cooked, "grilled_" + rawId);
                 Grill.Added++;
             }
             }
             catch (Exception e) { RmfSafe.Report("Patch_GrillSlot.Prefix", e); }
         }
+    }
+
+    public class RmfGrillLazy : MonoBehaviour
+    {
+        public string id; bool done;
+        public static void Hook(GameObject go, string id)
+        {
+            if (go == null) return;
+            go.SetActive(false); // 게임의 CookingSlot.Awake도 어차피 모두 끔(DisableItems)
+            go.AddComponent<RmfGrillLazy>().id = id;
+        }
+        void OnEnable() { if (done) return; done = true; try { Models.ApplyGrill(gameObject, id); } catch (Exception e) { RmfSafe.Report("RmfGrillLazy", e); } }
+        void OnDestroy() { if (done) Models.ForgetGrill(gameObject); }
     }
 
     // 레시피 종이: 원래 게임 레시피가 나오는 드롭 표(나무통·섬·버려진 뗏목 상자)에 같은 가중치로 섞음.
@@ -7996,7 +8075,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public Vector3 StepSurf { get { return transform.TransformPoint(StepLocal); } }
         public Vector3 SillSurf { get { return transform.TransformPoint(RootLocal + M(0f, SillY, 0.36f) * Scale); } }
         public Vector3 InnerSurf { get { return transform.TransformPoint(InnerLocal); } }
-        int wp; Vector3 walkBase; float closeVel;
+        int wp; Vector3 walkLocal, flyLocal; bool flyInit; float closeVel; // walkLocal: 덫 기준 좌표(뗏목이 움직여도 따라감)
         static void ApplyPose(Seagull s, int stage)
         {
             if (PoseMode == 0) return;
@@ -8038,6 +8117,30 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         // 착지 동작(Land, 원래 2초)을 빨리 틀어 날개를 곧 접게 함
         public static float LandAnimSpeed = 2.2f;
+        public static float WalkTimeout = 20f, LostDist = 4f;
+        // 점검용(gulltrap drift): 움직이는 뗏목 흉내
+        public static float DriftSpeed, DriftAngle, DriftSpin, DriftUntil = -1f; static int driftFrame = -1, driftSavedAnchors = -1, driftFix = 0; static bool driftAlways;
+        static void Drift()
+        {
+            if (DriftUntil < 0f || driftFrame == Time.frameCount) return; driftFrame = Time.frameCount;
+            var raft = ComponentManager<Raft>.Value; if (raft == null) return;
+            var body = Traverse.Create(raft).Field("body").GetValue<Rigidbody>();
+            var rsv = GameModeValueManager.GetCurrentGameModeValue().raftSpecificVariables;
+            if (Time.time > DriftUntil)
+            {
+                DriftUntil = -1f; if (body != null) { body.velocity = Vector3.zero; body.angularVelocity = Vector3.zero; }
+                if (driftSavedAnchors > 0) Traverse.Create(raft).Field("_anchorCount").SetValue(driftSavedAnchors); driftSavedAnchors = -1;
+                if (driftFix == 1) rsv.isRaftAlwaysAnchored = driftAlways; driftFix = 0;
+                Debug.Log("[RaftMoreFoods] 갈매기 덫 점검: 뗏목 밀기 끝 " + raft.transform.position.ToString("F1")); return;
+            }
+            // 시험 월드는 뗏목이 늘 고정(isRaftAlwaysAnchored)이라 물리 몸통만 움직였음 -> 밀기 동안 잠시 끔(끝나면 되돌림)
+            if (driftFix == 0) { driftAlways = rsv.isRaftAlwaysAnchored; rsv.isRaftAlwaysAnchored = false; driftFix = 1; }
+            if (driftSavedAnchors < 0) { driftSavedAnchors = raft.AnchorCount; Traverse.Create(raft).Field("_anchorCount").SetValue(0); }
+            var trap = All.FirstOrDefault(x => x != null);
+            var fwd = trap != null ? Vector3.ProjectOnPlane(trap.transform.forward, Vector3.up).normalized : Vector3.forward;
+            var dirv = Quaternion.Euler(0f, DriftAngle, 0f) * fwd;
+            if (body != null) { var v = body.velocity; v.x = dirv.x * DriftSpeed; v.z = dirv.z * DriftSpeed; body.velocity = v; body.angularVelocity = new Vector3(0f, DriftSpin * Mathf.Deg2Rad, 0f); }
+        }
         static void LandSpeed(Seagull s)
         {
             try { bool land = false; foreach (var c in s.anim.GetCurrentAnimatorClipInfo(0)) if (c.weight > 0.4f && c.clip != null && c.clip.name.Contains("Land")) land = true; s.anim.speed = land ? LandAnimSpeed : 1f; } catch { }
@@ -8192,7 +8295,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             try
             {
                 if (!Placed) return;
-                if (Raft_Network.IsHost) { PendingCall(); Redirect(); }
+                if (Raft_Network.IsHost) { PendingCall(); Redirect(); Drift(); }
                 if (root == null) Init();
                 if (root == null) return;
                 // 방장·손님 모두: 안쪽에 갈매기가 있으면 문을 닫아 둠(갈매기가 사라진 뒤 CloseTime 동안 닫힘)
@@ -8232,7 +8335,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 // 문이 다 닫힌 뒤에만 안 보이게(들어가는 모습은 그대로 보임)
                 Shape(g, inBox ? GullDoorScale : Mathf.Lerp(GullDoorScale, 1f, k), !(inBox && lift < 0.05f));
                 shaped[g] = this;
-                if (settled) inside = true;
+                // 방장은 이 덫이 부른 갈매기만 
             }
             return inside;
         }
@@ -8305,13 +8408,16 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             if (!Raft_Network.IsHost || !Main.Feature("v012") || s == null || claims.ContainsKey(s)) return false;
             if (!force && !Traverse.Create(s).Field("reachedAltitude").GetValue<bool>()) return false;
             if (s.currentState != SeagullState.Hover) return false;
+            // 2026-12-14 점검: 갓 나온 갈매기는 2초 뒤(LateStart)에 맴돌 자리(pointToFollow)를 정함. 그 전에 부르면 게임의 상태 전환(CancelInvoke)이 그 예약을 지워서,
+            // 나중에 놓아주면 맴돌 자리가 없어 허공에 영영 멈춤(잡히지도 떠나지도 않아 갈매기 2마리 상한을 차지). 자리가 정해진 뒤에만 부름
+            if (!HasPoint(s)) return false;
             var t = All.Where(x => x != null && x.Available(s)).OrderBy(x => (x.transform.position - s.transform.position).sqrMagnitude).FirstOrDefault();
             if (t == null) return false;
             if (t.target == null) { var g = new GameObject("RMF_GTTarget"); g.transform.SetParent(t.transform, false); t.target = g.transform; }
             t.target.localPosition = StepLocal;
             if (s.targetScarecrow != null) s.targetScarecrow.Occupied = false;
             s.targetCropplot = null; s.targetScarecrow = null; s.currentNest = null; s.targetPoint = t.target;
-            claims[s] = t; t.claimed = s; t.stage = 0; t.stageT = 0f;
+            claims[s] = t; t.claimed = s; t.stage = 0; t.stageT = 0f; t.flyInit = false;
             s.SwitchState(SeagullState.Dive);
             Debug.Log("[RaftMoreFoods] 갈매기 덫: 갈매기를 불러옴 " + t.transform.position.ToString("F1"));
             return true;
@@ -8325,7 +8431,12 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             t.stageT += Time.deltaTime;
             var tgt = t.stage == 0 ? t.HighPos : t.StepSurf + Vector3.up * (LandFrom + Foot(s)); // 발판 조금 위까지 날아옴(날개가 발판 아래로 파고들지 않게)
             var p = s.transform.position; var dir = tgt - p;
-            s.transform.position = Vector3.MoveTowards(p, tgt, (t.stage == 0 ? 7f : DescendSpeed) * Time.deltaTime);
+            // 2026-12-14 사용자 지적(뗏목이 움직이면 갈매기가 허공에 멈춰 멀어짐): 덫 기준 좌표에서 다가가게 함
+            // 갈매기 부모(raftFollowParent)가 덫과 다르게 움직여도 상관없게, 덫 기준 위치를 직접 기억해서 옮김
+            if (!t.flyInit) { t.flyLocal = t.transform.InverseTransformPoint(p); t.flyInit = true; }
+            float fsc = Mathf.Max(1e-4f, Mathf.Abs(t.transform.lossyScale.x));
+            t.flyLocal = Vector3.MoveTowards(t.flyLocal, t.transform.InverseTransformPoint(tgt), (t.stage == 0 ? 7f : DescendSpeed) * Time.deltaTime / fsc);
+            s.transform.position = t.transform.TransformPoint(t.flyLocal);
             var look = t.stage == 0 ? dir : t.Into;
             if (look.sqrMagnitude > 0.0001f) s.transform.rotation = Quaternion.Slerp(s.transform.rotation, Quaternion.LookRotation(look.normalized), Time.deltaTime * 5f);
             if (t.stage == 0 && dir.magnitude < 2.5f) ApplyPose(s, 1); // 2026-12-14 사용자 지적(날개 편 채 한참 멈춤): 덫 앞에 오기 전부터 착지 동작을 켬(동작이 바뀌는 데 약 1초 걸림)
@@ -8355,6 +8466,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 if (PlayerNear(s, s.transform.position)) { Debug.Log("[RaftMoreFoods] 갈매기 덫: 사람이 가까워 날아감"); t.Release(true); return true; }
             }
             if (t.stage >= 2) ApplyPose(s, t.stage);
+            // 안전장치: 앉은 뒤 덫 발판에서 LostDist 넘게 떨어지면(어떤 이유로든 못 따라감) 놓아줘서 원래대로 날아가게 함
+            if ((s.transform.position - t.StepSurf).magnitude > LostDist) { Debug.Log("[RaftMoreFoods] 갈매기 덫: 덫에서 멀어져 놓아줌"); t.Release(true); return true; }
             LandSpeed(s);
             // 2026-12-14 사용자 지적: 입구보다 낮게 들어감 -> 갈매기 실제 모양(뼈대로 구운 메시)의 가장 낮은 점을 재서 발이 발판·문턱·바닥에 닿게 올림
             float foot = Foot(s);
@@ -8364,18 +8477,23 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 float k = Mathf.Clamp01(t.stageT / Mathf.Max(0.05f, LandTime));
                 s.transform.position = t.StepSurf + Vector3.up * (foot + LandFrom * (1f - Mathf.SmoothStep(0f, 1f, k)));
                 bool folded = Folded(s) && Width(s) < 0.45f && t.stageT > LandTime;
-                if ((folded && t.stageT > SettleMin) || t.stageT > SettleTime) { t.stage = 3; t.stageT = 0f; t.wp = 0; t.walkBase = t.StepSurf; } // 날개를 다 접고 나서(최대 SettleTime 초) 걸어 들어감
+                if ((folded && t.stageT > SettleMin) || t.stageT > SettleTime) { t.stage = 3; t.stageT = 0f; t.wp = 0; t.walkLocal = t.transform.InverseTransformPoint(t.StepSurf); } // 날개를 다 접고 나서(최대 SettleTime 초) 걸어 들어감
             }
             else if (t.stage == 3)
             {
                 // 걸어 들어감: 0 문턱 바로 앞(문턱 높이로 올라섬) -> 1 문턱 위 -> 2 안쪽(둥지). 걸음마다 살짝 통통 튐
                 var sillS = t.SillSurf;
                 Vector3 goal = t.wp == 0 ? sillS - t.Into * 0.10f : t.wp == 1 ? sillS : t.InnerSurf;
-                t.walkBase = Vector3.MoveTowards(t.walkBase, goal, WalkSpeed * Time.deltaTime);
-                bool there = (t.walkBase - goal).magnitude < 0.006f;
+                // 2026-12-14: 예전엔 걷는 자리를 월드 좌표로 기억해서, 뗏목이 초당 0.6m보다 빨리 가면 갈매기가 바다 위에 남아 영영 못 들어감
+                // (잡히지도 날아가지도 않아 갈매기 2마리 상한을 차지 -> 새 갈매기가 안 나옴). 이제 덫 기준 좌표로 걸음
+                float sc = Mathf.Max(1e-4f, Mathf.Abs(t.transform.lossyScale.x));
+                var goalL = t.transform.InverseTransformPoint(goal);
+                t.walkLocal = Vector3.MoveTowards(t.walkLocal, goalL, WalkSpeed * Time.deltaTime / sc);
+                bool there = (t.walkLocal - goalL).magnitude * sc < 0.006f;
                 if (there && t.wp < 2) t.wp++;
                 float hop = Mathf.Abs(Mathf.Sin(t.stageT * Mathf.PI * StepHz)) * StepHop;
-                s.transform.position = t.walkBase + Vector3.up * (foot + hop);
+                s.transform.position = t.transform.TransformPoint(t.walkLocal) + Vector3.up * (foot + hop);
+                if (t.stageT > WalkTimeout) { Debug.Log("[RaftMoreFoods] 갈매기 덫: 들어가다 막혀서 놓아줌"); t.Release(true); return true; }
                 if (there && t.wp == 2) { t.stage = 4; t.stageT = 0f; t.closedUntil = Time.time + CloseTime + CatchDelay; }
             }
             else if (t.stage == 4)
@@ -8411,16 +8529,32 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
 
         public void Release(bool toHover)
         {
-            var s = claimed; claimed = null; stage = 0;
+            var s = claimed; int was = stage; claimed = null; stage = 0;
             if (s == null) return;
             claims.Remove(s);
             try { s.anim.speed = 1f; } catch { }
-            if (toHover && Raft_Network.IsHost) { try { s.SwitchState(SeagullState.Hover); } catch { } }
+            // 2026-12-14 점검: 갈매기는 바라보는 쪽으로 날아감. 발판·문턱에서 덫 안쪽을 보고 있다가 놀라 떠나면 덫 벽을 뚫고 지나가며 문이 닫혔음 -> 덫 반대쪽 위를 보게 돌려 놓음
+            if (was >= 2) { try { s.transform.rotation = Quaternion.LookRotation((-Into + Vector3.up * 0.7f).normalized); } catch { } }
+            if (toHover && Raft_Network.IsHost) { EnsurePoint(s); try { s.SwitchState(SeagullState.Hover); } catch { } }
         }
 
+        static bool HasPoint(Seagull s) { try { return Traverse.Create(s).Field("pointToFollow").GetValue<Transform>() != null; } catch { return true; } }
+        // 맴돌 자리가 없으면 만들어 줌(예전 버전에서 멈춘 갈매기 구제 포함)
+        public static void EnsurePoint(Seagull s)
+        {
+            try
+            {
+                if (s == null || HasPoint(s)) return; var sp = ComponentManager<SeagullParent>.Value; if (sp == null) return;
+                Traverse.Create(s).Field("pointToFollow").SetValue(sp.AddSeagullPoint());
+                Debug.Log("[RaftMoreFoods] 갈매기 덫: 맴돌 자리가 없던 갈매기에게 자리를 만들어 줌");
+            }
+            catch { }
+        }
         public static void OnSwitch(Seagull s, SeagullState ns)
         {
             RmfGullTrap t; if (!claims.TryGetValue(s, out t)) return;
+            // 덫이 부른 갈매기가 게임 쪽 이유로 맴돌기로 돌아갈 때만 자리 확인(갓 나온 갈매기는 게임이 2초 뒤 스스로 정함 -> 여기서 만들면 자리가 하나 더 남음)
+            if (ns == SeagullState.Hover && Raft_Network.IsHost) EnsurePoint(s);
             if (ns == SeagullState.Peck) { s.CancelInvoke("Peck"); return; } // 원래 '쪼기' 예약(10초 뒤 떠남)을 지움
             if (ns == SeagullState.Dive) return;
             claims.Remove(s);
@@ -8458,7 +8592,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     sb.AppendLine("  실제자세(갈매기 기준, 옆x·위y·앞z) 최소=" + mn.ToString("F2") + " 최대=" + mx.ToString("F2") + " 크기=" + (mx - mn).ToString("F2") + " 렌더러배율=" + (g.GetComponentInChildren<SkinnedMeshRenderer>() != null ? g.GetComponentInChildren<SkinnedMeshRenderer>().transform.lossyScale.ToString("F2") : "-"));
                 }
                 catch (Exception e) { sb.AppendLine("  실제자세 재기 실패 " + e.Message); }
-                string an = ""; try { an = " 동작(앉기=" + g.anim.GetBool("Sit") + ",둥지=" + g.anim.GetBool("Nest") + ",비행=" + g.anim.GetBool("FlyingAltitude") + ") 배율=" + g.transform.localScale.x.ToString("F2"); } catch { }
+                string an = HasPoint(g) ? "" : " [맴돌자리 없음]"; try { an += " 동작(앉기=" + g.anim.GetBool("Sit") + ",둥지=" + g.anim.GetBool("Nest") + ",비행=" + g.anim.GetBool("FlyingAltitude") + ") 배율=" + g.transform.localScale.x.ToString("F2"); } catch { }
                 sb.AppendLine("  갈매기" + an + " 상태=" + g.currentState + " 위치=" + g.transform.position.ToString("F2") + " 크기(그림)=" + b.size.ToString("F2") + " 발기준위높이=" + (b.max.y - g.transform.position.y).ToString("F2") + " 밑=" + (b.min.y - g.transform.position.y).ToString("F2") + " 덫=" + (claims.ContainsKey(g) ? "예" : "아니오") + " 밭=" + (g.targetCropplot != null ? "예" : "아니오") + " 허수아비=" + (g.targetScarecrow != null ? "예" : "아니오") + " 덫판단=" + string.Join("/", All.Where(x => x != null).Select(x => x.Why(g)).ToArray()));
             }
             foreach (var t in All) sb.AppendLine("  덫 " + t.transform.position.ToString("F2") + " 상태=" + t.Why(null) + " 단계=" + t.Stage + " 문=" + t.lift.ToString("F2") + " 미끼=" + t.BaitCount() + " 발판=" + t.StepPos.ToString("F2") + " 안=" + t.InnerPos.ToString("F2"));
