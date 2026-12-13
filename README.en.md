@@ -17,7 +17,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 - **More farming**: plant 7 island ingredients such as chili, turmeric and juniper, and crops sometimes finish as a good harvest (+1) or bumper crop (+2).
 - **Cookbook and mastery**: see collected dishes, ingredients and cook counts in the notebook (T). Fill the cookbook for rewards, and earn mastery stamps by cooking a dish again and again.
 - **Fish trap**: place it on a foundation next to the sea, add raw meat as bait, and it catches fish every 3 minutes.
-- **Seagull trap**: built from a bird nest. Put rice seeds in and a seagull walks inside, leaving raw drumsticks and feathers.
+- **Seagull trap**: built from a bird nest. Put rice or rice seeds in and a seagull walks inside, leaving raw drumsticks and feathers.
 - **4 grilled foods**: Grilled Squid, Grilled Shrimp, Grilled Octopus, Grilled Tuna. Put raw seafood on a grill.
 - **57 recipe papers**: one per dish. Place one on a recipe board or a wall to learn that dish.
 - **10 buff dishes** that reuse the game's own buffs: run faster, swim faster, hold breath longer, extra health.
@@ -182,8 +182,8 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 - **Learn:** not known from the start. Research bird nest, plank, nail, rope and scrap at the research table, then learn it there.
 - **Craft:** Crafting menu, Other tab, in the same row as the bird nest. Bird nest ×1, Plank ×4, Nail ×6, Rope ×3, Scrap ×2
 - **Place:** on the raft like a bird nest. The blue house has a perch in front and a door that slides up and down.
-- **Bait and catch:** put rice seeds in the first slot. A seagull flies in, lands on the perch, folds its wings and walks inside. The door shuts and 1 rice seed becomes **2 raw drumsticks and 6 feathers** (the same as killing a seagull). The door opens again after a while.
-- **Priority:** while a trap holds rice seeds, seagulls go to it before crop plots, scarecrows and bird nests. Seagulls heading for or pecking crops turn to the trap. While the door is shut after a catch (with seeds left), they leave crops alone and wait. A trap with no seeds or no room is ignored and seagulls behave as in the base game.
+- **Bait and catch:** put rice or rice seeds (one kind at a time) in the first slot. A seagull flies in, lands on the perch, folds its wings and walks inside. The door shuts and 1 bait becomes **2 raw drumsticks and 6 feathers** (the same as killing a seagull). The door opens again after a while.
+- **Priority:** while a trap holds bait, seagulls go to it before crop plots, scarecrows and bird nests. Seagulls heading for or pecking crops turn to the trap. While the door is shut after a catch (with bait left), they leave crops alone and wait. A trap with no bait or no room is ignored and seagulls behave as in the base game.
 - **Good to know:** seagulls stay away while someone is within about 2.5 m. Handy for collecting drumstick bait for the fish trap.
 
 
