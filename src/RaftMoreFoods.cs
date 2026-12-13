@@ -1162,7 +1162,7 @@ namespace RaftMoreFoods
                 r.Field("craftingCategory").SetValue(nestItem.settings_recipe.CraftingCategory);
                 item.settings_recipe.categoryOrder = nestItem.settings_recipe.categoryOrder + 1;
                 r.Field("subCategory").SetValue(nr.Field("subCategory").GetValue<string>());
-                r.Field("subCatergoryOrder").SetValue(nr.Field("subCatergoryOrder").GetValue<int>() + 1);
+                r.Field("subCatergoryOrder").SetValue(nr.Field("subCatergoryOrder").GetValue<int>()); // 새 둥지와 같은 하위 순서(0)여야 순서 목록에 들어감
             }
             else r.Field("subCategory").SetValue("");
             r.Field("amountToCraft").SetValue(1);
@@ -8473,6 +8473,25 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         static void Postfix(Seagull __instance, SeagullState newState) { try { RmfGullTrap.OnSwitch(__instance, newState); } catch (Exception e) { RmfSafe.Report("Patch_GullSwitch", e); } }
     }
 
+    // 2026-12-14 사용자 요청: 제작 창에서 갈매기 덫을 새 둥지 바로 옆에. 게임은 창을 열 때 순서 목록(SO_CraftingCategoryOrder)에서 순서를 다시 매기고, 목록에 없으면 100(맨 끝)으로 둠
+    [HarmonyPatch(typeof(SO_CraftingCategoryOrder), "GetOrderFromItem")]
+    static class Patch_CraftOrder
+    {
+        static void Prefix(SO_CraftingCategoryOrder __instance)
+        {
+            try
+            {
+                var list = __instance.itemsInOrder; if (list == null) return;
+                var trap = list.FirstOrDefault(x => x != null && x.UniqueIndex == RmfGullTrap.ItemIndex);
+                int ni = list.FindIndex(x => x != null && x.UniqueName == "Placeable_BirdsNest");
+                if (ni < 0) return;
+                if (trap != null) { if (list.IndexOf(trap) == ni + 1) return; list.Remove(trap); ni = list.FindIndex(x => x != null && x.UniqueName == "Placeable_BirdsNest"); }
+                else { trap = ItemManager.GetItemByIndex(RmfGullTrap.ItemIndex); if (trap == null || trap.settings_recipe == null || trap.settings_recipe.CraftingCategory != __instance.craftingCategory) return; }
+                list.Insert(ni + 1, trap);
+            }
+            catch (Exception e) { RmfSafe.Report("Patch_CraftOrder", e); }
+        }
+    }
     public class RmfTrapInv : MonoBehaviour { }
     public class RmfGullTrapInv : MonoBehaviour { } // 2026-12-13 갈매기 덫 창(통발 창과 같은 모양, 미끼는 볍씨)
 
