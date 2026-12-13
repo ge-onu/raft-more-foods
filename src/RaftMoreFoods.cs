@@ -1161,8 +1161,14 @@ namespace RaftMoreFoods
                 var nr = Traverse.Create(nestItem.settings_recipe);
                 r.Field("craftingCategory").SetValue(nestItem.settings_recipe.CraftingCategory);
                 item.settings_recipe.categoryOrder = nestItem.settings_recipe.categoryOrder + 1;
-                r.Field("subCategory").SetValue(nr.Field("subCategory").GetValue<string>());
-                r.Field("subCatergoryOrder").SetValue(nr.Field("subCatergoryOrder").GetValue<int>()); // 새 둥지와 같은 하위 순서(0)여야 순서 목록에 들어감
+                // 2026-12-14 사용자 요청: 제작 창에서 새 둥지와 같은 가로줄. 게임은 하위 분류 이름이 같은 조합법을 한 줄에 모음(침대·해먹처럼)
+                string sub = nr.Field("subCategory").GetValue<string>();
+                if (string.IsNullOrEmpty(sub)) { sub = "BirdNests"; nr.Field("subCategory").SetValue(sub); }
+                string subTerm = "CraftingSub/" + sub; // 줄 이름(다른 줄의 "침대", "저장소"처럼)
+                if (sub == "BirdNests" && !language.mDictionary.ContainsKey(subTerm))
+                    language.mDictionary[subTerm] = new TermData() { Term = subTerm, Languages = language.mLanguages.Select(l => l.Code != null && l.Code.StartsWith("ko", StringComparison.OrdinalIgnoreCase) ? "새 둥지" : "Bird Nests").ToArray() };
+                r.Field("subCategory").SetValue(sub);
+                r.Field("subCatergoryOrder").SetValue(nr.Field("subCatergoryOrder").GetValue<int>() + 1);
             }
             else r.Field("subCategory").SetValue("");
             r.Field("amountToCraft").SetValue(1);
@@ -6020,7 +6026,15 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                 if (a.Length > 1) { try { LocalizationManager.CurrentLanguageCode = a[1]; } catch (Exception e) { log.AppendLine("LANG 실패 " + e.Message); } }
                                 log.AppendLine("LANG " + LocalizationManager.CurrentLanguage + " " + LocalizationManager.CurrentLanguageCode + " ko=" + Main.IsKorean); break;
                             }
-                        case "recipeinfo":
+                        case "craftcat":
+                        {
+                            // craftcat <분류> : 열린 제작 창을 그 분류로(점검 사진용)
+                            var cm = Resources.FindObjectsOfTypeAll<CraftingMenu>().FirstOrDefault(x => x != null && x.gameObject.scene.IsValid());
+                            if (cm == null) { log.AppendLine("CRAFT 제작 창 없음"); break; }
+                            var cat = (CraftingCategory)Enum.Parse(typeof(CraftingCategory), a.Length > 1 ? a[1] : "Other");
+                            cm.SelectCraftingCategory(cat); log.AppendLine("CRAFT 분류 " + cat + " 켜짐=" + cm.gameObject.activeInHierarchy);
+                            wait = 0.5f; break;
+                        }                        case "recipeinfo":
                         {
                             // recipeinfo [이름...] : 제작 분류·하위 분류·순서. 이름 없으면 Other·Tools 분류 전체를 하위 분류별로
                             System.Func<Item_Base, string> rinf = it => { var tr = Traverse.Create(it.settings_recipe); return it.UniqueName + " 분류=" + it.settings_recipe.CraftingCategory + " 순서=" + it.settings_recipe.categoryOrder + " 하위=" + tr.Field("subCategory").GetValue<string>() + " 하위순서=" + tr.Field("subCatergoryOrder").GetValue<int>() + " 이름=" + it.settings_Inventory.DisplayName + " 처음부터=" + it.settings_recipe.LearnedFromBeginning + " 배움=" + it.settings_recipe.Learned + RmfTrapUi.RinfResearch(it) + " 재료=" + (it.settings_recipe.NewCost == null ? "-" : string.Join(",", it.settings_recipe.NewCost.Select(c => (c.items != null && c.items.Length > 0 && c.items[0] != null ? c.items[0].UniqueName : "?") + "x" + c.amount).ToArray())); };
@@ -8473,25 +8487,6 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         static void Postfix(Seagull __instance, SeagullState newState) { try { RmfGullTrap.OnSwitch(__instance, newState); } catch (Exception e) { RmfSafe.Report("Patch_GullSwitch", e); } }
     }
 
-    // 2026-12-14 사용자 요청: 제작 창에서 갈매기 덫을 새 둥지 바로 옆에. 게임은 창을 열 때 순서 목록(SO_CraftingCategoryOrder)에서 순서를 다시 매기고, 목록에 없으면 100(맨 끝)으로 둠
-    [HarmonyPatch(typeof(SO_CraftingCategoryOrder), "GetOrderFromItem")]
-    static class Patch_CraftOrder
-    {
-        static void Prefix(SO_CraftingCategoryOrder __instance)
-        {
-            try
-            {
-                var list = __instance.itemsInOrder; if (list == null) return;
-                var trap = list.FirstOrDefault(x => x != null && x.UniqueIndex == RmfGullTrap.ItemIndex);
-                int ni = list.FindIndex(x => x != null && x.UniqueName == "Placeable_BirdsNest");
-                if (ni < 0) return;
-                if (trap != null) { if (list.IndexOf(trap) == ni + 1) return; list.Remove(trap); ni = list.FindIndex(x => x != null && x.UniqueName == "Placeable_BirdsNest"); }
-                else { trap = ItemManager.GetItemByIndex(RmfGullTrap.ItemIndex); if (trap == null || trap.settings_recipe == null || trap.settings_recipe.CraftingCategory != __instance.craftingCategory) return; }
-                list.Insert(ni + 1, trap);
-            }
-            catch (Exception e) { RmfSafe.Report("Patch_CraftOrder", e); }
-        }
-    }
     public class RmfTrapInv : MonoBehaviour { }
     public class RmfGullTrapInv : MonoBehaviour { } // 2026-12-13 갈매기 덫 창(통발 창과 같은 모양, 미끼는 볍씨)
 
