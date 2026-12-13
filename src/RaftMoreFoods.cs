@@ -412,7 +412,7 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, bool> featureCache = new Dictionary<string, bool>();
         // 배포된 기능(0.8 농사, 0.9 도감, 0.10 통발·설탕, 0.11 요리 17종)은 기본으로 켜짐. 점검용으로 끄려면 RMF_dev/feature_<이름>_off 파일.
         // 그 밖의 이름(mastery_off, farm08_force 등)은 RMF_dev/feature_<이름> 파일이 있을 때만 켜짐. 시작 때 한 번 확인(reload 명령으로 다시 확인)
-        public static readonly string[] Released = { "v09", "v010", "v011", "farm08" };
+        public static readonly string[] Released = { "v09", "v010", "v011", "v012", "farm08" };
         public static bool Feature(string name)
         {
             bool b; if (featureCache.TryGetValue(name, out b)) return b;

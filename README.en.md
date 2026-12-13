@@ -6,7 +6,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 
 ![Dishes](docs/showcase.png)
 
-> **Status: 0.11.1.** Dishes, ingredients, crops, farming, the cookbook, the fish trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
+> **Status: 0.12.0.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
 
 ## What it adds
 
@@ -17,6 +17,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 - **More farming**: plant 7 island ingredients such as chili, turmeric and juniper, and crops sometimes finish as a good harvest (+1) or bumper crop (+2).
 - **Cookbook and mastery**: see collected dishes, ingredients and cook counts in the notebook (T). Fill the cookbook for rewards, and earn mastery stamps by cooking a dish again and again.
 - **Fish trap**: place it on a foundation next to the sea, add raw meat as bait, and it catches fish every 3 minutes.
+- **Seagull trap**: built from a bird nest. Put rice seeds in and a seagull walks inside, leaving raw drumsticks and feathers.
 - **4 grilled foods**: Grilled Squid, Grilled Shrimp, Grilled Octopus, Grilled Tuna. Put raw seafood on a grill.
 - **57 recipe papers**: one per dish. Place one on a recipe board or a wall to learn that dish.
 - **10 buff dishes** that reuse the game's own buffs: run faster, swim faster, hold breath longer, extra health.
@@ -176,7 +177,14 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
   It catches herring, pomfret, mackerel, tilapia, salmon, catfish and this mod's shrimp, squid, octopus and tuna. Better meat catches bigger fish more often; tuna comes rarely and only with raw meat or shark meat. Trophy fish are rod-only and never come from the trap.
 - **Good to know:** it holds up to 15 catches in 15 slots and stops when full. While the window is open the trap is pulled up and does not fish. Look at the post or the trap to see catches and bait; you can also open it from the post.
 
-## Cookbook and mastery
+## Seagull trap
+
+- **Learn:** not known from the start. Research bird nest, plank, nail, rope and scrap at the research table, then learn it there.
+- **Craft:** Crafting menu, Other tab, in the same row as the bird nest. Bird nest ×1, Plank ×4, Nail ×6, Rope ×3, Scrap ×2
+- **Place:** on the raft like a bird nest. The blue house has a perch in front and a door that slides up and down.
+- **Bait and catch:** put rice seeds in the first slot. A seagull flies in, lands on the perch, folds its wings and walks inside. The door shuts and 1 rice seed becomes **2 raw drumsticks and 6 feathers** (the same as killing a seagull). The door opens again after a while.
+- **Good to know:** seagulls stay away while someone is within about 2.5 m. Handy for collecting drumstick bait for the fish trap.
+
 
 - In the notebook (T), open **Cookbook** to browse the 57 mod dishes by All, Meals and Drinks, with ingredients and cook counts. The Mod guide tab explains this mod.
 - Cooking a dish once adds it to the cookbook. Collect 33%, 66% and 100% to receive the **Chef Hat Trophy**, the **Apron Trophy** and the **Legendary Fishing Rod** (fishes like a metal rod and never wears out).
@@ -210,7 +218,7 @@ Item-giving test commands are developer-only and do not work in the release vers
 - `src/`: mod code (`RaftMoreFoods.cs`), descriptions (`desc.txt` Korean, `desc.en.txt` English), held-item and dish layout settings (`poses.txt`, `dishes.txt`), `modinfo.json`
 - `assets/icons/`: inventory icons (`<id>.png`) and recipe paper icons (`recipe_<id>.png`)
 - `assets/models/`: 3D models (GLB) for ingredients, dishes and crops
-- `assets/planned/`: icons and 3D models for the dishes, ingredients, fish trap and rewards added in 0.8 to 0.11
+- `assets/planned/`: icons and 3D models for the dishes, ingredients, fish trap and rewards added in 0.8 to 0.11. The seagull trap 3D parts are made from the game's bird nest model, so they ship only in the release file, not in this repo.
 - `tools/build.ps1`: builds the `.rmod` file (`pwsh tools/build.ps1` -> `dist/RaftMoreFoods.rmod`)
 - `docs/`: design notes and the showcase image
 - The source of truth for dish stats and ingredients is `Data` in `src/RaftMoreFoods.cs`. `spec.json` is an early design note and may not match the current numbers.
