@@ -6,7 +6,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 
 ![Dishes](docs/showcase.png)
 
-> **Status: 0.12.0.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
+> **Status: 0.12.1.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
 
 ## What it adds
 
@@ -183,6 +183,7 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 - **Craft:** Crafting menu, Other tab, in the same row as the bird nest. Bird nest ×1, Plank ×4, Nail ×6, Rope ×3, Scrap ×2
 - **Place:** on the raft like a bird nest. The blue house has a perch in front and a door that slides up and down.
 - **Bait and catch:** put rice seeds in the first slot. A seagull flies in, lands on the perch, folds its wings and walks inside. The door shuts and 1 rice seed becomes **2 raw drumsticks and 6 feathers** (the same as killing a seagull). The door opens again after a while.
+- **Priority:** while a trap holds rice seeds, seagulls go to it before crop plots, scarecrows and bird nests. Seagulls heading for or pecking crops turn to the trap. While the door is shut after a catch (with seeds left), they leave crops alone and wait. A trap with no seeds or no room is ignored and seagulls behave as in the base game.
 - **Good to know:** seagulls stay away while someone is within about 2.5 m. Handy for collecting drumstick bait for the fish trap.
 
 
