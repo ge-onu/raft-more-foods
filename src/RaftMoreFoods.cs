@@ -116,7 +116,7 @@ namespace RaftMoreFoods
             new[] { "23113", "grilled_squid",   "squid",   "오징어구이", "석쇠에 노릇하게 구운 오징어." },
             new[] { "23114", "grilled_shrimp",  "shrimp",  "새우구이",   "석쇠에 구운 통새우." },
             new[] { "23115", "grilled_octopus", "octopus", "문어구이",   "석쇠에 구운 문어 다리." },
-            new[] { "23116", "grilled_tuna",    "tuna",    "참치구이",   "두툼하게 구운 참치." },
+            new[] { "23116", "grilled_tuna",    "tuna",    "참치구이",   "참치를 통째로 구웠어요." },
         };
 
         public static readonly CropDef[] Crops = new CropDef[]
