@@ -6133,6 +6133,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     // dextab [색r g b] : 수첩 도감 띠 다시 만들기 / 'open'이면 수첩 열기·닫기(사진용)
                     if (a.Length > 1 && a[1] == "click") { var tb = GameObject.Find("RMF_DexTab"); var bb = tb != null ? tb.GetComponentInChildren<UnityEngine.UI.Button>(true) : null; if (bb != null) bb.onClick.Invoke(); wait = 1.5f; log.AppendLine("DEXTAB 누름 " + (bb != null) + " 도감열림=" + RmfDexUI.open); break; }
                     if (a.Length > 1 && a[1] == "info") { log.AppendLine(RmfDexTab.Dump()); break; }
+                    if (a.Length > 2 && a[1] == "gap") { var ci8 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.TabGap = float.Parse(a[2], ci8); if (a.Length > 3) RmfDexTab.VisPad = float.Parse(a[3], ci8); if (a.Length > 4) RmfDexTab.BandTop = float.Parse(a[4], ci8); RmfDexTab.Remake(); wait = 0.5f; log.AppendLine("DEXTAB 틈=" + RmfDexTab.TabGap + " 아래투명=" + RmfDexTab.VisPad + " 모자=" + RmfDexTab.BandTop); break; }
                     if (a.Length > 2 && a[1] == "all") { log.AppendLine("DEXTAB " + RmfDexTab.ShowAll(a[2] == "on")); wait = 0.5f; break; }
                                 if (a.Length > 2 && a[1] == "tuck") { var ci9 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.TuckFrac = float.Parse(a[2], ci9); if (a.Length > 3) RmfDexTab.SortAdd = int.Parse(a[3]); if (a.Length > 4) RmfDexTab.XShift = float.Parse(a[4], ci9); if (a.Length > 5) RmfDexTab.BottomMargin = float.Parse(a[5], ci9); RmfDexTab.Remake(); log.AppendLine("DEXTAB tuck=" + RmfDexTab.TuckFrac + " sort=" + RmfDexTab.SortAdd + " x=" + RmfDexTab.XShift + " bm=" + RmfDexTab.BottomMargin); break; }
                     if (a.Length > 2 && a[1] == "place") { var ci5 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.PlaceLevel = int.Parse(a[2]); if (a.Length > 3) RmfDexTab.BottomMargin = float.Parse(a[3], ci5); RmfDexTab.Remake(); log.AppendLine("DEXTAB " + RmfDexTab.Info); break; }
@@ -10483,6 +10484,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     {
         public static bool On = true; public static Color TabColor = new Color(1f, 0.78f, 0.55f, 1f); public static float IconScale = 1.15f, GapScale = 1f, HatTilt = -12f, HatX = 0f;
         // 위치(dexTab3): 책 맨 아래. PlaceLevel = 띠 묶음에서 몇 단계 위 부모의 아래 끝에 붙일지(-1이면 띠 바로 아래), BottomMargin = 그 끝에서 띠 높이 몇 배 위
+        public static float VisPad = 0.21f, BandTop = 0.2f; // VisPad: 원래 띠 칸 아래 투명 부분(띠 높이 배, 1920x1080에서 13px/62px 실측). BandTop: 우리 그림 위 투명·모자 부분(그림 높이 배, png 실측 0.20)
         public static int PlaceLevel = 1; public static float BottomMargin = 0.105f, TabGap = 0.2f; // TabGap: 마지막 띠와 도감 띠 사이 틈(띠 높이 배)
         static GameObject hatObj;
         // 그림 띠(dexTab4): 사용자 승인 그림 dextab_ko / dextab_en(언어 따라). ImgScale = 원래 띠 높이의 몇 배, XShift = 오른쪽 끝을 띠 높이 몇 배만큼 왼쪽으로
@@ -10550,7 +10552,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             float ancBottom = Mathf.Min(Vector3.Dot(ac[0], upN), Vector3.Dot(ac[3], upN)); float lastBottom = Vector3.Dot(lc[0], upN);
             Vector3 rightN = (lc[3] - lc[0]).normalized;
             // 2026-12-14 사용자 지적: 열린 장이 적으면(예: 첫 번째 장만) 띠가 책 맨 아래에 붙어 멀리 떨어져 보였음 -> 켜진 띠 중 가장 아래 것 바로 밑(띠 간격만큼)에 두고, 책 맨 아래보다 내려가지는 않게
-            float ourH = rt.rect.height * rt.lossyScale.y, below = lastBottom - TabGap * hgt - ourH, bookBottom = ancBottom + BottomMargin * hgt, targetBottom = Mathf.Max(below, bookBottom);
+            // 2026-12-15 사용자 지적(정한 자리와 다름): 틈을 보이지 않는 칸 테두리끼리 재서, 눈에는 0.2칸이 아니라 약 0.6칸 떠 보였음.
+            // 원래 띠는 칸 아래 약 0.21칸이 투명(종이는 그 위에서 끝남), 우리 그림은 위 20%가 모자만 있고 띠는 그 아래에서 시작 -> 보이는 종이 끝과 보이는 띠 윗선 사이를 TabGap으로 맞춤
+            float ourH = rt.rect.height * rt.lossyScale.y, visLast = lastBottom + VisPad * hgt, below = visLast - TabGap * hgt + BandTop * ourH - ourH, bookBottom = ancBottom + BottomMargin * hgt, targetBottom = Mathf.Max(below, bookBottom);
             if (rt.pivot == new Vector2(1f, 0f)) rt.position = lc[3] + rightN * (TuckFrac * rt.rect.width * rt.lossyScale.x) - rightN * ((XShift - OffX) * hgt) + upN * (targetBottom + OffY * hgt - lastBottom);
             else rt.position = colLast.position + upN * (ancBottom + BottomMargin * hgt - lastBottom);
             if (Info.Contains(" | 놓음")) return; Info += " | 놓음 단계=" + PlaceLevel + "(" + anc.name + ") 내림=" + ((lastBottom - ancBottom) / hgt).ToString("F2") + "칸";
