@@ -5680,8 +5680,113 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             };
                             foreach (var r in bt.GetComponentsInChildren<Renderer>(false)) if (r.enabled && !(r is ParticleSystemRenderer)) log.AppendLine("  " + r.name + " " + bb(r));
                             var dk = root.Find("RMF_EPotDeco/Dock"); if (dk != null) log.AppendLine("  받침대 " + bb(dk.GetComponent<Renderer>()));
+                            var bd2 = root.Find("RMF_EPotDeco/Board"); if (bd2 != null) log.AppendLine("  레시피판 " + bb(bd2.GetComponent<Renderer>()));
+                            foreach (var ru in Object.FindObjectsOfType<CookingTable_Recipe_UI>()) { var pr2 = Traverse.Create(ru).Field("paperRenderer").GetValue<MeshRenderer>(); if (pr2 == null || (ru.transform.position - root.position).sqrMagnitude > 9f) continue; log.AppendLine("  붙은 레시피 " + ru.name + " " + bb(pr2)); }
                             break;
                         }
+                        break;
+                    }
+                case "modelfind":
+                    {
+                        // modelfind 아이템이름 : 그 재료 모양을 가진 ItemObjectEnabler·조리 칸 연결을 모두 찾음(빌릴 모양 찾기용)
+                        int nf = 0;
+                        foreach (var en in Resources.FindObjectsOfTypeAll<ItemObjectEnabler>())
+                        {
+                            var cs = Traverse.Create(en).Field("itemConnections").GetValue<ItemModelConnection[]>(); if (cs == null) continue;
+                            foreach (var c in cs) if (c != null && c.item != null && c.item.UniqueName == a[1]) { var path = ""; for (var p = en.transform; p != null && path.Length < 160; p = p.parent) path = p.name + "/" + path; log.AppendLine("MF enabler " + en.GetType().Name + " " + path + " 모양=" + (c.model != null ? c.model.name : "null") + " 씬=" + en.gameObject.scene.IsValid()); nf++; }
+                        }
+                        foreach (var mb in Resources.FindObjectsOfTypeAll<MonoBehaviour>())
+                        {
+                            if (mb == null || mb is ItemObjectEnabler) continue; var tn = mb.GetType().Name; if (!(tn.Contains("Juicer") || tn.Contains("Slot") || tn.Contains("Blender") || tn.Contains("Enabler"))) continue;
+                            if (nf > 40) break;
+                            foreach (var fi in mb.GetType().GetFields(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic))
+                            {
+                                if (!fi.FieldType.IsArray && !(fi.FieldType.IsGenericType)) continue; var v = fi.GetValue(mb) as System.Collections.IEnumerable; if (v == null) continue;
+                                foreach (var el in v) { if (el == null) continue; foreach (var f2 in el.GetType().GetFields()) { var it = f2.GetValue(el) as Item_Base; if (it != null && it.UniqueName == a[1]) { log.AppendLine("MF " + tn + "." + fi.Name + " on " + mb.name + " 씬=" + mb.gameObject.scene.IsValid() + " 원소=" + el.GetType().Name); nf++; } } }
+                            }
+                        }
+                        log.AppendLine("MODELFIND " + a[1] + " " + nf + "개"); break;
+                    }
+                case "recipelist":
+                case "recipeput":
+                case "recipeclear":
+                    {
+                        if (a[0] == "recipeclear") { int nrc = 0; foreach (var ru in Object.FindObjectsOfType<CookingTable_Recipe_UI>()) { var bk = ru.GetComponentInParent<Block>(); if (bk != null && bk.hasBeenPlaced) { try { BlockCreator.RemoveBlock(bk, player, true); } catch { Object.Destroy(bk.gameObject); } nrc++; } } log.AppendLine("RECIPECLEAR " + nrc); wait = 0.5f; break; }
+                        // recipelist : 월드의 레시피 종이 전부(가장 가까운 냄비 기준 자리). recipeput e|p [각도] : 가장 가까운 냄비 레시피 판(buildquad) 앞면 가운데에 레시피 블록을 놓아 봄(점검용)
+                        System.Func<Transform, Renderer, string> rb = (rt, r) => { var w = r.bounds; var mm = rt.worldToLocalMatrix; var o = new Bounds(mm.MultiplyPoint3x4(w.center), Vector3.zero); for (int q = 0; q < 8; q++) o.Encapsulate(mm.MultiplyPoint3x4(w.center + Vector3.Scale(w.extents, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1)))); return "x" + o.min.x.ToString("F3") + "~" + o.max.x.ToString("F3") + " y" + o.min.y.ToString("F2") + "~" + o.max.y.ToString("F2") + " z" + o.min.z.ToString("F2") + "~" + o.max.z.ToString("F2"); };
+                        if (a[0] == "recipelist")
+                        {
+                            foreach (var ru in Object.FindObjectsOfType<CookingTable_Recipe_UI>())
+                            {
+                                var pr = Traverse.Create(ru).Field("paperRenderer").GetValue<MeshRenderer>(); var near = Object.FindObjectsOfType<CookingTable>().Where(c => c.cookingType == CookingRecipeType.CookingPot).OrderBy(c => (c.transform.position - ru.transform.position).sqrMagnitude).FirstOrDefault();
+                                var bk = ru.GetComponentInParent<Block>();
+                                log.AppendLine("RECIPE " + ru.name + " 블록=" + (bk != null && bk.buildableItem != null ? bk.buildableItem.UniqueName : "-") + " 놓임=" + (bk != null && bk.hasBeenPlaced) + (near != null && pr != null ? " 냄비=" + (near.GetComponent<RmfEPot>() != null ? "전기" : "원래") + " 거리=" + (near.transform.position - ru.transform.position).magnitude.ToString("F2") + " 종이 " + rb(near.transform, pr) + " 블록자리 " + near.transform.InverseTransformPoint(ru.transform.position).ToString("F3") : ""));
+                            }
+                            break;
+                        }
+                        bool wE = a.Length > 1 && a[1] == "e"; float yaw = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+                        var ctR = Object.FindObjectsOfType<CookingTable>().Where(c => c.cookingType == CookingRecipeType.CookingPot && (c.GetComponent<RmfEPot>() != null) == wE && c.GetComponent<Block>() != null && c.GetComponent<Block>().hasBeenPlaced).OrderBy(c => (c.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                        if (ctR == null) { log.AppendLine("RECIPEPUT 냄비 없음"); break; }
+                        var rItem = ItemManager.GetAllItems().FirstOrDefault(it => it.settings_buildable != null && it.settings_buildable.GetBlockPrefab(0) != null && it.settings_buildable.GetBlockPrefab(0).GetComponent<CookingTable_Recipe_UI>() != null && it.UniqueName.Contains(a.Length > 3 ? a[3] : "Recipe"));
+                        if (rItem == null) { log.AppendLine("RECIPEPUT 레시피 아이템 없음"); break; }
+                        var qd = ctR.GetComponentsInChildren<Collider>(true).FirstOrDefault(c => c.name == "buildquad"); if (qd == null) { log.AppendLine("RECIPEPUT buildquad 없음"); break; }
+                        var qb = qd.bounds; var rt0 = ctR.transform; var lc = rt0.InverseTransformPoint(qb.center); float fx = float.MaxValue; var mm0 = rt0.worldToLocalMatrix; for (int q = 0; q < 8; q++) fx = Mathf.Min(fx, mm0.MultiplyPoint3x4(qb.center + Vector3.Scale(qb.extents, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1))).x);
+                        float zoff = a.Length > 4 ? float.Parse(a[4], System.Globalization.CultureInfo.InvariantCulture) : 0f; var wp = rt0.TransformPoint(new Vector3(fx, lc.y, lc.z + zoff)); var wr = rt0.rotation * Quaternion.Euler(0f, yaw, 0f);
+                        var pivR = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                        var nbR = player.BlockCreator.CreateBlockCheat(rItem, pivR.InverseTransformPoint(wp), (Quaternion.Inverse(pivR.rotation) * wr).eulerAngles, DPS.Default, -1);
+                        if (nbR == null) { log.AppendLine("RECIPEPUT 실패 " + rItem.UniqueName); break; }
+                        var ruR = nbR.GetComponentInChildren<CookingTable_Recipe_UI>(); Renderer prR = ruR != null ? Traverse.Create(ruR).Field("paperRenderer").GetValue<MeshRenderer>() : null; if (prR == null) prR = nbR.GetComponentsInChildren<Renderer>().OrderByDescending(r => r.bounds.size.sqrMagnitude).FirstOrDefault();
+                        log.AppendLine("RECIPEPUT " + rItem.UniqueName + " 판앞면 x=" + fx.ToString("F3") + " 종이 " + (prR != null ? rb(rt0, prR) + " 앞방향=" + rt0.InverseTransformDirection(prR.transform.forward).ToString("F2") + " 위=" + rt0.InverseTransformDirection(prR.transform.up).ToString("F2") : "없음"));
+                        var bdR = rt0.Find("RMF_EPotDeco/Board"); if (bdR != null) log.AppendLine("  레시피판 " + rb(rt0, bdR.GetComponent<Renderer>()));
+                        wait = 0.5f; break;
+                    }
+                case "epotslots":
+                case "epotcol":
+                    {
+                        // epotslots e|p : 음식 4칸 x 놓일 수 있는 모든 재료 모델의 바닥 높이를 상판 윗면과 비교(뜸/묻힘/상판 밖). 전체는 RMF_dump/epotslots_e|p.txt
+                        // epotcol e|p : 블록의 충돌 상자 목록(블록 기준)
+                        bool isE = a.Length < 2 || a[1] != "p";
+                        var ct = Object.FindObjectsOfType<CookingTable>().Where(c => (c.GetComponent<RmfEPot>() != null) == isE && c.GetComponent<Block>() != null && c.GetComponent<Block>().hasBeenPlaced).OrderBy(c => (c.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                        if (ct == null) { log.AppendLine("EPOTSLOTS 냄비 없음"); break; }
+                        var root = ct.transform; var ci = System.Globalization.CultureInfo.InvariantCulture;
+                        System.Func<Bounds, Bounds> toLocal = wb => { var mm = root.worldToLocalMatrix; var o = new Bounds(mm.MultiplyPoint3x4(wb.center), Vector3.zero); for (int q = 0; q < 8; q++) o.Encapsulate(mm.MultiplyPoint3x4(wb.center + Vector3.Scale(wb.extents, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1)))); return o; };
+                        if (a[0] == "epotcol")
+                        {
+                            foreach (var col in root.GetComponentsInChildren<Collider>(true)) { var lb = toLocal(col.bounds); log.AppendLine("COL " + col.name + " " + col.GetType().Name + " 트리거=" + col.isTrigger + " 켜짐=" + (col.enabled && col.gameObject.activeInHierarchy) + " 층=" + LayerMask.LayerToName(col.gameObject.layer) + " x" + lb.min.x.ToString("F3") + "~" + lb.max.x.ToString("F3") + " y" + lb.min.y.ToString("F3") + "~" + lb.max.y.ToString("F3") + " z" + lb.min.z.ToString("F3") + "~" + lb.max.z.ToString("F3")); }
+                            break;
+                        }
+                        MeshCollider tmc = null; GameObject tgo = null;
+                        var tbl = isE ? root.Find("RMF_EPotDeco/Table") : null;
+                        if (tbl != null) { tgo = new GameObject("RMF_TmpTableCol"); tgo.transform.SetParent(tbl, false); tmc = tgo.AddComponent<MeshCollider>(); tmc.sharedMesh = tbl.GetComponent<MeshFilter>().sharedMesh; }
+                        Physics.SyncTransforms();
+                        System.Func<float, float, float?> surf = (lx, lz) => { if (tmc == null) return RmfEPot.TableTop; RaycastHit h; var o = root.TransformPoint(new Vector3(lx, 2.5f, lz)); return tmc.Raycast(new Ray(o, -root.up), out h, 5f) ? (float?)root.InverseTransformPoint(h.point).y : null; };
+                        var sbS = new StringBuilder(); int total = 0, bad = 0; var badList = new List<string>();
+                        foreach (var sl in ct.Slots)
+                        {
+                            var en = Traverse.Create(sl).Field("objectEnabler").GetValue<ItemObjectEnabler>(); if (en == null) continue;
+                            var conns = Traverse.Create(en).Field("itemConnections").GetValue<ItemModelConnection[]>(); if (conns == null) continue;
+                            foreach (var cn in conns)
+                            {
+                                if (cn == null || cn.model == null) continue; bool any = false; Bounds wb = new Bounds();
+                                foreach (var r in cn.model.GetComponentsInChildren<Renderer>(true))
+                                {
+                                    if (r is ParticleSystemRenderer) continue; Mesh mh = r is SkinnedMeshRenderer ? ((SkinnedMeshRenderer)r).sharedMesh : (r.GetComponent<MeshFilter>() != null ? r.GetComponent<MeshFilter>().sharedMesh : null); if (mh == null) continue;
+                                    var mb = mh.bounds; var m2 = r.transform.localToWorldMatrix;
+                                    for (int q = 0; q < 8; q++) { var p = m2.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1))); if (!any) { wb = new Bounds(p, Vector3.zero); any = true; } else wb.Encapsulate(p); }
+                                }
+                                if (!any) continue; total++;
+                                var lb = toLocal(wb); var s0 = surf(lb.center.x, lb.center.z); int miss = 0; float smax = float.MinValue;
+                                foreach (var fx in new[] { -0.4f, 0.4f }) foreach (var fz in new[] { -0.4f, 0.4f }) { float cx = lb.center.x + fx * lb.size.x, cz = lb.center.z + fz * lb.size.z; if (cx < -0.41f || cx > 0.463f || Mathf.Abs(cz) > 1.087f) continue; /* 원래 냄비 상판 밖은 원래도 밖 */ var sv = surf(cx, cz); if (sv == null) miss++; else smax = Mathf.Max(smax, sv.Value); }
+                                float gap = s0 != null ? (lb.min.y - s0.Value) * 100f : float.NaN, gapMax = smax > float.MinValue ? (lb.min.y - smax) * 100f : float.NaN;
+                                var slLine = "칸" + sl.Index + " " + (cn.item != null ? cn.item.UniqueName : cn.model.name) + " 바닥틈=" + gap.ToString("F1", ci) + "cm(높은곳 " + gapMax.ToString("F1", ci) + ") 밖=" + miss + "/4 크기=" + (lb.size * 100f).ToString("F0") + " 중심=" + lb.center.ToString("F2");
+                                sbS.AppendLine(slLine);
+                                if (float.IsNaN(gap) || gap > 1.5f || gapMax < -1.5f || miss > 0) { bad++; badList.Add(slLine); }
+                            }
+                        }
+                        if (tgo != null) Object.Destroy(tgo);
+                        var dirS = System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump"); System.IO.Directory.CreateDirectory(dirS); System.IO.File.WriteAllText(System.IO.Path.Combine(dirS, "epotslots_" + (isE ? "e" : "p") + ".txt"), sbS.ToString());
+                        log.AppendLine("EPOTSLOTS " + (isE ? "전기" : "원래") + " 모델 " + total + "개, 문제 " + bad + "개 (틈>1.5cm 뜸 / 높은곳<-1.5cm 묻힘 / 상판 밖), 다른 조리대에서 빌린 모양: " + string.Join(",", Patch_CookingSlots.Borrowed.ToArray()));
+                        foreach (var l in badList.Take(60)) log.AppendLine("  " + l);
                         break;
                     }
                 case "epotdeco":
@@ -8364,7 +8469,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         // 받침대: 배터리 몸통(21~23 x 31~34cm, 높이 최대 39cm)이 옆 테(높이 12cm) 사이·뒤판 앞에 들어가게 넓힘(2026-12-14 사용자 지적: 옆 테 침범)
         // 2026-12-14 두 번째 지적(너무 넓어 배터리가 작아 보임): 옆 브래킷 안쪽 폭을 배터리 몸통+1cm(약 24cm)에 맞춰 거의 같은 배율로 줄임(소켓이 찌그러지지 않게)
         public static Vector3 DockCenter = new Vector3(-0.163f, 0f, -0.624f); public static float DockW = 0.436f, DockD = 0.409f, DockH = 0.24f, DockSide = 0.035f, DockFront = 0.045f, SockScale = 0.11f; // 2026-12-14 세 번째: 틀 둘레 고르게(옆 3.5cm, 앞 4.5cm)
-        public static float BoardX = 0.45f, BoardW = 2.07f, BoardTop = 1.40f, BoardThick = 0.07f;
+        // TableMapTop: 상판 모델 맨 위(볼트·테두리) 높이. 평평한 면이 원래 냄비 상판(0.735)과 같게 조금 높임(epotslots 측정: 1.3cm 낮았음, 2026-12-14)
+        public static float TableMapTop = 0.748f;
+        public static float BoardX = 0.45f, BoardW = 2.07f, BoardTop = 1.40f, BoardThick = 0.07f, BoardFace = 0.36f, PaperGap = 0.004f; // BoardX는 종이를 못 찾을 때만 씀
         public static Vector3 BatteryPos = new Vector3(-0.17f, 0.117f, -0.62f), BatteryRot = Vector3.zero; // 바닥이 받침대 판 윗면(3cm)에 닿게 // BatteryRot = 착즙기 원래 자세(바로 선 자세)에 더하는 회전
         public static Quaternion BatteryBase = Quaternion.identity; // 착즙기 블록 안 배터리 자세. 눕히면 RMB 배터리가 옆면을 바닥으로 알고 크게 맞춰짐(2026-12-14 사용자 지적)
         public static Quaternion BatteryRotQ() { return Quaternion.Euler(BatteryRot) * BatteryBase; }
@@ -8619,10 +8726,25 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             {
                 float ax = Mathf.Abs(p.x), gz = ax <= TBand ? ax * kBand : TBand * kBand + (ax - TBand) * wOut;
                 float dd = p.z >= TNotchBack ? (tb.max.z - p.z) * kF : NotchDepth + (TNotchBack - p.z) * kB;
-                return new Vector3(TableFront + dd, (p.y - tb.min.y) / tb.size.y * TableTop, Mathf.Sign(p.x) * gz);
+                return new Vector3(TableFront + dd, (p.y - tb.min.y) / tb.size.y * TableMapTop, Mathf.Sign(p.x) * gz);
             };
+            // 레시피 종이는 따로 놓는 블록이라 원래 판의 충돌 상자 앞면에 붙음. 판 안쪽 면(모델 두께의 앞 BoardFace 지점)을 그 앞면 바로 뒤에 둠(2026-12-14 사용자 지적: 종이가 판 속에 묻힘)
+            float boardX = BoardX; string paperInfo = "판 충돌 없음";
+            {
+                float front = float.MaxValue; int pc = 0;
+                foreach (var col in root.GetComponentsInChildren<Collider>(true))
+                {
+                    var bx = col as BoxCollider; if (col.isTrigger || bx == null) continue; // 원형(꺼진 상태)에선 col.bounds가 0이라 상자 값으로 직접 계산
+                    var mm = root.worldToLocalMatrix * bx.transform.localToWorldMatrix; var lb = new Bounds(mm.MultiplyPoint3x4(bx.center), Vector3.zero);
+                    for (int q = 0; q < 8; q++) lb.Encapsulate(mm.MultiplyPoint3x4(bx.center + Vector3.Scale(bx.size * 0.5f, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1))));
+                    if (lb.max.y < TableTop + 0.3f || lb.size.z < 0.4f || lb.size.x > 0.1f) continue; // 상판 위로 솟은 넓고 얇은 판(레시피가 붙는 buildquad·wall)만
+                    front = Mathf.Min(front, lb.min.x); pc++;
+                    paperInfo = "판 충돌 " + pc + "개 앞면 x=" + front.ToString("F3") + " (" + col.name + " y" + lb.min.y.ToString("F2") + "~" + lb.max.y.ToString("F2") + " 두께 " + lb.size.x.ToString("F3") + ")";
+                }
+                if (pc > 0) boardX = front + PaperGap + BoardFace * BoardThick;
+            }
             var bb = bg.mesh.bounds;
-            Func<Vector3, Vector3> mapB = p => new Vector3(BoardX - (p.z - bb.center.z) / bb.size.z * BoardThick, TableTop - 0.01f + (p.y - bb.min.y) / bb.size.y * (BoardTop - TableTop + 0.01f), (p.x - bb.center.x) / bb.size.x * BoardW);
+            Func<Vector3, Vector3> mapB = p => new Vector3(boardX - (p.z - bb.center.z) / bb.size.z * BoardThick, TableTop - 0.01f + (p.y - bb.min.y) / bb.size.y * (BoardTop - TableTop + 0.01f), (p.x - bb.center.x) / bb.size.x * BoardW);
             float ps = PotR / PBodyR, potBottom = RimY + (PBodyBot - PRimY) * ps;
             Func<Vector3, Vector3> mapP = p => new Vector3(PotCenter.x - p.z * ps, RimY + (p.y - PRimY) * ps, PotCenter.z + p.x * ps);
             var sb = sg.mesh.bounds; float sxz = StoveR / SBodyR, stoveTop = potBottom - StoveGap, sy = stoveTop / sb.size.y;
@@ -8676,7 +8798,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Part(d.transform, "PlugD", cylMesh, cableMat, sock + Vector3.up * (plugH * 0.5f), Vector3.zero, new Vector3(plugR * 2f, plugH * 0.5f, plugR * 2f), layer);
             Part(d.transform, "PlugDRing", cylMesh, plugMat, sock + Vector3.up * 0.003f, Vector3.zero, new Vector3(plugR * 2.6f, 0.003f, plugR * 2.6f), layer);
             trayInfo = "틀 " + tray.min.ToString("F3") + "~" + tray.max.ToString("F3") + " 받침 앞 " + frontX.ToString("F3") + " 뒤판 " + backX.ToString("F3") + " 옆 " + (cz - tray.extents.z - DockSide).ToString("F3") + "~" + (cz + tray.extents.z + DockSide).ToString("F3") + " 소켓 " + sock.ToString("F3");
-            LastBuild = trayInfo + ", 물 " + water + ", 냄비 바닥 " + potBottom.ToString("F3") + " 안쪽 바닥 " + (RimY + (0.098f - PRimY) * ps).ToString("F3") + ", 받침 위 " + stoveTop.ToString("F3") + ", 전선 " + a0.ToString("F3") + "->" + a3.ToString("F3");
+            LastBuild = trayInfo + ", " + paperInfo + " 판 x=" + boardX.ToString("F3") + ", 물 " + water + ", 냄비 바닥 " + potBottom.ToString("F3") + " 안쪽 바닥 " + (RimY + (0.098f - PRimY) * ps).ToString("F3") + ", 받침 위 " + stoveTop.ToString("F3") + ", 전선 " + a0.ToString("F3") + "->" + a3.ToString("F3");
         }
 
         // ----- 아이콘: 원래 냄비 아이콘을 금속색으로, 불은 전기 빛으로, 오른쪽 아래 번개 표시 -----
@@ -10253,7 +10375,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     {
         public static bool On = true; public static Color TabColor = new Color(1f, 0.78f, 0.55f, 1f); public static float IconScale = 1.15f, GapScale = 1f, HatTilt = -12f, HatX = 0f;
         // 위치(dexTab3): 책 맨 아래. PlaceLevel = 띠 묶음에서 몇 단계 위 부모의 아래 끝에 붙일지(-1이면 띠 바로 아래), BottomMargin = 그 끝에서 띠 높이 몇 배 위
-        public static int PlaceLevel = 1; public static float BottomMargin = 0.105f;
+        public static int PlaceLevel = 1; public static float BottomMargin = 0.105f, TabGap = 0.2f; // TabGap: 마지막 띠와 도감 띠 사이 틈(띠 높이 배)
         static GameObject hatObj;
         // 그림 띠(dexTab4): 사용자 승인 그림 dextab_ko / dextab_en(언어 따라). ImgScale = 원래 띠 높이의 몇 배, XShift = 오른쪽 끝을 띠 높이 몇 배만큼 왼쪽으로
         public static bool UseImage = true; public static float ImgScale = 1.05f, XShift = 0f; public static bool OnTop = true;
@@ -10298,7 +10420,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             if (made != null) { if (madeLang != Main.Lang("ko", "en")) Remake(); return; }
             try { Make(); } catch (Exception e) { Info = "실패 " + e.Message; Debug.LogWarning("[RaftMoreFoods] 도감 띠 실패: " + e.Message); }
         }
-        static RectTransform colLast;
+        static RectTransform colLast; static List<RectTransform> tabsAll;
         static Rect ScreenRect(RectTransform r)
         {
             var cs = new Vector3[4]; r.GetWorldCorners(cs); var cv = r.GetComponentInParent<Canvas>(); Camera cam = cv != null && cv.renderMode != RenderMode.ScreenSpaceOverlay ? (cv.worldCamera ?? Camera.main) : null;
@@ -10307,7 +10429,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         public static void Place()
         {
-            if (made == null || colLast == null) return; var rt = (RectTransform)made.transform; try { PlaceInner(rt); } finally { if (tuck != null) { var tr = (RectTransform)tuck.transform; tr.anchorMin = rt.anchorMin; tr.anchorMax = rt.anchorMax; tr.pivot = rt.pivot; tr.sizeDelta = rt.sizeDelta; tr.localScale = rt.localScale; tr.rotation = rt.rotation; tr.position = rt.position; tuck.SetActive(made.activeInHierarchy); } }
+            if (made == null || colLast == null) return; var rt = (RectTransform)made.transform;
+            if (tabsAll != null) { RectTransform low = null; foreach (var t in tabsAll) if (t != null && t.gameObject.activeSelf && (low == null || t.anchoredPosition.y < low.anchoredPosition.y)) low = t; if (low != null && low != colLast) { colLast = low; Info = Info.Replace(" | 놓음", " | 옛놓음"); } } try { PlaceInner(rt); } finally { if (tuck != null) { var tr = (RectTransform)tuck.transform; tr.anchorMin = rt.anchorMin; tr.anchorMax = rt.anchorMax; tr.pivot = rt.pivot; tr.sizeDelta = rt.sizeDelta; tr.localScale = rt.localScale; tr.rotation = rt.rotation; tr.position = rt.position; tuck.SetActive(made.activeInHierarchy); } }
         }
         static void PlaceInner(RectTransform rt)
         {
@@ -10318,7 +10441,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Vector3 up = lc[1] - lc[0]; float hgt = up.magnitude; Vector3 upN = up / Mathf.Max(1e-6f, hgt);
             float ancBottom = Mathf.Min(Vector3.Dot(ac[0], upN), Vector3.Dot(ac[3], upN)); float lastBottom = Vector3.Dot(lc[0], upN);
             Vector3 rightN = (lc[3] - lc[0]).normalized;
-            if (rt.pivot == new Vector2(1f, 0f)) rt.position = lc[3] + rightN * (TuckFrac * rt.rect.width * rt.lossyScale.x) - rightN * ((XShift - OffX) * hgt) + upN * (ancBottom + (BottomMargin + OffY) * hgt - lastBottom);
+            // 2026-12-14 사용자 지적: 열린 장이 적으면(예: 첫 번째 장만) 띠가 책 맨 아래에 붙어 멀리 떨어져 보였음 -> 켜진 띠 중 가장 아래 것 바로 밑(띠 간격만큼)에 두고, 책 맨 아래보다 내려가지는 않게
+            float ourH = rt.rect.height * rt.lossyScale.y, below = lastBottom - TabGap * hgt - ourH, bookBottom = ancBottom + BottomMargin * hgt, targetBottom = Mathf.Max(below, bookBottom);
+            if (rt.pivot == new Vector2(1f, 0f)) rt.position = lc[3] + rightN * (TuckFrac * rt.rect.width * rt.lossyScale.x) - rightN * ((XShift - OffX) * hgt) + upN * (targetBottom + OffY * hgt - lastBottom);
             else rt.position = colLast.position + upN * (ancBottom + BottomMargin * hgt - lastBottom);
             if (Info.Contains(" | 놓음")) return; Info += " | 놓음 단계=" + PlaceLevel + "(" + anc.name + ") 내림=" + ((lastBottom - ancBottom) / hgt).ToString("F2") + "칸";
         }
@@ -10326,6 +10451,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         {
             if (colLast == null) return "띠 없음"; var sb = new System.Text.StringBuilder(); var t = colLast.parent; int lv = 0;
             sb.AppendLine("탭 " + colLast.name + " 화면=" + ScreenRect(colLast));
+            if (tabsAll != null) foreach (var tb2 in tabsAll) sb.AppendLine("  띠 " + tb2.name + " 켜짐=" + tb2.gameObject.activeSelf + " 자리=" + tb2.anchoredPosition.ToString("F1"));
             while (t != null && lv < 8) { var r = t as RectTransform; var masks = string.Join(",", t.GetComponents<Component>().Where(c => c != null && (c.GetType().Name.Contains("Mask") || c.GetType().Name.Contains("Layout") || c is Canvas)).Select(c => c.GetType().Name).ToArray()); sb.AppendLine("단계" + lv + " " + t.name + (r != null ? " 화면=" + ScreenRect(r) : "") + " [" + masks + "]"); if (t.GetComponent<NoteBookUI>() != null) break; t = t.parent; lv++; }
             return sb.ToString();
         }
@@ -10344,7 +10470,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             // 같은 부모에 있는 띠 중 화면에서 가장 아래(로컬 y 최소) 두 개로 간격 계산
             var par = all.GroupBy(x => x.transform.parent).OrderByDescending(g => g.Count()).First().Select(x => (RectTransform)x.transform).ToList();
             par.Sort((a, b) => b.anchoredPosition.y.CompareTo(a.anchoredPosition.y));
-            var last = par[par.Count - 1]; var prev = par.Count > 1 ? par[par.Count - 2] : null;
+            // 2026-12-14: 아직 안 열린 장(예: 유토피아) 띠는 꺼져 있어 세로 정렬이 자리를 안 잡아 줌(옛 자리 그대로). 그 띠 기준이면 도감 띠가 멀리 떨어짐 -> 켜진 띠만 기준
+            var vis = par.Where(x => x.gameObject.activeSelf).ToList(); if (vis.Count == 0) vis = par; tabsAll = par;
+            var last = vis[vis.Count - 1]; var prev = vis.Count > 1 ? vis[vis.Count - 2] : null;
             // 복제 원본(dexTab2): 지역 띠 글씨체엔 한글이 없어 네모로 깨지고 보라 위 주황이 갈색이 됨 -> 한글이 나오는 '첫 번째 장' 띠(밝은 노랑)를 복제
             System.Func<Component, string> txt = c => { var pi = c.GetType().GetProperty("text"); return pi != null && pi.PropertyType == typeof(string) ? (pi.GetValue(c, null) as string ?? "") : null; };
             RectTransform src = par.FirstOrDefault(x => x.GetComponentsInChildren<Component>(true).Any(c => c != null && !(c is UnityEngine.UI.InputField) && (txt(c) ?? "").Any(ch => ch >= 0xAC00 && ch <= 0xD7A3)));
@@ -11616,6 +11744,57 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     [HarmonyPatch(typeof(CookingTable), "InitializeSlots")]
     static class Patch_CookingSlots
     {
+        public static HashSet<string> Borrowed = new HashSet<string>(); static Dictionary<int, GameObject> foreignCache; static float foreignAt = -10f;
+        static GameObject HeldModel(Item_Base ing)
+        {
+            try { var pl = RAPI.GetLocalPlayer(); if (pl == null) return null; var c = pl.PlayerItemManager.useItemController.allConnections.FirstOrDefault(x => x != null && x.inventoryItem != null && x.inventoryItem.UniqueIndex == ing.UniqueIndex && x.obj != null); return c != null ? c.obj : null; } catch { return null; }
+        }
+        // 손 모양 복제에서 모양(메시·그림)만 남기고 나머지(먹기 ConsumeComponent·애니메이터·충돌 등)는 지움: 남기면 매 프레임 오류(2026-12-14 확인)
+        static void StripToLook(GameObject go)
+        {
+            for (int pass = 0; pass < 3; pass++)
+                foreach (var c in go.GetComponentsInChildren<Component>(true))
+                {
+                    if (c == null || c is Transform || c is MeshFilter || c is MeshRenderer || c is SkinnedMeshRenderer) continue;
+                    try { Object.DestroyImmediate(c); } catch { }
+                }
+        }
+        // 부모 기준 메시 상자(꺼진 물체도 됨)
+        static Bounds LocalMeshBounds(GameObject go, Transform space)
+        {
+            bool any = false; var b = new Bounds();
+            foreach (var mf in go.GetComponentsInChildren<MeshFilter>(true)) { if (mf.sharedMesh == null) continue; var mb = mf.sharedMesh.bounds; var mm = space.worldToLocalMatrix * mf.transform.localToWorldMatrix; for (int q = 0; q < 8; q++) { var p = mm.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1))); if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p); } }
+            foreach (var sr in go.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { if (sr.sharedMesh == null) continue; var mb = sr.sharedMesh.bounds; var mm = space.worldToLocalMatrix * sr.transform.localToWorldMatrix; for (int q = 0; q < 8; q++) { var p = mm.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1))); if (!any) { b = new Bounds(p, Vector3.zero); any = true; } else b.Encapsulate(p); } }
+            return b;
+        }
+        // 손 모양을 바로 세우고, 감자 모양 상자 크기(긴 변)·가운데·바닥에 맞춤
+        static void FitLike(GameObject model, GameObject like)
+        {
+            var sp = like.transform.parent; model.transform.localRotation = Quaternion.identity; model.transform.localPosition = like.transform.localPosition; model.transform.localScale = Vector3.one;
+            var tb = LocalMeshBounds(like, sp); var mb = LocalMeshBounds(model, sp); if (mb.size.sqrMagnitude < 1e-8f) return;
+            float k = Mathf.Max(tb.size.x, tb.size.y, tb.size.z) * 0.9f / Mathf.Max(mb.size.x, mb.size.y, mb.size.z); model.transform.localScale = Vector3.one * k;
+            mb = LocalMeshBounds(model, sp); model.transform.localPosition += new Vector3(tb.center.x - mb.center.x, tb.min.y - mb.min.y, tb.center.z - mb.center.z);
+        }
+        static GameObject ForeignModel2(Item_Base ing) { var keep = foreignAt; var r = ForeignModel(ing); foreignAt = keep; return r; }
+        // 모든 조리대 원형·놓인 것의 칸에서 이 재료의 원래 모양(우리가 만든 RMF_ 복제 제외)을 찾음
+        static GameObject ForeignModel(Item_Base ing)
+        {
+            if (foreignCache == null)
+            {
+                foreignCache = new Dictionary<int, GameObject>();
+                try
+                {
+                    foreach (var en in Resources.FindObjectsOfTypeAll<ItemObjectEnabler>())
+                    {
+                        var cs = Traverse.Create(en).Field("itemConnections").GetValue<ItemModelConnection[]>(); if (cs == null) continue;
+                        foreach (var c in cs) if (c != null && c.item != null && c.model != null && !c.model.name.StartsWith("RMF_") && !foreignCache.ContainsKey(c.item.UniqueIndex) && en.GetComponentInParent<CookingTable>(true) != null) foreignCache[c.item.UniqueIndex] = c.model; // 원형(씬 밖)은 꺼져 있어 true 필요
+                    }
+                }
+                catch (Exception e) { RmfSafe.Report("Patch_CookingSlots.ForeignModel", e); }
+            }
+            GameObject m; if (foreignCache.TryGetValue(ing.UniqueIndex, out m) && m != null) return m;
+            if (Time.realtimeSinceStartup - foreignAt > 5f) { foreignAt = Time.realtimeSinceStartup; foreignCache = null; return ForeignModel2(ing); } return null;
+        }
         static void Postfix(CookingTable __instance, CookingTable_Slot[] ___slots)
         {
             try
@@ -11639,7 +11818,16 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     var src = conns.FirstOrDefault(c => c != null && c.model != null && lookItem != null && c.item != null && c.item.UniqueIndex == lookItem.UniqueIndex)
                               ?? conns.FirstOrDefault(c => c != null && c.model != null);
                     if (src == null) continue;
-                    var model = Object.Instantiate(src.model, src.model.transform.parent, false);
+                    // 2026-12-14: 게임 재료(바나나·딸기·꿀단지 등)인데 이 칸에 모양이 없으면 첫 모양(감자)이 보이던 문제 -> 다른 조리대(착즙기 등) 칸에 있는 그 재료의 진짜 모양을 빌려 옴
+                    GameObject foreign = lookItem == null && !(ing.UniqueName.StartsWith("RMF_") && Models.Has(ing.UniqueName.Substring(4))) ? ForeignModel(ing) : null;
+                    var model = Object.Instantiate(foreign ?? src.model, src.model.transform.parent, false);
+                    if (foreign != null) { model.transform.localPosition = src.model.transform.localPosition; Borrowed.Add(ing.UniqueName); }
+                    else if (lookItem == null && !ing.UniqueName.StartsWith("RMF_"))
+                    {
+                        // 조리대 어디에도 모양이 없는 게임 재료(꿀단지 등): 손에 드는 모양을 빌려 감자 자리 크기·바닥에 맞춤
+                        var held = HeldModel(ing);
+                        if (held != null) { Object.Destroy(model); model = Object.Instantiate(held, src.model.transform.parent, false); StripToLook(model); FitLike(model, src.model); Borrowed.Add(ing.UniqueName + "(손)"); }
+                    }
                     model.name = "RMF_" + ing.UniqueName;
                     model.SetActive(false);
                     if (ing.UniqueName.StartsWith("RMF_") && Models.Has(ing.UniqueName.Substring(4)))
