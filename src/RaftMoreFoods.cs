@@ -6011,11 +6011,58 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 }
                 case "lurebox": { Main.LureBox = a[1] == "1"; if (a.Length > 2) Main.LureBoxSize = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); Patch_LegendLure.Reset(); log.AppendLine("LUREBOX " + Main.LureBox + " " + Main.LureBoxSize); break; }
                 case "lureink": { var ci3 = System.Globalization.CultureInfo.InvariantCulture; Main.LureInk = a[1] == "1"; if (a.Length > 5) { Main.InkEyeR = float.Parse(a[2], ci3); Main.InkGillR = float.Parse(a[3], ci3); Main.InkThick = float.Parse(a[4], ci3); Main.InkGillSpan = float.Parse(a[5], ci3); } Patch_LegendLure.Reset(); log.AppendLine("LUREINK " + Main.LureInk + " " + Main.InkEyeR + " " + Main.InkGillR + " " + Main.InkThick + " " + Main.InkGillSpan); break; }
+                case "heldcam":
+                    {
+                        // heldcam mod | 이름... : 아이템의 손에 드는 모양(없으면 블록 모양)을 따로 떼어 찍음 -> RMF_shots/models/<이름>.png (아이콘과 모양 비교용)
+                        var hn = new List<string>();
+                        if (a.Length > 1 && a[1] == "mod") { foreach (var it in ItemManager.GetAllItems()) if (it != null && it.UniqueName != null && (it.UniqueName.StartsWith("RMF_") || it.UniqueName.StartsWith("ASB_"))) hn.Add(it.UniqueName); }
+                        else for (int k = 1; k < a.Length; k++) hn.Add(a[k]);
+                        var dirH = System.IO.Path.Combine(ShotDir, "models"); System.IO.Directory.CreateDirectory(dirH);
+                        int lay = 31; var ctrl = player.PlayerItemManager.useItemController; var sbH = new StringBuilder(); int okH = 0;
+                        var camGo = new GameObject("RMF_HeldCam"); var camH = camGo.AddComponent<Camera>(); camH.enabled = false; camH.clearFlags = CameraClearFlags.SolidColor; camH.backgroundColor = new Color(0.59f, 0.47f, 0.31f, 1f); camH.cullingMask = 1 << lay; camH.fieldOfView = 22f; camH.nearClipPlane = 0.01f; camH.farClipPlane = 50f;
+                        var lgGo = new GameObject("RMF_HeldLight"); var lg = lgGo.AddComponent<Light>(); lg.type = LightType.Directional; lg.intensity = 1.2f; lg.cullingMask = 1 << lay; lg.transform.rotation = Quaternion.Euler(40f, 150f, 0f);
+                        var lg2Go = new GameObject("RMF_HeldLight2"); var lg2 = lg2Go.AddComponent<Light>(); lg2.type = LightType.Directional; lg2.intensity = 0.5f; lg2.cullingMask = 1 << lay; lg2.transform.rotation = Quaternion.Euler(20f, -40f, 0f);
+                        var rtH = new RenderTexture(256, 256, 24); camH.targetTexture = rtH; var basePos = player.transform.position + Vector3.up * 60f;
+                        foreach (var nm in hn)
+                        {
+                            GameObject clone = null; string src = "-";
+                            try
+                            {
+                                Item_Base it = Main.V(nm); if (it == null) Main.newItems.TryGetValue(nm, out it); if (it == null) { sbH.AppendLine(nm + "\t없음"); continue; }
+                                var con = ctrl.allConnections.FirstOrDefault(c => c != null && c.inventoryItem != null && c.inventoryItem.UniqueIndex == it.UniqueIndex && c.obj != null);
+                                GameObject srcGo = con != null ? con.obj : null; src = "손";
+                                if (srcGo == null && it.settings_buildable != null && it.settings_buildable.GetBlockPrefab(0) != null) { srcGo = it.settings_buildable.GetBlockPrefab(0).gameObject; src = "블록"; }
+                                if (srcGo == null) { sbH.AppendLine(nm + "\t모양없음"); continue; }
+                                var holderH = new GameObject("RMF_HeldHold"); holderH.SetActive(false); clone = Object.Instantiate(srcGo, holderH.transform, false); // 꺼진 부모 아래 복제: 블록·먹기 스크립트의 Awake가 돌지 않게
+                                // 손 뼈에 묶인 메시는 고정 메시로 바꿈
+                                foreach (var smr in clone.GetComponentsInChildren<SkinnedMeshRenderer>(true)) { if (smr.sharedMesh == null) continue; var g2 = new GameObject("baked"); g2.transform.SetParent(smr.transform, false); g2.AddComponent<MeshFilter>().sharedMesh = smr.sharedMesh; g2.AddComponent<MeshRenderer>().sharedMaterials = smr.sharedMaterials; smr.enabled = false; }
+                                RmfStrip.ToLook(clone);
+                                foreach (var t in clone.GetComponentsInChildren<Transform>(true)) { t.gameObject.layer = lay; }
+                                foreach (var r in clone.GetComponentsInChildren<Renderer>(true)) if (r is SkinnedMeshRenderer) r.enabled = false;
+                                clone.transform.SetParent(null, false); Object.Destroy(holderH); clone.transform.position = basePos; clone.transform.rotation = Quaternion.identity; clone.SetActive(true);
+                                foreach (var t in clone.GetComponentsInChildren<Transform>(true)) t.gameObject.SetActive(true);
+                                Bounds b = new Bounds(); bool any = false; foreach (var r in clone.GetComponentsInChildren<MeshRenderer>(true)) { if (!r.enabled) continue; if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
+                                if (!any) { sbH.AppendLine(nm + "\t렌더러없음 " + src); Object.Destroy(clone); continue; }
+                                float rad = b.extents.magnitude; var dirC = Quaternion.Euler(25f, 210f, 0f) * Vector3.forward;
+                                camH.transform.position = b.center - dirC * (rad / Mathf.Sin(camH.fieldOfView * 0.5f * Mathf.Deg2Rad)) ; camH.transform.LookAt(b.center);
+                                camH.Render(); var pv = RenderTexture.active; RenderTexture.active = rtH; var tx = new Texture2D(256, 256, TextureFormat.RGB24, false); tx.ReadPixels(new Rect(0, 0, 256, 256), 0, 0); tx.Apply(); RenderTexture.active = pv;
+                                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dirH, nm + ".png"), tx.EncodeToPNG()); Object.Destroy(tx); okH++;
+                                sbH.AppendLine(nm + "\t" + src + "\t" + srcGo.name + "\t" + (b.size * 100f).ToString("F0"));
+                            }
+                            catch (Exception eH) { sbH.AppendLine(nm + "\t오류 " + eH.Message); }
+                            finally { if (clone != null) Object.DestroyImmediate(clone); }
+                        }
+                        camH.targetTexture = null; Object.Destroy(rtH); Object.Destroy(camGo); Object.Destroy(lgGo); Object.Destroy(lg2Go);
+                        System.IO.File.WriteAllText(System.IO.Path.Combine(dirH, "_index.tsv"), sbH.ToString());
+                        log.AppendLine("HELDCAM ok=" + okH + " / " + hn.Count); break;
+                    }
                 case "icondump":
                     {
                         // icondump allcost | <이름...> : 아이템 아이콘을 RMF_shots/icons/<이름>.png 로 저장(시안·점검용)
                         var names = new List<string>();
-                        if (a.Length > 1 && a[1] == "allcost") { foreach (var dd in Data.Dishes) foreach (var cc in dd.cost) foreach (var tt in cc[0].Split('|')) if (!tt.StartsWith("KK:") && !names.Contains(tt)) names.Add(tt); }
+                        var idxI = new StringBuilder();
+                        if (a.Length > 1 && a[1] == "mod") { foreach (var it in ItemManager.GetAllItems()) { if (it == null) continue; var un = it.UniqueName ?? ""; if (Main.newItems.ContainsKey(un) || Main.newItems.Values.Contains(it) || un.StartsWith("RMF_") || un.StartsWith("ASB_")) { names.Add(un); var spx = it.settings_Inventory != null ? it.settings_Inventory.Sprite : null; idxI.AppendLine(un + "\t" + it.UniqueIndex + "\t" + (it.settings_Inventory != null ? it.settings_Inventory.DisplayName : "") + "\t" + (spx != null ? spx.name + "|" + (spx.texture != null ? spx.texture.name + "|" + spx.texture.width + "x" + spx.texture.height : "-") : "없음")); } } System.IO.Directory.CreateDirectory(System.IO.Path.Combine(ShotDir, "icons")); System.IO.File.WriteAllText(System.IO.Path.Combine(ShotDir, "icons", "_index.tsv"), idxI.ToString()); }
+                        else if (a.Length > 1 && a[1] == "allcost") { foreach (var dd in Data.Dishes) foreach (var cc in dd.cost) foreach (var tt in cc[0].Split('|')) if (!tt.StartsWith("KK:") && !names.Contains(tt)) names.Add(tt); }
                         else for (int k = 1; k < a.Length; k++) names.Add(a[k]);
                         var dirI = System.IO.Path.Combine(ShotDir, "icons"); System.IO.Directory.CreateDirectory(dirI); int okI = 0; var badI = new List<string>();
                         foreach (var nm in names)
@@ -10372,6 +10419,38 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     }
 
     // T 수첩 왼쪽 색 띠 목록 맨 아래에 '요리 도감' 띠 (dexTab1): 원래 띠(Notebook_ThumbnailShortcut) 맨 아래 것을 복제해 글자·색·요리사 모자 그림만 바꿈. 누르면 수첩 닫고 도감 열기
+    // 2026-12-15: 복제 물체에서 모양(메시·그림)만 남기고 나머지 부품을 지움.
+    // 다른 부품이 [RequireComponent]로 기대는 부품을 먼저 지우면 Unity가 "Can't remove X because Y depends on it" 오류를 남겨 RML에 Error Occured가 쏟아졌음 -> 기대는 쪽부터 지움
+    public static class RmfStrip
+    {
+        static bool Keep(Component c) { return c == null || c is Transform || c is MeshFilter || c is MeshRenderer || c is SkinnedMeshRenderer; }
+        static bool Required(Component c)
+        {
+            var t = c.GetType();
+            foreach (var o in c.GetComponents<Component>())
+            {
+                if (o == null || o == c || Keep(o)) continue;
+                foreach (RequireComponent rq in o.GetType().GetCustomAttributes(typeof(RequireComponent), true))
+                    if ((rq.m_Type0 != null && rq.m_Type0.IsAssignableFrom(t)) || (rq.m_Type1 != null && rq.m_Type1.IsAssignableFrom(t)) || (rq.m_Type2 != null && rq.m_Type2.IsAssignableFrom(t))) return true;
+            }
+            return false;
+        }
+        public static void ToLook(GameObject go)
+        {
+            for (int pass = 0; pass < 8; pass++)
+            {
+                bool left = false;
+                foreach (var c in go.GetComponentsInChildren<Component>(true))
+                {
+                    if (Keep(c)) continue;
+                    if (Required(c)) { left = true; continue; } // 기대는 부품이 먼저 지워진 다음 판에서
+                    try { Object.DestroyImmediate(c); } catch { }
+                }
+                if (!left) break;
+            }
+        }
+    }
+
     public static class RmfDexTab
     {
         public static bool On = true; public static Color TabColor = new Color(1f, 0.78f, 0.55f, 1f); public static float IconScale = 1.15f, GapScale = 1f, HatTilt = -12f, HatX = 0f;
@@ -11779,12 +11858,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         // 손 모양 복제에서 모양(메시·그림)만 남기고 나머지(먹기 ConsumeComponent·애니메이터·충돌 등)는 지움: 남기면 매 프레임 오류(2026-12-14 확인)
         static void StripToLook(GameObject go)
         {
-            for (int pass = 0; pass < 3; pass++)
-                foreach (var c in go.GetComponentsInChildren<Component>(true))
-                {
-                    if (c == null || c is Transform || c is MeshFilter || c is MeshRenderer || c is SkinnedMeshRenderer) continue;
-                    try { Object.DestroyImmediate(c); } catch { }
-                }
+            RmfStrip.ToLook(go);
         }
         // 부모 기준 메시 상자(꺼진 물체도 됨)
         static Bounds LocalMeshBounds(GameObject go, Transform space)
