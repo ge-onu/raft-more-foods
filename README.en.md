@@ -6,7 +6,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 
 ![Dishes](docs/showcase.png)
 
-> **Status: 0.12.2.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
+> **Status: 0.12.3.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
 
 ## What it adds
 
