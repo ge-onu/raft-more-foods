@@ -6021,6 +6021,40 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 }
                 case "lurebox": { Main.LureBox = a[1] == "1"; if (a.Length > 2) Main.LureBoxSize = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); Patch_LegendLure.Reset(); log.AppendLine("LUREBOX " + Main.LureBox + " " + Main.LureBoxSize); break; }
                 case "lureink": { var ci3 = System.Globalization.CultureInfo.InvariantCulture; Main.LureInk = a[1] == "1"; if (a.Length > 5) { Main.InkEyeR = float.Parse(a[2], ci3); Main.InkGillR = float.Parse(a[3], ci3); Main.InkThick = float.Parse(a[4], ci3); Main.InkGillSpan = float.Parse(a[5], ci3); } Patch_LegendLure.Reset(); log.AppendLine("LUREINK " + Main.LureInk + " " + Main.InkEyeR + " " + Main.InkGillR + " " + Main.InkThick + " " + Main.InkGillSpan); break; }
+                case "audit":
+                    {
+                        // audit : 완성도 점검용 덤프(바꾸는 것 없음) -> RMF_shots/audit.tsv
+                        //  RA 줄: 모든 조리 레시피(원래+모드)와 재료 / IA 줄: 모드 아이템 이름·설명·아이콘·제작·음식 수치
+                        var sbA = new StringBuilder(); var ci = System.Globalization.CultureInfo.InvariantCulture;
+                        var recs = Resources.FindObjectsOfTypeAll<SO_CookingTable_Recipe>().Where(r => r != null).GroupBy(r => r.RecipeIndex).Select(g => g.First()).ToList();
+                        var resultOf = new HashSet<string>();
+                        foreach (var r in recs)
+                        {
+                            var cost = Traverse.Create(r).Field("recipeCost").GetValue<CostMultiple[]>(); var parts = new List<string>();
+                            if (cost != null) foreach (var c in cost) parts.Add(string.Join("|", (c.items ?? new Item_Base[0]).Where(x => x != null).Select(x => x.UniqueName).ToArray()) + "x" + c.amount);
+                            if (r.Result != null) resultOf.Add(r.Result.UniqueName);
+                            sbA.AppendLine("RA\t" + r.name + "\t" + r.RecipeIndex + "\t" + r.RecipeType + "\t" + r.IsValid + "\t" + (r.Result != null ? r.Result.UniqueName : "-") + "\t" + r.Portions + "\t" + r.CookTime + "\t" + string.Join(" + ", parts.ToArray()));
+                        }
+                        // 다른 아이템 제작 재료로 쓰이는지(그 아이템의 쓰임)
+                        var usedIn = new Dictionary<string, List<string>>();
+                        foreach (var it in ItemManager.GetAllItems()) { if (it == null || it.settings_recipe == null) continue; var nc = Traverse.Create(it.settings_recipe).Field("newCostToCraft").GetValue<CostMultiple[]>(); if (nc == null) continue; foreach (var c in nc) foreach (var x in c.items ?? new Item_Base[0]) if (x != null) { List<string> l; if (!usedIn.TryGetValue(x.UniqueName, out l)) usedIn[x.UniqueName] = l = new List<string>(); l.Add(it.UniqueName); } }
+                        foreach (var r in recs) { var cost = Traverse.Create(r).Field("recipeCost").GetValue<CostMultiple[]>(); if (cost == null) continue; foreach (var c in cost) foreach (var x in c.items ?? new Item_Base[0]) if (x != null) { List<string> l; if (!usedIn.TryGetValue(x.UniqueName, out l)) usedIn[x.UniqueName] = l = new List<string>(); l.Add("요리:" + (r.Result != null ? r.Result.UniqueName : r.name)); } }
+                        int nI = 0;
+                        foreach (var it in ItemManager.GetAllItems())
+                        {
+                            if (it == null || it.UniqueName == null || !(it.UniqueName.StartsWith("RMF_") || it.UniqueName.StartsWith("ASB_"))) continue; nI++;
+                            var inv = it.settings_Inventory; var rc = it.settings_recipe; var cs = it.settings_consumeable;
+                            var trR = rc != null ? Traverse.Create(rc) : null; var nc = trR != null ? trR.Field("newCostToCraft").GetValue<CostMultiple[]>() : null;
+                            string craft = (nc != null && nc.Length > 0) ? string.Join(" + ", nc.Select(c => string.Join("|", (c.items ?? new Item_Base[0]).Where(x => x != null).Select(x => x.UniqueName).ToArray()) + "x" + c.amount).ToArray()) : "-";
+                            string cat = trR != null ? "" + trR.Field("craftingCategory").GetValue() : "-"; bool lfb = trR != null && trR.Field("learnedFromBeginning").GetValue<bool>(); bool hid = trR != null && trR.Field("_hiddenInResearchTable").GetValue<bool>();
+                            var bp = trR != null ? trR.Field("blueprintItem").GetValue<Item_Base>() : null;
+                            string food = cs != null && (cs.HungerYield != 0 || cs.ThirstYield != 0 || cs.BonusHungerYield != 0 || cs.BonusThirstYield != 0) ? cs.FoodType + "/" + cs.FoodForm + " 배" + cs.HungerYield.ToString("F0", ci) + "+" + cs.BonusHungerYield.ToString("F0", ci) + " 물" + cs.ThirstYield.ToString("F0", ci) + "+" + cs.BonusThirstYield.ToString("F0", ci) + " 날것=" + cs.IsRaw + " 남김=" + (cs.ItemAfterUse != null && cs.ItemAfterUse.item != null ? cs.ItemAfterUse.item.UniqueName : "-") : "-";
+                            List<string> ui; usedIn.TryGetValue(it.UniqueName, out ui);
+                            sbA.AppendLine("IA\t" + it.UniqueName + "\t" + it.UniqueIndex + "\t" + (inv != null ? inv.DisplayName : "-") + "\t" + (inv != null && !string.IsNullOrEmpty(inv.Description) ? inv.Description.Length.ToString() : "0") + "\t" + (inv != null && inv.Sprite != null ? "아이콘" : "아이콘없음") + "\t" + (inv != null ? inv.StackSize : 0) + "\t" + it.MaxUses + "\t" + cat + "\t" + (lfb ? "처음부터" : "-") + "\t" + (hid ? "연구대숨김" : "-") + "\t" + (bp != null ? bp.UniqueName : "-") + "\t" + craft + "\t" + (resultOf.Contains(it.UniqueName) ? "요리결과" : "-") + "\t" + food + "\t" + (it.settings_buildable != null && it.settings_buildable.Placeable ? "설치" : "-") + "\t" + (ui != null ? string.Join(",", ui.Distinct().Take(6).ToArray()) + (ui.Count > 6 ? "…" + ui.Count : "") : "-"));
+                        }
+                        System.IO.Directory.CreateDirectory(ShotDir); System.IO.File.WriteAllText(System.IO.Path.Combine(ShotDir, "audit.tsv"), sbA.ToString());
+                        log.AppendLine("AUDIT 레시피 " + recs.Count + " 모드아이템 " + nI); break;
+                    }
                 case "heldcam":
                     {
                         // heldcam mod | 이름... : 아이템의 손에 드는 모양(없으면 블록 모양)을 따로 떼어 찍음 -> RMF_shots/models/<이름>.png (아이콘과 모양 비교용)
