@@ -41,6 +41,7 @@
 - 새 버전이 있으면 오른쪽 아래에 받는 중 알림(진행률 %)이 뜨고, `mods` 폴더의 모드 파일을 새 버전으로 바꿉니다.
 - 새 버전은 **게임을 껐다 다시 켜야 적용**됩니다. 함께 하는 사람도 다시 켜야 버전이 맞습니다.
 - 받기에 실패하면 알림으로 알려 주고, 다음에 게임을 켤 때 다시 시도합니다.
+- 받은 파일은 레포에 함께 올린 확인값(SHA-256, `version.sha256`)과 맞을 때만 바꿉니다. 맞지 않거나 확인값이 아직 없으면 바꾸지 않고 다음 실행 때 다시 확인합니다.
 
 ## 요리 목록
 
@@ -101,7 +102,7 @@
 | 그림 | 요리 | 재료 | 배고픔 | 목마름 | 추가 배고픔 | 효과 |
 |:-:|---|---|:-:|:-:|:-:|---|
 | <img src="assets/planned/icons/bibimbap.png" width="48"> | **비빔밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 달걀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1 | 55 | 10 | 65 |  |
-| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 달걀 ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/bulgogi.png" width="48"> | **불고기** | 고기 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 65 |  |
 | <img src="assets/planned/icons/jeyuk.png" width="48"> | **제육볶음** | 고기 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/mandu.png" width="48"> | **만두** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 고기 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 50 | 0 | 55 |  |
@@ -191,7 +192,7 @@
 - 요리를 1번 만들면 도감에 등록됩니다. 33%, 66%, 100%를 모으면 **요리사 모자 트로피**, **앞치마 트로피**, **전설의 낚싯대**(금속 낚싯대처럼 낚이고 닳지 않음)를 받습니다.
 - **숙련도 도장:** 같은 요리를 1번, 3번, 10번 만들면 초보(조리 시간 50% 감소), 숙련(10% 확률로 1인분 더), 명인(요리 효과 50% 증가) 도장이 찍힙니다. 조리를 시작한 사람이 만든 것으로 셉니다.
 - **숨은 효과:** 어떤 요리들은 함께 먹으면 숨은 효과가 생깁니다. 처음 발동하면 도감에 공개되니 직접 찾아보세요.
-- 도감 기록은 각자 PC에 월드별로 저장됩니다.
+- 도감·숙련도 기록은 월드 저장 파일이 아니라 **각자 PC**의 `RMF_dex\<월드 id>.txt`에 월드별로 저장됩니다. 요리를 완성할 때, 게임이 저장할 때, 메인 메뉴로 나갈 때 바로 저장합니다. 월드를 다른 PC로 옮기면 이 파일도 같이 옮겨야 기록이 이어집니다.
 
 ## 레시피 종이 얻는 곳
 
@@ -213,6 +214,12 @@
 | `rmf_steam <0~1>` | 요리에서 나는 김(연기) 양 조절 (0=없음, 1=원래만큼) |
 
 아이템을 바로 받는 시험용 명령은 개발용이라 일반 배포 버전에서는 동작하지 않습니다.
+
+## 다른 모드와 함께 쓸 때
+
+- 이 모드는 원래 게임 함수를 건너뛰지 않고 앞뒤에 덧붙이는 방식으로 고칩니다. 원래 동작을 막는 곳은 이 모드의 물건(전기 냄비, 갈매기 덫, 통발 칸)일 때뿐입니다.
+- 그래도 같은 곳을 고치는 모드와는 겹칠 수 있습니다. 특히 **가방·상자 정리 모드**(칸 옮기기·자동 정리)는 통발·갈매기 덫 칸 규칙(미끼는 첫 칸에만)과 겹칠 수 있고, **갈매기 동작을 바꾸는 모드**는 갈매기 덫과 겹칠 수 있습니다.
+- 다른 모드도 고친 함수가 있으면 게임 로그(`Player.log`)에 "다른 모드도 고친 곳 패치"로 남깁니다. 문제가 생기면 이 줄을 같이 알려 주세요.
 
 ## 폴더
 

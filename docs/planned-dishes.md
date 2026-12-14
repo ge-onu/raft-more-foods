@@ -10,7 +10,7 @@
 | 번호 | id | 이름 | English | 조리 | 그릇 | 재료 | 허기 | 갈증 | 보너스 | 효과 |
 |-|-|-|-|-|-|-|-|-|-|-|
 | 23160 | bibimbap | 비빔밥 | Bibimbap | pot | bowl | KK:rice 1, Egg 1, KK:cabbage 1, Chili 1 | 55 | 10 | 65 |  |
-| 23161 | kimchifriedrice | 김치볶음밥 | Kimchi Fried Rice | pot | plate | KK:rice 1, KK:cabbage 1, Chili 1, Egg 1 | 55 | 0 | 60 |  |
+| 23161 | kimchifriedrice | 김치볶음밥 | Kimchi Fried Rice | pot | plate | KK:rice 1, KK:cabbage 1, Chili 1, KK:onion 1 | 55 | 0 | 60 |  |
 | 23162 | bulgogi | 불고기 | Bulgogi | pot | plate | Raw_GenericMeat 1, KK:onion 1, KK:garlic 1, Jar_Honey 1 | 60 | 0 | 70 |  |
 | 23163 | jeyuk | 제육볶음 | Spicy Pork | pot | plate | Raw_GenericMeat 1, Chili 1, KK:onion 1, KK:cabbage 1 | 60 | 0 | 65 |  |
 | 23164 | mandu | 만두 | Dumplings | pot | plate | KK:flour 1, Raw_GenericMeat 1, KK:cabbage 1, KK:onion 1 | 55 | 0 | 65 |  |

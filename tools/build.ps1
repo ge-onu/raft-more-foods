@@ -16,3 +16,7 @@ Get-ChildItem (Join-Path $root 'assets/plates/*.png') | Where-Object { $_.Name -
 $zip = Join-Path $root 'dist/RaftMoreFoods.zip'; Remove-Item $zip -ErrorAction SilentlyContinue
 Compress-Archive (Join-Path $b '*') $zip
 Move-Item $zip (Join-Path $root 'dist/RaftMoreFoods.rmod') -Force
+# 자동 업데이트 검사용 해시: dist/version.sha256 ("버전 해시" 한 줄).
+# 배포 순서: 1) 릴리스에 RaftMoreFoods.rmod 올리기 2) 이 파일을 레포 맨 위 version.sha256으로 커밋 3) version.txt를 마지막에 올리기
+$ver = (Get-Content (Join-Path $root 'src/modinfo.json') -Raw | ConvertFrom-Json).version
+"$ver " + (Get-FileHash (Join-Path $root 'dist/RaftMoreFoods.rmod') -Algorithm SHA256).Hash.ToLowerInvariant() | Set-Content (Join-Path $root 'dist/version.sha256') -NoNewline -Encoding ascii

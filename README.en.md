@@ -41,6 +41,7 @@ When playing together, **every player needs the same version** of the mod.
 - If there is a new one, a download notice with progress (%) appears at the bottom right, and the mod file in your `mods` folder is replaced with the new version.
 - The new version is **applied the next time you start the game**. Everyone playing together should restart too, so the versions match.
 - If the download fails, you get a notice and it tries again the next time you start the game.
+- The downloaded file only replaces your mod if it matches the checksum (SHA-256, `version.sha256`) published in this repository. If it does not match, or the checksum is not up yet, nothing is replaced and it checks again next time.
 
 ## Dishes
 
@@ -101,7 +102,7 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 | Icon | Dish | Ingredients | Hunger | Thirst | Bonus hunger | Effect |
 |:-:|---|---|:-:|:-:|:-:|---|
 | <img src="assets/planned/icons/bibimbap.png" width="48"> | **Bibimbap** | <img src="assets/icons/rice.png" width="20"> Rice ×1, Egg ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1 | 55 | 10 | 65 |  |
-| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **Kimchi Fried Rice** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, Egg ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **Kimchi Fried Rice** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/bulgogi.png" width="48"> | **Bulgogi** | Raw Meat ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 65 |  |
 | <img src="assets/planned/icons/jeyuk.png" width="48"> | **Spicy Pork** | Raw Meat ×1, Chili ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/mandu.png" width="48"> | **Dumplings** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Raw Meat ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 50 | 0 | 55 |  |
@@ -191,7 +192,7 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 - Cooking a dish once adds it to the cookbook. Collect 33%, 66% and 100% to receive the **Chef Hat Trophy**, the **Apron Trophy** and the **Legendary Fishing Rod** (fishes like a metal rod and never wears out).
 - **Mastery stamps:** cook the same dish 1, 3 and 10 times for Novice (cooking time -50%), Skilled (10% chance of 1 more portion) and Master (dish effects +50%). The player who starts cooking gets the count.
 - **Hidden effects:** some dishes give a hidden effect when eaten together. They are revealed in the cookbook the first time they trigger, so try to find them.
-- Cookbook progress is saved per world on each player's PC.
+- Cookbook and mastery progress is saved per world **on each player's PC** in `RMF_dex\<world id>.txt`, not in the world save. It is saved right away when a dish is finished, when the game saves, and when you return to the main menu. If you move a world to another PC, copy this file too to keep your progress.
 
 ## Where to find recipe papers
 
@@ -213,6 +214,12 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 | `rmf_steam <0~1>` | Change how much steam rises from dishes (0 = none, 1 = normal) |
 
 Item-giving test commands are developer-only and do not work in the release version.
+
+## Using it with other mods
+
+- This mod adds to the base game's functions before or after they run instead of skipping them. It only blocks the original behaviour for its own objects (electric pot, seagull trap, fish trap slots).
+- It can still overlap with mods that change the same things. In particular, **inventory or storage sorting mods** (moving or auto-sorting slots) can clash with the fish trap and seagull trap slot rules (bait only in the first slot), and **mods that change seagull behaviour** can clash with the seagull trap.
+- When another mod also patches a function this mod patches, the game log (`Player.log`) gets a line saying so ("다른 모드도 고친 곳 패치"). Please include that line if you report a problem.
 
 ## Folders
 
