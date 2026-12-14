@@ -3237,7 +3237,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             var seen = new HashSet<Object>();
             foreach (var kv in glbCache.ToList())
             {
-                if (kv.Key.StartsWith("plant_") || kv.Key == "trap" || kv.Key.StartsWith("gulltrap")) continue; // 통발·갈매기 덫은 시작 때 한 번 만든 블록 모델이 그림을 계속 씀
+                if (kv.Key.StartsWith("plant_") || kv.Key == "trap" || kv.Key.StartsWith("gulltrap") || kv.Key.StartsWith("epot_")) continue; // 통발·갈매기 덫·전기 냄비는 시작 때 한 번 만든 블록 모델이 그림을 계속 씀
                 var g = kv.Value;
                 if (g != null) { if (g.mesh != null && seen.Add(g.mesh)) Object.Destroy(g.mesh); if (g.tex != null && seen.Add(g.tex)) Object.Destroy(g.tex); }
                 glbCache.Remove(kv.Key);
@@ -5649,11 +5649,25 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                         case "epotset":
                             // epotset 이름 값... : 전기 냄비 장식 수치 바꾸기(점검용). 이어서 epotdeco로 다시 만듦
                             log.AppendLine(RmfEPot.Set(a[1], a.Skip(2).ToArray())); break;
-                        case "epotdeco":
+                        case "epotmesh":
+                    {
+                        // epotmesh : 전기 냄비 겉 부품별 정점·그림 좌표 범위·면 방향(바깥 비율)·그림 색 표본(점검용)
+                        foreach (var mr in Object.FindObjectsOfType<MeshRenderer>().Where(x => x.transform.parent != null && x.transform.parent.name == "RMF_EPotDeco").Take(12))
+                        {
+                            var mm = mr.GetComponent<MeshFilter>().sharedMesh; if (mm == null) continue;
+                            var vv = mm.vertices; var uu = mm.uv; var nn2 = mm.normals; var cc = mm.bounds.center; int outN = 0; Vector2 umin = new Vector2(9, 9), umax = new Vector2(-9, -9);
+                            for (int q = 0; q < vv.Length; q++) { if (nn2.Length == vv.Length && Vector3.Dot(nn2[q], vv[q] - cc) > 0) outN++; if (uu.Length == vv.Length) { umin = Vector2.Min(umin, uu[q]); umax = Vector2.Max(umax, uu[q]); } }
+                            var tx = mr.sharedMaterial != null ? mr.sharedMaterial.mainTexture as Texture2D : null; string smp = "-";
+                            if (tx != null && uu.Length > 0) { try { smp = tx.GetPixelBilinear(uu[uu.Length / 2].x, uu[uu.Length / 2].y).ToString() + "/" + tx.GetPixelBilinear(0.5f, 0.5f); } catch (Exception e) { smp = "못 읽음 " + e.Message; } }
+                            log.AppendLine("EPOTMESH " + mr.name + " v=" + vv.Length + " uv=" + uu.Length + " " + umin.ToString("F2") + "~" + umax.ToString("F2") + " n=" + nn2.Length + " 바깥=" + (vv.Length > 0 ? outN * 100 / vv.Length : 0) + "% 켜짐=" + mr.enabled + " 층=" + mr.gameObject.layer + " 재질=" + (mr.sharedMaterial != null ? mr.sharedMaterial.name + "/" + (mr.sharedMaterial.shader != null ? mr.sharedMaterial.shader.name : "-") : "-") + " 그림=" + (tx != null ? tx.name + " " + tx.format : "-") + " 색=" + smp + " 그림자=" + mr.shadowCastingMode + "/" + mr.receiveShadows + " 크기=" + mr.transform.lossyScale.ToString("F2"));
+                        }
+                        break;
+                    }
+                case "epotdeco":
                             log.AppendLine(RmfEPot.Rebuild()); break;
                         case "epottex":
                             // epottex : 전기 냄비 겉 그림을 RMF_dump에 저장(영역 확인용)
-                            log.AppendLine(RmfEPot.DumpTex()); break;
+                            log.AppendLine("EPOTTEX 겉 v2(모델)에서는 없음. " + RmfEPot.LastBuild); break;
                         case "blockcam":
                         {
                             // blockcam 파일 아이템이름 x y z 보는x 보는y 보는z [fov] : 가장 가까운 그 블록 기준 같은 자리에서 찍음(원래 냄비·전기 냄비 같은 각도 비교용)
@@ -8321,17 +8335,22 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public const int ItemIndex = 23312;
         public const int UsesPerMin = 5; // 2026-12-14 사용자 결정(착즙기와 같음)
         public static Block Proto;
-        // 원래 장작 자리(Fuel 판정, 블록 기준): 가운데 (-0.324, 0.212, 0) 크기 (0.477, 0.387, 0.5). 장식은 이 상자 안에서만(부피 유지)
-        public static Vector3 BaseCenter = new Vector3(-0.27f, 0f, 0f);
-        public static float BaseRadius = 0.17f, BaseTop = 0.29f, CoilGap = 0.006f, BatteryScale = 0.8f;
-        public static Vector3 BatteryPos = new Vector3(-0.44f, 0.115f, 0f), BatteryRot = new Vector3(0f, 0f, 90f); // 받침 입구가 앞(-x)을 봄
-        public static float KnobY = 0.25f, KnobGap = 0.055f, KnobZ = -0.04f, KnobSize = 0.034f, StickerY = 0.25f, StickerZ = 0.095f, StickerSize = 0.05f;
-        public static Color Navy = new Color(0.17f, 0.23f, 0.37f), DarkSteel = new Color(0.20f, 0.21f, 0.24f), Steel = new Color(0.56f, 0.58f, 0.61f), Plate = new Color(0.66f, 0.68f, 0.70f),
-            FrameRed = new Color(0.52f, 0.17f, 0.15f), FrameBlue = new Color(0.17f, 0.30f, 0.60f), Towel = new Color(0.50f, 0.51f, 0.53f), CoilGlow = new Color(1f, 0.33f, 0.07f);
-        public static float Contrast = 0.55f;
-        static Material potMat, baseMat, rimMat, knobMat, coilMat, stickerMat, markMat;
-        static Texture2D diffTex, metTex;
-        static Mesh cylMesh, cubeMesh, quadMesh;
+        // 겉 v2 (2026-12-14 사용자 시안: 철제 상판, 두 장 레시피 판, 바닥 막힌 냄비, 전기 받침, 오른쪽 상판 아래 배터리 받침대): Meshy 5부품.
+        // 수치는 블록 기준(앞 = -x, 앞에서 볼 때 오른쪽 = -z). 원래 냄비의 기능 부품(재료 칸·뚜껑·국물·실패 요리·효과·판정)은 그대로, 원래 통짜 겉(CookingPot_Bench)만 숨김
+        public static Vector3 PotCenter = new Vector3(-0.286f, 0f, -0.006f);
+        public static float TableFront = -0.43f, TableBack = 0.47f, TableHalfW = 1.09f, TableTop = 0.735f, NotchR = 0.32f, NotchDepth = 0.444f;
+        public static float PotR = 0.265f, RimY = 0.735f, StoveR = 0.276f, StoveGap = 0.036f, CoilR = 0.15f, CableR = 0.011f;
+        public static Vector3 DockCenter = new Vector3(-0.18f, 0f, -0.62f); public static float DockW = 0.34f;
+        public static float BoardX = 0.45f, BoardW = 2.07f, BoardTop = 1.40f, BoardThick = 0.07f;
+        public static Vector3 BatteryPos = new Vector3(-0.15f, 0.04f, -0.62f), BatteryRot = new Vector3(0f, 0f, 90f);
+        public static float BatteryScale = 1f;
+        public static Color Tint = Color.white, Navy = new Color(0.17f, 0.23f, 0.37f), CoilGlow = new Color(1f, 0.33f, 0.07f);
+        public static float Metallic = 0.25f, Gloss = 0.35f, WaterDrop = -0.006f;
+        // Meshy 모델 안 기준값(모델 좌표, 앞 = +z): 상판 홈 반지름·홈 끝·홈 띠 폭, 냄비 몸통 반지름·테·몸통 바닥, 받침 몸통 반지름, 전선 꽂는 곳
+        const float TNotchR = 0.225f, TNotchBack = 0.162f, TBand = 0.36f, PBodyR = 0.808f, PRimY = 0.729f, PBodyBot = -0.461f, SBodyR = 0.95f;
+        static readonly Vector3 StoveSocket = new Vector3(-0.83f, -0.277f, 0.60f), DockSocket = new Vector3(0.62f, -0.50f, 0.66f);
+        static Material coilMat, cableMat, plugMat;
+        static Mesh cylMesh;
 
         CookingTable_Juicer juicer; Renderer coil; MaterialPropertyBlock mpb; float glow = -1f;
 
@@ -8345,6 +8364,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             float t = Cooking(juicer) ? 1f : 0f;
             if (glow == t) return;
             glow = glow < 0f ? t : Mathf.MoveTowards(glow, t, Time.deltaTime * (t > 0f ? 0.7f : 0.4f));
+            coil.enabled = glow > 0.01f;
             if (mpb == null) mpb = new MaterialPropertyBlock();
             coil.GetPropertyBlock(mpb); mpb.SetColor("_EmissionColor", CoilGlow * (glow * 2.4f)); coil.SetPropertyBlock(mpb);
         }
@@ -8389,20 +8409,10 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             }
             else Debug.LogWarning("[RaftMoreFoods] 전기 냄비: 장작 자리 없음");
             foreach (var n in new[] { "Fire_v2", "FireEmitter_Cookingstand" }) { var t = go.transform.Find(n); if (t != null) Object.DestroyImmediate(t.gameObject); }
-            // 4) 겉 색: 원래 냄비 재질을 금속색 그림으로 바꾼 재질로
-            var pm = PotMat();
-            int swapped = 0;
-            if (pm != null)
-                foreach (var rr in go.GetComponentsInChildren<Renderer>(true))
-                {
-                    var ms = rr.sharedMaterials; bool ch = false;
-                    for (int i = 0; i < ms.Length; i++) if (ms[i] != null && ms[i].name == "CookingPot") { ms[i] = pm; ch = true; }
-                    if (ch) { rr.sharedMaterials = ms; swapped++; }
-                }
-            // 5) 장식
+            // 4) 겉: 원래 통짜 겉은 숨기고 Meshy 5부품. 뚜껑·국물·실패 요리·물은 원래 그대로
             BuildDeco(go.transform);
             go.AddComponent<RmfEPot>();
-            Debug.Log("[RaftMoreFoods] 전기 냄비 만듦: 값 " + copied + "/" + vals.Count + "개 옮김, 재질 " + swapped + "곳, 배터리 분당 " + UsesPerMin);
+            Debug.Log("[RaftMoreFoods] 전기 냄비 만듦: 값 " + copied + "/" + vals.Count + "개 옮김, 배터리 분당 " + UsesPerMin);
             return true;
         }
 
@@ -8443,168 +8453,163 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         static void EnsureMats()
         {
-            if (cylMesh == null) { cylMesh = Prim(PrimitiveType.Cylinder); cubeMesh = Prim(PrimitiveType.Cube); quadMesh = Prim(PrimitiveType.Quad); }
-            if (baseMat == null) baseMat = Metal("RMF_EPotBaseMat", Navy * 1.05f, 0.55f, 0.42f, null);
-            if (rimMat == null) rimMat = Metal("RMF_EPotRimMat", DarkSteel, 0.8f, 0.5f, null);
-            if (knobMat == null) knobMat = Metal("RMF_EPotKnobMat", new Color(0.09f, 0.09f, 0.1f), 0.2f, 0.55f, null);
-            if (markMat == null) markMat = Metal("RMF_EPotMark", new Color(0.9f, 0.9f, 0.9f), 0f, 0.4f, null);
+            if (cylMesh == null) cylMesh = Prim(PrimitiveType.Cylinder);
+            if (cableMat == null) cableMat = Metal("RMF_EPotCableMat", new Color(0.07f, 0.07f, 0.08f), 0f, 0.45f, null);
+            if (plugMat == null) plugMat = Metal("RMF_EPotPlugMat", new Color(0.36f, 0.37f, 0.40f), 0.7f, 0.5f, null);
             if (coilMat == null)
             {
-                var ct = MakeTex("RMF_EPotCoil", 128, (u, v) => { float l = CoilLine(u, v); var bg = new Color(0.12f, 0.12f, 0.13f); return Color.Lerp(bg, new Color(0.45f, 0.45f, 0.47f), l); }, false);
-                var ce = MakeTex("RMF_EPotCoilGlow", 128, (u, v) => { float l = CoilLine(u, v); return new Color(l, l, l, 1f); }, false);
-                coilMat = Metal("RMF_EPotCoilMat", Color.white, 0.6f, 0.35f, ct);
-                coilMat.EnableKeyword("_EMISSION"); coilMat.SetTexture("_EmissionMap", ce); coilMat.SetColor("_EmissionColor", Color.black);
+                var ct = MakeTex("RMF_EPotCoil", 128, (u, v) => { float l = CoilLine(u, v); return new Color(l, l, l, 1f); }, false);
+                coilMat = Metal("RMF_EPotCoilMat", new Color(0.25f, 0.12f, 0.06f), 0.3f, 0.35f, ct);
+                coilMat.EnableKeyword("_EMISSION"); coilMat.SetTexture("_EmissionMap", ct); coilMat.SetColor("_EmissionColor", Color.black);
                 coilMat.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             }
-            if (stickerMat == null)
-            {
-                // 열 경고 스티커: 노란 삼각형, 검은 테두리, 가운데 물결 3줄(뜨거움)
-                var st = MakeTex("RMF_EPotSticker", 64, (u, v) =>
-                {
-                    var bg = new Color(0.16f, 0.22f, 0.36f);
-                    float y = (v + 1f) / 2f, x = Mathf.Abs(u); // 아래 0 위 1
-                    float edge = (1f - y) * 0.92f; // 그 높이의 반폭
-                    if (y < 0.06f || y > 0.96f || x > edge) return bg;
-                    if (y < 0.15f || x > edge - 0.12f) return new Color(0.08f, 0.08f, 0.08f);
-                    float wave = Mathf.Abs(Mathf.Repeat(u * 3.2f + 0.15f, 0.62f) - 0.31f) < 0.07f ? 1f : 0f;
-                    float wy = 0.22f + 0.32f * (0.5f + 0.5f * Mathf.Sin((y - 0.2f) * 18f));
-                    if (y > 0.22f && y < 0.62f && Mathf.Abs(Mathf.Repeat(u * 3f + 0.08f * Mathf.Sin(y * 22f), 0.66f) - 0.33f) < 0.07f && x < 0.38f) return new Color(0.08f, 0.08f, 0.08f);
-                    return new Color(1f, 0.8f, 0.08f);
-                }, false);
-                stickerMat = Metal("RMF_EPotStickerMat", Color.white, 0f, 0.3f, st);
-            }
         }
+        // 모델 정점을 블록 기준 자리로 옮김(늘림·줄임 포함). 면 방향은 변환의 역전치로 다시 계산
+        static Mesh FitMesh(Mesh src, string name, Func<Vector3, Vector3> map)
+        {
+            var v = src.vertices; var n = src.normals; bool hasN = n != null && n.Length == v.Length;
+            var nv = new Vector3[v.Length]; var nn = hasN ? new Vector3[v.Length] : null; const float e = 0.002f;
+            for (int i = 0; i < v.Length; i++)
+            {
+                var q = map(v[i]); nv[i] = q;
+                if (!hasN) continue;
+                var a = map(v[i] + new Vector3(e, 0f, 0f)) - q; var b = map(v[i] + new Vector3(0f, e, 0f)) - q; var c = map(v[i] + new Vector3(0f, 0f, e)) - q;
+                var w = Vector3.Cross(b, c) * n[i].x + Vector3.Cross(c, a) * n[i].y + Vector3.Cross(a, b) * n[i].z;
+                w /= e * e; // 작은 벡터는 Unity normalized가 0을 돌려줌(면 방향 0 -> 검게 보임, epotmesh로 확인) -> 먼저 키움
+                float wl = w.magnitude; nn[i] = wl > 1e-6f ? w / wl : n[i];
+            }
+            var m = new Mesh { name = name }; if (v.Length > 65000) m.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            m.vertices = nv; m.uv = src.uv; m.triangles = src.triangles; if (hasN) m.normals = nn; else m.RecalculateNormals();
+            m.RecalculateBounds(); Main.created.Add(m); return m;
+        }
+        static Material PartMat(string n, Texture2D tex) { return Metal("RMF_EPot" + n + "Mat", Tint, Metallic, Gloss, tex); }
+        // 원래 통짜 겉에서 물(그림 좌표 원 안 삼각형)만 떼어 냄: 쉬는 냄비에 원래처럼 물이 보이게. 게임 메시를 게임 안에서만 씀
+        static Mesh WaterMesh(Mesh bench)
+        {
+            var uv = bench.uv; var v = bench.vertices; var n = bench.normals; var t = bench.triangles;
+            if (uv == null || uv.Length != v.Length || t == null || t.Length == 0) return null;
+            var c = new Vector2(473f / 1024f, 1f - 268f / 1024f); float r = 80f / 1024f;
+            var map = new Dictionary<int, int>(); var nv = new List<Vector3>(); var nn = new List<Vector3>(); var nu = new List<Vector2>(); var nt = new List<int>();
+            for (int i = 0; i + 2 < t.Length; i += 3)
+            {
+                bool ok = true; for (int k = 0; k < 3; k++) if ((uv[t[i + k]] - c).magnitude > r) { ok = false; break; }
+                if (!ok) continue;
+                for (int k = 0; k < 3; k++)
+                {
+                    int a = t[i + k], b; if (!map.TryGetValue(a, out b)) { b = nv.Count; map[a] = b; nv.Add(v[a]); nn.Add(n != null && n.Length > a ? n[a] : Vector3.up); nu.Add(uv[a]); }
+                    nt.Add(b);
+                }
+            }
+            if (nt.Count == 0) return null;
+            var m = new Mesh { name = "RMF_EPotWater" }; m.SetVertices(nv); m.SetNormals(nn); m.SetUVs(0, nu); m.SetTriangles(nt, 0); m.RecalculateBounds(); Main.created.Add(m); return m;
+        }
+        // 물 원판: 원래 재질 그림의 물 부분(가운데 473,268 반지름 78, 1024 기준)을 씀. 게임 메시를 못 읽을 때
+        static Mesh WaterDisc(float r)
+        {
+            const int seg = 32; var v = new List<Vector3> { Vector3.zero }; var uv = new List<Vector2> { new Vector2(473f / 1024f, 1f - 268f / 1024f) }; var nm = new List<Vector3> { Vector3.up }; var t = new List<int>();
+            for (int i = 0; i < seg; i++)
+            {
+                float a = i * Mathf.PI * 2f / seg; v.Add(new Vector3(Mathf.Cos(a) * r, 0f, Mathf.Sin(a) * r)); nm.Add(Vector3.up);
+                uv.Add(new Vector2((473f + Mathf.Cos(a) * 70f) / 1024f, 1f - (268f + Mathf.Sin(a) * 70f) / 1024f));
+                t.Add(0); t.Add(1 + (i + 1) % seg); t.Add(1 + i);
+            }
+            var m = new Mesh { name = "RMF_EPotWaterDisc" }; m.SetVertices(v); m.SetNormals(nm); m.SetUVs(0, uv); m.SetTriangles(t, 0); m.RecalculateBounds(); Main.created.Add(m); return m;
+        }
+        // 전선: 점들을 부드럽게 잇는 관
+        static Mesh TubeMesh(Vector3[] pts, float r)
+        {
+            var path = new List<Vector3>();
+            for (int i = 0; i < pts.Length - 1; i++)
+            {
+                Vector3 p0 = pts[Mathf.Max(i - 1, 0)], p1 = pts[i], p2 = pts[i + 1], p3 = pts[Mathf.Min(i + 2, pts.Length - 1)];
+                for (int s = 0; s < 10; s++)
+                {
+                    float u = s / 10f, u2 = u * u, u3 = u2 * u;
+                    path.Add(0.5f * (2f * p1 + (-p0 + p2) * u + (2f * p0 - 5f * p1 + 4f * p2 - p3) * u2 + (-p0 + 3f * p1 - 3f * p2 + p3) * u3));
+                }
+            }
+            path.Add(pts[pts.Length - 1]);
+            const int sides = 8; var v = new List<Vector3>(); var nm = new List<Vector3>(); var tr = new List<int>(); var prev = Vector3.zero;
+            for (int i = 0; i < path.Count; i++)
+            {
+                var tan = (path[Mathf.Min(i + 1, path.Count - 1)] - path[Mathf.Max(i - 1, 0)]).normalized;
+                var nrm = i == 0 ? Vector3.Cross(tan, Mathf.Abs(tan.y) < 0.9f ? Vector3.up : Vector3.right).normalized : (prev - tan * Vector3.Dot(prev, tan)).normalized;
+                prev = nrm; var bin = Vector3.Cross(tan, nrm);
+                for (int k = 0; k < sides; k++) { float a = k * Mathf.PI * 2f / sides; var dir = nrm * Mathf.Cos(a) + bin * Mathf.Sin(a); v.Add(path[i] + dir * r); nm.Add(dir); }
+                if (i > 0) for (int k = 0; k < sides; k++) { int a0 = (i - 1) * sides + k, a1 = (i - 1) * sides + (k + 1) % sides, b0 = i * sides + k, b1 = i * sides + (k + 1) % sides; tr.Add(a0); tr.Add(a1); tr.Add(b0); tr.Add(a1); tr.Add(b1); tr.Add(b0); }
+            }
+            var m = new Mesh { name = "RMF_EPotCable" }; m.SetVertices(v); m.SetNormals(nm); m.SetTriangles(tr, 0); m.RecalculateBounds(); Main.created.Add(m); return m;
+        }
+        public static string LastBuild = "";
         public static void BuildDeco(Transform root)
         {
             EnsureMats();
             var old = root.Find("RMF_EPotDeco"); if (old != null) Object.DestroyImmediate(old.gameObject);
             var bench = root.GetComponentsInChildren<MeshRenderer>(true).FirstOrDefault(x => x.name == "CookingPot_Bench");
             int layer = bench != null ? bench.gameObject.layer : root.gameObject.layer;
+            var tg = Models.LoadGlb("epot_table"); var bg = Models.LoadGlb("epot_board"); var pg = Models.LoadGlb("epot_pot"); var sg = Models.LoadGlb("epot_stove"); var dg = Models.LoadGlb("epot_dock");
+            if (tg == null || bg == null || pg == null || sg == null || dg == null)
+            {
+                LastBuild = "모델 없음 table=" + (tg != null) + " board=" + (bg != null) + " pot=" + (pg != null) + " stove=" + (sg != null) + " dock=" + (dg != null);
+                Debug.LogWarning("[RaftMoreFoods] 전기 냄비 " + LastBuild); return; // 원래 겉 그대로(숨기지 않음)
+            }
             var d = new GameObject("RMF_EPotDeco"); d.layer = layer; d.transform.SetParent(root, false);
-            float h = BaseTop;
-            var c = BaseCenter;
-            // 받침 몸통(남색 강판), 위 테두리, 열판
-            Part(d.transform, "Base", cylMesh, baseMat, new Vector3(c.x, h * 0.5f, c.z), Vector3.zero, new Vector3(BaseRadius * 2f, h * 0.5f, BaseRadius * 2f), layer);
-            Part(d.transform, "Rim", cylMesh, rimMat, new Vector3(c.x, h - 0.006f, c.z), Vector3.zero, new Vector3(BaseRadius * 2f + 0.02f, 0.008f, BaseRadius * 2f + 0.02f), layer);
-            Part(d.transform, "Foot", cylMesh, rimMat, new Vector3(c.x, 0.008f, c.z), Vector3.zero, new Vector3(BaseRadius * 2f + 0.025f, 0.008f, BaseRadius * 2f + 0.025f), layer);
-            Part(d.transform, "Coil", cylMesh, coilMat, new Vector3(c.x, h + CoilGap, c.z), Vector3.zero, new Vector3(BaseRadius * 1.75f, 0.004f, BaseRadius * 1.75f), layer);
-            // 앞면(-x) 손잡이 3개
-            float fx = c.x - BaseRadius;
-            for (int i = -1; i <= 1; i++)
+            string water = "-";
+            if (bench != null)
             {
-                float kz = c.z + KnobZ + i * KnobGap, kx = c.x - Mathf.Sqrt(Mathf.Max(0f, BaseRadius * BaseRadius - (kz - c.z) * (kz - c.z)));
-                var k = Part(d.transform, "Knob" + (i + 1), cylMesh, knobMat, new Vector3(kx - 0.01f, KnobY, kz), new Vector3(0f, Mathf.Asin(Mathf.Clamp((kz - c.z) / BaseRadius, -1f, 1f)) * Mathf.Rad2Deg, 90f), new Vector3(KnobSize, 0.012f, KnobSize), layer);
-                Part(k.transform, "Mark", cubeMesh, markMat, new Vector3(0f, -1.05f, 0.25f), Vector3.zero, new Vector3(0.12f, 0.1f, 0.5f), layer);
+                bench.enabled = false;
+                var ow = bench.transform.Find("RMF_EPotWater"); if (ow != null) Object.DestroyImmediate(ow.gameObject);
+                try
+                {
+                    var bmf = bench.GetComponent<MeshFilter>(); var wm = bmf != null && bmf.sharedMesh != null && bmf.sharedMesh.isReadable ? WaterMesh(bmf.sharedMesh) : null;
+                    if (wm != null) { Part(bench.transform, "RMF_EPotWater", wm, bench.sharedMaterial, Vector3.zero, Vector3.zero, Vector3.one, layer); water = wm.vertexCount + "점"; }
+                    else
+                    {
+                        var stew = root.GetComponentsInChildren<MeshFilter>(true).FirstOrDefault(x => x.name == "CookingPot_Stew");
+                        if (stew != null && stew.sharedMesh != null)
+                        {
+                            var sbn = stew.sharedMesh.bounds; var lp = bench.transform.InverseTransformPoint(stew.transform.TransformPoint(sbn.center));
+                            Part(bench.transform, "RMF_EPotWater", WaterDisc(Mathf.Max(sbn.extents.x, sbn.extents.z)), bench.sharedMaterial, lp + Vector3.up * WaterDrop, Vector3.zero, Vector3.one, layer);
+                            water = "원판 y=" + root.InverseTransformPoint(bench.transform.TransformPoint(lp)).y.ToString("F3") + " r=" + Mathf.Max(sbn.extents.x, sbn.extents.z).ToString("F3");
+                        }
+                        else water = "없음";
+                    }
+                }
+                catch (Exception e) { water = "실패 " + e.Message; }
             }
-            // 열 경고 스티커(앞면 오른쪽 아래)
-            float sz = StickerZ, sx = c.x - Mathf.Sqrt(Mathf.Max(0f, BaseRadius * BaseRadius - sz * sz)) - 0.004f;
-            float yaw = -90f + Mathf.Atan2(sz, c.x - sx) * Mathf.Rad2Deg * 0f;
-            Part(d.transform, "Sticker", quadMesh, stickerMat, new Vector3(sx, StickerY, sz), new Vector3(0f, 90f + Mathf.Asin(Mathf.Clamp(sz / BaseRadius, -1f, 1f)) * Mathf.Rad2Deg, 0f), new Vector3(StickerSize, StickerSize, 1f), layer);
+            // 상판: 폭은 홈 둘레 띠를 넓히고 나머지는 거의 그대로, 깊이는 홈 앞쪽은 거의 그대로·뒤쪽만 줄임(홈이 원래 냄비를 감싸게)
+            var tb = tg.mesh.bounds; float kBand = NotchR / TNotchR, wOut = (TableHalfW - TBand * kBand) / (tb.max.x - TBand);
+            float kF = NotchDepth / (tb.max.z - TNotchBack), kB = (TableBack - TableFront - NotchDepth) / (TNotchBack - tb.min.z);
+            Func<Vector3, Vector3> mapT = p =>
+            {
+                float ax = Mathf.Abs(p.x), gz = ax <= TBand ? ax * kBand : TBand * kBand + (ax - TBand) * wOut;
+                float dd = p.z >= TNotchBack ? (tb.max.z - p.z) * kF : NotchDepth + (TNotchBack - p.z) * kB;
+                return new Vector3(TableFront + dd, (p.y - tb.min.y) / tb.size.y * TableTop, Mathf.Sign(p.x) * gz);
+            };
+            var bb = bg.mesh.bounds;
+            Func<Vector3, Vector3> mapB = p => new Vector3(BoardX - (p.z - bb.center.z) / bb.size.z * BoardThick, TableTop - 0.01f + (p.y - bb.min.y) / bb.size.y * (BoardTop - TableTop + 0.01f), (p.x - bb.center.x) / bb.size.x * BoardW);
+            float ps = PotR / PBodyR, potBottom = RimY + (PBodyBot - PRimY) * ps;
+            Func<Vector3, Vector3> mapP = p => new Vector3(PotCenter.x - p.z * ps, RimY + (p.y - PRimY) * ps, PotCenter.z + p.x * ps);
+            var sb = sg.mesh.bounds; float sxz = StoveR / SBodyR, stoveTop = potBottom - StoveGap, sy = stoveTop / sb.size.y;
+            Func<Vector3, Vector3> mapS = p => new Vector3(PotCenter.x - (p.z - sb.center.z) * sxz, (p.y - sb.min.y) * sy, PotCenter.z + (p.x - sb.center.x) * sxz);
+            var db = dg.mesh.bounds; float sd = DockW / db.size.x;
+            Func<Vector3, Vector3> mapD = p => new Vector3(DockCenter.x - (p.z - db.center.z) * sd, (p.y - db.min.y) * sd, DockCenter.z + (p.x - db.center.x) * sd);
+            Part(d.transform, "Table", FitMesh(tg.mesh, "RMF_EPotTable", mapT), PartMat("Table", tg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
+            Part(d.transform, "Board", FitMesh(bg.mesh, "RMF_EPotBoard", mapB), PartMat("Board", bg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
+            Part(d.transform, "Pot", FitMesh(pg.mesh, "RMF_EPotPot", mapP), PartMat("Pot", pg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
+            Part(d.transform, "Stove", FitMesh(sg.mesh, "RMF_EPotStove", mapS), PartMat("Stove", sg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
+            Part(d.transform, "Dock", FitMesh(dg.mesh, "RMF_EPotDock", mapD), PartMat("Dock", dg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
+            // 열판 빛: 요리 중에만 켜짐(받침 위, 냄비 바닥과의 틈으로 보임)
+            Part(d.transform, "Coil", cylMesh, coilMat, new Vector3(PotCenter.x, stoveTop + 0.002f, PotCenter.z), Vector3.zero, new Vector3(CoilR * 2f, 0.0015f, CoilR * 2f), layer).GetComponent<Renderer>().enabled = false;
+            // 전선: 받침 오른쪽 꽂는 곳 -> 바닥 -> 받침대 왼쪽 꽂는 곳
+            var a0 = mapS(StoveSocket); var out0 = new Vector3(a0.x - PotCenter.x, 0f, a0.z - PotCenter.z).normalized; var a3 = mapD(DockSocket);
+            var c0 = a0 + out0 * 0.03f; var c1 = new Vector3(c0.x + out0.x * 0.06f, CableR + 0.003f, c0.z + out0.z * 0.06f);
+            var c3 = a3 + Vector3.up * 0.02f; var c2 = new Vector3(c3.x, CableR + 0.012f, c3.z + 0.07f);
+            Part(d.transform, "Cable", TubeMesh(new[] { a0, c0, c1, c2, c3, a3 }, CableR), cableMat, Vector3.zero, Vector3.zero, Vector3.one, layer);
+            Part(d.transform, "PlugS", cylMesh, plugMat, a0 + out0 * 0.008f, Quaternion.FromToRotation(Vector3.up, out0).eulerAngles, new Vector3(CableR * 3f, 0.01f, CableR * 3f), layer);
+            Part(d.transform, "PlugD", cylMesh, plugMat, a3 + Vector3.up * 0.008f, Vector3.zero, new Vector3(CableR * 3f, 0.01f, CableR * 3f), layer);
             var bt = root.Find("RMF_EPotBattery"); if (bt != null) { bt.localPosition = BatteryPos; bt.localEulerAngles = BatteryRot; bt.localScale = Vector3.one * BatteryScale; }
-        }
-
-        // ----- 겉 색: 원래 냄비 그림(1024)을 영역별 금속색으로. 영역은 그림 좌표(왼쪽 위 0,0, 1024 기준) -----
-        // 0 그대로, 1 남색 강판, 2 짙은 강철, 3 강철, 4 금속판, 5 빨강 칠 강판, 6 파랑 칠 강판, 7 회색 천
-        public static readonly int[][] Regions =
-        {
-            new[] { 0, 0, 0, 466, 93 },        // 재료 깔개 종이 4장(그대로)
-            new[] { 7, 548, 214, 738, 348 },   // 수건
-            new[] { 3, 735, 335, 930, 706 },   // 뚜껑 위·아래
-            new[] { 4, 25, 815, 336, 1006 },   // 레시피 판 안쪽(빨강)
-            new[] { 4, 380, 825, 682, 1010 },  // 레시피 판 안쪽(파랑)
-            new[] { 3, 320, 852, 392, 942 },   // 판 사이 고리
-            new[] { 5, 0, 795, 352, 1024 },    // 빨강 판 테두리
-            new[] { 6, 352, 795, 714, 1024 },  // 파랑 판 테두리
-            new[] { 3, 935, 728, 1024, 1024 }, // 나무 국자
-            new[] { 2, 240, 194, 399, 356 },   // 냄비 바닥
-            new[] { 2, 552, 168, 756, 223 },   // 냄비 테
-            new[] { 2, 0, 354, 498, 469 },     // 냄비 옆면
-            new[] { 2, 928, 292, 1024, 746 },  // 긴 쇠막대
-            new[] { 2, 695, 694, 968, 1024 },  // 불 받침
-            new[] { 1, 0, 168, 252, 242 },     // 냄비 다리(파랑)
-        };
-        // 그대로 둘 둥근 것(가운데 x, y, 반지름): 물, 국물, 실패 요리. 네모 영역으로 잡으면 둘레의 나무색이 남아서 원으로 고름
-        public static readonly int[][] KeepCircles = { new[] { 473, 268, 78 }, new[] { 808, 258, 78 }, new[] { 945, 78, 92 } };
-        public static int ModeAt(int x, int yTop)
-        {
-            foreach (var cc in KeepCircles) { int dx = x - cc[0], dy = yTop - cc[1]; if (dx * dx + dy * dy <= cc[2] * cc[2]) return 0; }
-            foreach (var r in Regions) if (x >= r[1] && x < r[3] && yTop >= r[2] && yTop < r[4]) return r[0];
-            return 1; // 나머지는 나무(상판·다리) -> 남색 강판
-        }
-        static Color ModeColor(int m)
-        {
-            switch (m) { case 1: return Navy; case 2: return DarkSteel; case 3: return Steel; case 4: return Plate; case 5: return FrameRed; case 6: return FrameBlue; case 7: return Towel; }
-            return Color.white;
-        }
-        static readonly float[] ModeMetal = { -1f, 0.55f, 0.75f, 0.85f, 0.8f, 0.5f, 0.5f, -1f }, ModeGloss = { -1f, 0.45f, 0.5f, 0.6f, 0.5f, 0.42f, 0.42f, -1f };
-        static Texture2D ReadTex(Texture tx, bool linear)
-        {
-            var rt = RenderTexture.GetTemporary(tx.width, tx.height, 0, RenderTextureFormat.ARGB32, linear ? RenderTextureReadWrite.Linear : RenderTextureReadWrite.sRGB);
-            Graphics.Blit(tx, rt); var prev = RenderTexture.active; RenderTexture.active = rt;
-            var t2 = new Texture2D(tx.width, tx.height, TextureFormat.RGBA32, true, linear);
-            t2.ReadPixels(new Rect(0, 0, tx.width, tx.height), 0, 0);
-            RenderTexture.active = prev; RenderTexture.ReleaseTemporary(rt);
-            return t2;
-        }
-        public static Material PotMat()
-        {
-            if (potMat != null) return potMat;
-            var orig = Resources.FindObjectsOfTypeAll<Material>().FirstOrDefault(x => x != null && x.name == "CookingPot" && x.HasProperty("_Diffuse"));
-            if (orig == null) { Debug.LogWarning("[RaftMoreFoods] 전기 냄비: CookingPot 재질 없음"); return null; }
-            try
-            {
-                var sw = System.Diagnostics.Stopwatch.StartNew();
-                var d0 = orig.GetTexture("_Diffuse"); var m0 = orig.GetTexture("_MetallicRPaintMaskGSmoothnessA");
-                diffTex = ReadTex(d0, false); diffTex.name = "RMF_EPotDiffuse";
-                int w = diffTex.width, h = diffTex.height;
-                var px = diffTex.GetPixels32(); var mode = new byte[px.Length];
-                var sum = new double[8]; var cnt = new int[8];
-                for (int y = 0; y < h; y++)
-                    for (int x = 0; x < w; x++)
-                    {
-                        int i = y * w + x; int m = ModeAt(x * 1024 / w, (h - 1 - y) * 1024 / h); mode[i] = (byte)m;
-                        var c = px[i]; float l = (c.r * 0.3f + c.g * 0.59f + c.b * 0.11f) / 255f; sum[m] += l; cnt[m]++;
-                    }
-                for (int i = 0; i < px.Length; i++)
-                {
-                    int m = mode[i]; if (m == 0) continue;
-                    var c = px[i]; float l = (c.r * 0.3f + c.g * 0.59f + c.b * 0.11f) / 255f; float mean = cnt[m] > 0 ? (float)(sum[m] / cnt[m]) : 0.5f;
-                    float k = Mathf.Clamp(1f + (l / Mathf.Max(0.05f, mean) - 1f) * Contrast, 0.45f, 1.5f);
-                    var b = ModeColor(m) * k;
-                    px[i] = new Color32((byte)Mathf.Clamp(b.r * 255f, 0, 255), (byte)Mathf.Clamp(b.g * 255f, 0, 255), (byte)Mathf.Clamp(b.b * 255f, 0, 255), c.a);
-                }
-                diffTex.SetPixels32(px); diffTex.Apply(true); Main.created.Add(diffTex);
-                if (m0 != null)
-                {
-                    metTex = ReadTex(m0, true); metTex.name = "RMF_EPotMetal";
-                    var mp = metTex.GetPixels32();
-                    for (int i = 0; i < mp.Length && i < mode.Length; i++)
-                    {
-                        int m = mode[i]; if (m == 0 || ModeMetal[m] < 0f) continue;
-                        var c = mp[i]; c.r = (byte)(ModeMetal[m] * 255f); c.a = (byte)(ModeGloss[m] * 255f); mp[i] = c;
-                    }
-                    metTex.SetPixels32(mp); metTex.Apply(true); Main.created.Add(metTex);
-                }
-                potMat = new Material(orig) { name = "RMF_EPotMat" };
-                potMat.SetTexture("_Diffuse", diffTex);
-                if (metTex != null) potMat.SetTexture("_MetallicRPaintMaskGSmoothnessA", metTex);
-                Main.created.Add(potMat);
-                Debug.Log("[RaftMoreFoods] 전기 냄비 겉 칠함 " + w + "x" + h + " " + sw.ElapsedMilliseconds + "ms");
-            }
-            catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 전기 냄비 겉 칠하기 실패: " + e.Message); potMat = null; }
-            return potMat;
-        }
-        public static string DumpTex()
-        {
-            var dir = System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump"); System.IO.Directory.CreateDirectory(dir);
-            string s = "";
-            foreach (var t in new[] { diffTex, metTex })
-            {
-                if (t == null) continue;
-                var c = new Texture2D(t.width, t.height, TextureFormat.RGBA32, false); c.SetPixels32(t.GetPixels32()); c.Apply();
-                System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, t.name + ".png"), c.EncodeToPNG()); Object.Destroy(c); s += t.name + " ";
-            }
-            return "EPOTTEX " + (s == "" ? "없음" : s);
+            LastBuild = "물 " + water + ", 냄비 바닥 " + potBottom.ToString("F3") + " 안쪽 바닥 " + (RimY + (0.098f - PRimY) * ps).ToString("F3") + ", 받침 위 " + stoveTop.ToString("F3") + ", 전선 " + a0.ToString("F3") + "->" + a3.ToString("F3");
         }
 
         // ----- 아이콘: 원래 냄비 아이콘을 금속색으로, 불은 전기 빛으로, 오른쪽 아래 번개 표시 -----
@@ -8721,7 +8726,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 var so = o.GetComponent<CookingTable_Slot>(); var sn = n.GetComponent<CookingTable_Slot>();
                 if (so != null && sn != null && so.Index != sn.Index) D(p + " 칸 번호 " + so.Index + " -> " + sn.Index);
                 var ro2 = o.GetComponent<Renderer>(); var rn2 = n.GetComponent<Renderer>();
-                if (ro2 != null && rn2 != null && ro2.enabled != rn2.enabled) D(p + " 그림 켜짐 다름");
+                if (ro2 != null && rn2 != null && ro2.enabled != rn2.enabled && !p.EndsWith("CookingPot_Bench#0")) D(p + " 그림 켜짐 다름");
             }
             // 새로 생긴 것: 막는 판정(부피를 바꿈)이 있으면 차이
             int added = 0;
@@ -8813,7 +8818,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             int n = 0;
             if (Proto != null) { BuildDeco(Proto.transform); n++; }
             foreach (var e in Object.FindObjectsOfType<RmfEPot>()) { BuildDeco(e.transform); e.FindCoil(); n++; }
-            return "EPOTDECO " + n + "곳 다시 만듦";
+            return "EPOTDECO " + n + "곳 다시 만듦 " + LastBuild;
         }
     }
 
