@@ -5663,6 +5663,27 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                         }
                         break;
                     }
+                case "epotbat":
+                    {
+                        // epotbat : 전기 냄비 배터리 칸 자세와 보이는 부품별 크기(블록 기준), 배터리 받침대 크기(점검용)
+                        log.AppendLine("EPOTBAT 기본자세=" + RmfEPot.BatteryBase.eulerAngles.ToString("F1") + " 더함=" + RmfEPot.BatteryRot.ToString("F1"));
+                        foreach (var ep in Object.FindObjectsOfType<RmfEPot>())
+                        {
+                            var root = ep.transform; var bt = root.Find("RMF_EPotBattery"); if (bt == null) continue;
+                            log.AppendLine(" 칸 위치=" + bt.localPosition.ToString("F3") + " 회전=" + bt.localEulerAngles.ToString("F1") + " 위쪽(블록)=" + root.InverseTransformDirection(bt.up).ToString("F2"));
+                            System.Func<Renderer, string> bb = r =>
+                            {
+                                var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) return "-";
+                                var mb = mf.sharedMesh.bounds; var m = root.worldToLocalMatrix * r.transform.localToWorldMatrix; Bounds o = new Bounds(m.MultiplyPoint3x4(mb.center), Vector3.zero);
+                                for (int q = 0; q < 8; q++) o.Encapsulate(m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1))));
+                                return "x" + o.min.x.ToString("F3") + "~" + o.max.x.ToString("F3") + " y" + o.min.y.ToString("F3") + "~" + o.max.y.ToString("F3") + " z" + o.min.z.ToString("F3") + "~" + o.max.z.ToString("F3");
+                            };
+                            foreach (var r in bt.GetComponentsInChildren<Renderer>(false)) if (r.enabled && !(r is ParticleSystemRenderer)) log.AppendLine("  " + r.name + " " + bb(r));
+                            var dk = root.Find("RMF_EPotDeco/Dock"); if (dk != null) log.AppendLine("  받침대 " + bb(dk.GetComponent<Renderer>()));
+                            break;
+                        }
+                        break;
+                    }
                 case "epotdeco":
                             log.AppendLine(RmfEPot.Rebuild()); break;
                         case "epottex":
@@ -5732,8 +5753,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             else if (a[0] == "potbat" && j5 != null)
                             {
                                 int uses5 = a.Length > 2 ? int.Parse(a[2]) : 100;
-                                var bi5 = ItemManager.GetItemByIndex(176);
-                                bool ok5 = j5.battery.Insert(null, Math.Min(uses5, bi5 != null ? bi5.MaxUses : uses5), 176);
+                                var bi5 = a.Length > 3 ? ItemManager.GetItemByName(a[3]) : ItemManager.GetItemByIndex(176); // potbat e 충전량 [아이템이름]
+                                bool ok5 = bi5 != null && j5.battery.Insert(null, Math.Min(uses5, bi5.MaxUses), bi5.UniqueIndex);
                                 log.AppendLine("POT 배터리 넣기 " + ok5);
                             }
                             else if (a[0] == "pottake" && j5 != null) log.AppendLine("POT 배터리 빼기 " + j5.battery.Take(player, j5.battery.BatteryUses));
@@ -8340,9 +8361,12 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public static Vector3 PotCenter = new Vector3(-0.286f, 0f, -0.006f);
         public static float TableFront = -0.43f, TableBack = 0.47f, TableHalfW = 1.09f, TableTop = 0.735f, NotchR = 0.32f, NotchDepth = 0.444f;
         public static float PotR = 0.265f, RimY = 0.735f, StoveR = 0.276f, StoveGap = 0.036f, CoilR = 0.15f, CableR = 0.011f;
-        public static Vector3 DockCenter = new Vector3(-0.18f, 0f, -0.62f); public static float DockW = 0.34f;
+        // 받침대: 배터리 몸통(21~23 x 31~34cm, 높이 최대 39cm)이 옆 테(높이 12cm) 사이·뒤판 앞에 들어가게 넓힘(2026-12-14 사용자 지적: 옆 테 침범)
+        public static Vector3 DockCenter = new Vector3(-0.16f, 0f, -0.62f); public static float DockW = 0.52f, DockD = 0.42f, DockH = 0.28f;
         public static float BoardX = 0.45f, BoardW = 2.07f, BoardTop = 1.40f, BoardThick = 0.07f;
-        public static Vector3 BatteryPos = new Vector3(-0.15f, 0.04f, -0.62f), BatteryRot = new Vector3(0f, 0f, 90f);
+        public static Vector3 BatteryPos = new Vector3(-0.17f, 0.118f, -0.62f), BatteryRot = Vector3.zero; // 바닥이 받침대 판 윗면(3cm)에 닿게 // BatteryRot = 착즙기 원래 자세(바로 선 자세)에 더하는 회전
+        public static Quaternion BatteryBase = Quaternion.identity; // 착즙기 블록 안 배터리 자세. 눕히면 RMB 배터리가 옆면을 바닥으로 알고 크게 맞춰짐(2026-12-14 사용자 지적)
+        public static Quaternion BatteryRotQ() { return Quaternion.Euler(BatteryRot) * BatteryBase; }
         public static float BatteryScale = 1f;
         public static Color Tint = Color.white, Navy = new Color(0.17f, 0.23f, 0.37f), CoilGlow = new Color(1f, 0.33f, 0.07f);
         public static float Metallic = 0.25f, Gloss = 0.35f, WaterDrop = -0.006f;
@@ -8391,7 +8415,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             // 2) 배터리 받침: 착즙기와 같은 배터리 부품(배터리 모델·받침·잔량 불빛·넣기/빼기)을 복사
             var bgo = Object.Instantiate(jsTable.battery.gameObject, go.transform, false);
             bgo.name = "RMF_EPotBattery";
-            bgo.transform.localPosition = BatteryPos; bgo.transform.localEulerAngles = BatteryRot; bgo.transform.localScale = Vector3.one * BatteryScale;
+            BatteryBase = Quaternion.Inverse(jsrc.transform.rotation) * jsTable.battery.transform.rotation;
+            bgo.transform.localPosition = BatteryPos; bgo.transform.localRotation = BatteryRotQ(); bgo.transform.localScale = Vector3.one * BatteryScale;
             var bat = bgo.GetComponent<Battery>();
             Traverse.Create(bat).Field("networkBehaviourID").SetValue(j);
             j.battery = bat;
@@ -8592,8 +8617,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Func<Vector3, Vector3> mapP = p => new Vector3(PotCenter.x - p.z * ps, RimY + (p.y - PRimY) * ps, PotCenter.z + p.x * ps);
             var sb = sg.mesh.bounds; float sxz = StoveR / SBodyR, stoveTop = potBottom - StoveGap, sy = stoveTop / sb.size.y;
             Func<Vector3, Vector3> mapS = p => new Vector3(PotCenter.x - (p.z - sb.center.z) * sxz, (p.y - sb.min.y) * sy, PotCenter.z + (p.x - sb.center.x) * sxz);
-            var db = dg.mesh.bounds; float sd = DockW / db.size.x;
-            Func<Vector3, Vector3> mapD = p => new Vector3(DockCenter.x - (p.z - db.center.z) * sd, (p.y - db.min.y) * sd, DockCenter.z + (p.x - db.center.x) * sd);
+            var db = dg.mesh.bounds; float sdW = DockW / db.size.x, sdD = DockD / db.size.z, sdH = DockH / db.size.y;
+            Func<Vector3, Vector3> mapD = p => new Vector3(DockCenter.x - (p.z - db.center.z) * sdD, (p.y - db.min.y) * sdH, DockCenter.z + (p.x - db.center.x) * sdW);
             Part(d.transform, "Table", FitMesh(tg.mesh, "RMF_EPotTable", mapT), PartMat("Table", tg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
             Part(d.transform, "Board", FitMesh(bg.mesh, "RMF_EPotBoard", mapB), PartMat("Board", bg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
             Part(d.transform, "Pot", FitMesh(pg.mesh, "RMF_EPotPot", mapP), PartMat("Pot", pg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
@@ -8608,7 +8633,12 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Part(d.transform, "Cable", TubeMesh(new[] { a0, c0, c1, c2, c3, a3 }, CableR), cableMat, Vector3.zero, Vector3.zero, Vector3.one, layer);
             Part(d.transform, "PlugS", cylMesh, plugMat, a0 + out0 * 0.008f, Quaternion.FromToRotation(Vector3.up, out0).eulerAngles, new Vector3(CableR * 3f, 0.01f, CableR * 3f), layer);
             Part(d.transform, "PlugD", cylMesh, plugMat, a3 + Vector3.up * 0.008f, Vector3.zero, new Vector3(CableR * 3f, 0.01f, CableR * 3f), layer);
-            var bt = root.Find("RMF_EPotBattery"); if (bt != null) { bt.localPosition = BatteryPos; bt.localEulerAngles = BatteryRot; bt.localScale = Vector3.one * BatteryScale; }
+            var bt = root.Find("RMF_EPotBattery"); if (bt != null)
+            {
+                bt.localPosition = BatteryPos; bt.localRotation = BatteryRotQ(); bt.localScale = Vector3.one * BatteryScale;
+                // 착즙기 배터리 틀(Battery_Holder2)은 받침대가 대신하므로 그림만 숨김(판정·잔량 불빛은 그대로)
+                foreach (var hr in bt.GetComponentsInChildren<MeshRenderer>(true)) if (hr.name.StartsWith("Battery_Holder")) hr.enabled = false;
+            }
             LastBuild = "물 " + water + ", 냄비 바닥 " + potBottom.ToString("F3") + " 안쪽 바닥 " + (RimY + (0.098f - PRimY) * ps).ToString("F3") + ", 받침 위 " + stoveTop.ToString("F3") + ", 전선 " + a0.ToString("F3") + "->" + a3.ToString("F3");
         }
 
