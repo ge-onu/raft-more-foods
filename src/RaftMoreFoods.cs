@@ -158,8 +158,8 @@ namespace RaftMoreFoods
         // 냄비 칸은 4개라 재료 합이 4를 넘지 않게 함 (딸기 케이크: 설계안 5개 -> 우유 뺌)
         public static readonly DishDef[] Dishes011 = new DishDef[]
         {
-            new DishDef(23160, "bibimbap", "비빔밥", "Bibimbap", "pot", "bowl", 55, 10, 65, null, C("KK:rice",1), C("Egg",1), C("KK:cabbage",1), C("Chili",1)),
-            new DishDef(23161, "kimchifriedrice", "김치볶음밥", "Kimchi Fried Rice", "pot", "plate", 55, 0, 60, null, C("KK:rice",1), C("KK:cabbage",1), C("Chili",1), C("KK:onion",1)), // 2026-12-15 사용자 결정: 달걀 -> 양파(비빔밥과 재료가 같아 늘 비빔밥만 나왔음)
+            new DishDef(23160, "bibimbap", "비빔밥", "Bibimbap", "pot", "bowl", 55, 10, 65, null, C("KK:rice",1), C("Egg",1), C("KK:cabbage",1), C("Raw_GenericMeat|Raw_Drumstick",1)), // 2026-12-15 사용자 결정: 고추 -> 고기(김치볶음밥과 재료가 같아 늘 비빔밥만 나왔음. 그림에도 고기가 있음)
+            new DishDef(23161, "kimchifriedrice", "김치볶음밥", "Kimchi Fried Rice", "pot", "plate", 55, 0, 60, null, C("KK:rice",1), C("KK:cabbage",1), C("Chili",1), C("Egg",1)),
             new DishDef(23162, "bulgogi", "불고기", "Bulgogi", "pot", "plate", 55, 0, 65, null, C("Raw_GenericMeat",1), C("KK:onion",1), C("KK:garlic",1), C("KK:sugar",1)),
             new DishDef(23163, "jeyuk", "제육볶음", "Spicy Pork", "pot", "plate", 55, 0, 60, null, C("Raw_GenericMeat",1), C("Chili",1), C("KK:onion",1), C("KK:sugar",1)),
             new DishDef(23164, "mandu", "만두", "Dumplings", "pot", "plate", 50, 0, 55, null, C("KK:flour",1), C("Raw_GenericMeat",1), C("KK:cabbage",1), C("KK:onion",1)),

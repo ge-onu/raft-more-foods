@@ -101,8 +101,8 @@
 
 | 그림 | 요리 | 재료 | 배고픔 | 목마름 | 추가 배고픔 | 효과 |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/planned/icons/bibimbap.png" width="48"> | **비빔밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 달걀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1 | 55 | 10 | 65 |  |
-| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/bibimbap.png" width="48"> | **비빔밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 달걀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고기 또는 닭다리 ×1 | 55 | 10 | 65 |  |
+| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 달걀 ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/bulgogi.png" width="48"> | **불고기** | 고기 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 65 |  |
 | <img src="assets/planned/icons/jeyuk.png" width="48"> | **제육볶음** | 고기 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/mandu.png" width="48"> | **만두** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 고기 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 50 | 0 | 55 |  |

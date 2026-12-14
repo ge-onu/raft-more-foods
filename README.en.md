@@ -101,8 +101,8 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 
 | Icon | Dish | Ingredients | Hunger | Thirst | Bonus hunger | Effect |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/planned/icons/bibimbap.png" width="48"> | **Bibimbap** | <img src="assets/icons/rice.png" width="20"> Rice ×1, Egg ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1 | 55 | 10 | 65 |  |
-| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **Kimchi Fried Rice** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/bibimbap.png" width="48"> | **Bibimbap** | <img src="assets/icons/rice.png" width="20"> Rice ×1, Egg ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Raw Meat or Raw Drumstick ×1 | 55 | 10 | 65 |  |
+| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **Kimchi Fried Rice** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, Egg ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/bulgogi.png" width="48"> | **Bulgogi** | Raw Meat ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 65 |  |
 | <img src="assets/planned/icons/jeyuk.png" width="48"> | **Spicy Pork** | Raw Meat ×1, Chili ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/mandu.png" width="48"> | **Dumplings** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Raw Meat ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 50 | 0 | 55 |  |

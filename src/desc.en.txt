@@ -62,8 +62,8 @@ grilled_shrimp=Grilled. Whole shrimp grilled on the grill. Ready to eat.
 grilled_octopus=Grilled. A whole octopus roasted on the grill. Ready to eat.
 grilled_tuna=Grilled. A whole tuna roasted on the grill. Ready to eat.
 # 0.10·0.11 (개발 중 기능을 켰을 때만 쓰임)
-bibimbap=Rice topped with egg, cabbage and chili, mixed together in one bowl.
-kimchifriedrice=Spicy cabbage stir-fried with onion and rice.
+bibimbap=Rice topped with egg, cabbage and meat, mixed together in one bowl.
+kimchifriedrice=Spicy cabbage fried with rice and topped with an egg.
 bulgogi=Meat marinated sweet with sugar and garlic, stir-fried with onion.
 jeyuk=Meat stir-fried hot with chili and sweet with sugar.
 mandu=Dough parcels filled with meat and vegetables.
