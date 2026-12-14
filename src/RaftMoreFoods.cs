@@ -1290,7 +1290,7 @@ namespace RaftMoreFoods
                 var ci = V(c.Split(':')[0]); if (ci != null) costs.Add(new CostMultiple(new[] { ci }, int.Parse(c.Split(':')[1]))); else Debug.LogWarning("[RaftMoreFoods] 전기 냄비 재료 없음: " + c);
             }
             item.settings_recipe.NewCost = costs.ToArray();
-            var ic = RmfEPot.MakeIcon(tpl.settings_Inventory.Sprite); if (ic != null) item.settings_Inventory.Sprite = ic;
+            var ic = Icon("epot") ?? RmfEPot.MakeIcon(tpl.settings_Inventory.Sprite); if (ic != null) item.settings_Inventory.Sprite = ic; // 그린 아이콘(파란 전기 냄비, 잔반색·전선 없음). 없으면 예전 합성 아이콘
             var oldBlocks = Traverse.Create(tpl.settings_buildable).Field("blockPrefabs").GetValue<Block[]>();
             var src = oldBlocks == null ? null : oldBlocks.FirstOrDefault(b => b != null && b.GetComponent<CookingTable_Pot>() != null);
             var jBlocks = Traverse.Create(jItem.settings_buildable).Field("blockPrefabs").GetValue<Block[]>();
@@ -8362,9 +8362,10 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public static float TableFront = -0.43f, TableBack = 0.47f, TableHalfW = 1.09f, TableTop = 0.735f, NotchR = 0.32f, NotchDepth = 0.444f;
         public static float PotR = 0.265f, RimY = 0.735f, StoveR = 0.276f, StoveGap = 0.036f, CoilR = 0.15f, CableR = 0.011f;
         // 받침대: 배터리 몸통(21~23 x 31~34cm, 높이 최대 39cm)이 옆 테(높이 12cm) 사이·뒤판 앞에 들어가게 넓힘(2026-12-14 사용자 지적: 옆 테 침범)
-        public static Vector3 DockCenter = new Vector3(-0.16f, 0f, -0.62f); public static float DockW = 0.52f, DockD = 0.42f, DockH = 0.28f;
+        // 2026-12-14 두 번째 지적(너무 넓어 배터리가 작아 보임): 옆 브래킷 안쪽 폭을 배터리 몸통+1cm(약 24cm)에 맞춰 거의 같은 배율로 줄임(소켓이 찌그러지지 않게)
+        public static Vector3 DockCenter = new Vector3(-0.163f, 0f, -0.624f); public static float DockW = 0.436f, DockD = 0.409f, DockH = 0.24f, DockSide = 0.035f, DockFront = 0.045f, SockScale = 0.11f; // 2026-12-14 세 번째: 틀 둘레 고르게(옆 3.5cm, 앞 4.5cm)
         public static float BoardX = 0.45f, BoardW = 2.07f, BoardTop = 1.40f, BoardThick = 0.07f;
-        public static Vector3 BatteryPos = new Vector3(-0.17f, 0.118f, -0.62f), BatteryRot = Vector3.zero; // 바닥이 받침대 판 윗면(3cm)에 닿게 // BatteryRot = 착즙기 원래 자세(바로 선 자세)에 더하는 회전
+        public static Vector3 BatteryPos = new Vector3(-0.17f, 0.117f, -0.62f), BatteryRot = Vector3.zero; // 바닥이 받침대 판 윗면(3cm)에 닿게 // BatteryRot = 착즙기 원래 자세(바로 선 자세)에 더하는 회전
         public static Quaternion BatteryBase = Quaternion.identity; // 착즙기 블록 안 배터리 자세. 눕히면 RMB 배터리가 옆면을 바닥으로 알고 크게 맞춰짐(2026-12-14 사용자 지적)
         public static Quaternion BatteryRotQ() { return Quaternion.Euler(BatteryRot) * BatteryBase; }
         public static float BatteryScale = 1f;
@@ -8372,7 +8373,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public static float Metallic = 0.25f, Gloss = 0.35f, WaterDrop = -0.006f;
         // Meshy 모델 안 기준값(모델 좌표, 앞 = +z): 상판 홈 반지름·홈 끝·홈 띠 폭, 냄비 몸통 반지름·테·몸통 바닥, 받침 몸통 반지름, 전선 꽂는 곳
         const float TNotchR = 0.225f, TNotchBack = 0.162f, TBand = 0.36f, PBodyR = 0.808f, PRimY = 0.729f, PBodyBot = -0.461f, SBodyR = 0.95f;
-        static readonly Vector3 StoveSocket = new Vector3(-0.83f, -0.277f, 0.60f), DockSocket = new Vector3(0.62f, -0.50f, 0.66f);
+        static readonly Vector3 StoveSocket = new Vector3(-0.83f, -0.277f, 0.60f), DockSocket = new Vector3(0.611f, -0.506f, 0.771f); // 받침대 앞 왼쪽 둥근 소켓 가운데·윗면(모델 좌표)
         static Material coilMat, cableMat, plugMat;
         static Mesh cylMesh;
 
@@ -8565,7 +8566,16 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             }
             var m = new Mesh { name = "RMF_EPotCable" }; m.SetVertices(v); m.SetNormals(nm); m.SetTriangles(tr, 0); m.RecalculateBounds(); Main.created.Add(m); return m;
         }
-        public static string LastBuild = "";
+        public static string LastBuild = "", trayInfo = "";
+        static readonly Dictionary<int, KeyValuePair<Vector3, Vector3>> trayOrig = new Dictionary<int, KeyValuePair<Vector3, Vector3>>();
+        const float DockBackZ = -0.769f; // 받침대 뒤판 앞면(모델 좌표)
+        public static Bounds BlockBounds(Transform root, Renderer r)
+        {
+            var mf = r.GetComponent<MeshFilter>(); if (mf == null || mf.sharedMesh == null) return new Bounds();
+            var mb = mf.sharedMesh.bounds; var m = root.worldToLocalMatrix * r.transform.localToWorldMatrix; var o = new Bounds(m.MultiplyPoint3x4(mb.center), Vector3.zero);
+            for (int q = 0; q < 8; q++) o.Encapsulate(m.MultiplyPoint3x4(mb.center + Vector3.Scale(mb.extents, new Vector3((q & 1) == 0 ? -1 : 1, (q & 2) == 0 ? -1 : 1, (q & 4) == 0 ? -1 : 1))));
+            return o;
+        }
         public static void BuildDeco(Transform root)
         {
             EnsureMats();
@@ -8617,29 +8627,56 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Func<Vector3, Vector3> mapP = p => new Vector3(PotCenter.x - p.z * ps, RimY + (p.y - PRimY) * ps, PotCenter.z + p.x * ps);
             var sb = sg.mesh.bounds; float sxz = StoveR / SBodyR, stoveTop = potBottom - StoveGap, sy = stoveTop / sb.size.y;
             Func<Vector3, Vector3> mapS = p => new Vector3(PotCenter.x - (p.z - sb.center.z) * sxz, (p.y - sb.min.y) * sy, PotCenter.z + (p.x - sb.center.x) * sxz);
-            var db = dg.mesh.bounds; float sdW = DockW / db.size.x, sdD = DockD / db.size.z, sdH = DockH / db.size.y;
-            Func<Vector3, Vector3> mapD = p => new Vector3(DockCenter.x - (p.z - db.center.z) * sdD, (p.y - db.min.y) * sdH, DockCenter.z + (p.x - db.center.x) * sdW);
             Part(d.transform, "Table", FitMesh(tg.mesh, "RMF_EPotTable", mapT), PartMat("Table", tg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
             Part(d.transform, "Board", FitMesh(bg.mesh, "RMF_EPotBoard", mapB), PartMat("Board", bg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
             Part(d.transform, "Pot", FitMesh(pg.mesh, "RMF_EPotPot", mapP), PartMat("Pot", pg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
             Part(d.transform, "Stove", FitMesh(sg.mesh, "RMF_EPotStove", mapS), PartMat("Stove", sg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
-            Part(d.transform, "Dock", FitMesh(dg.mesh, "RMF_EPotDock", mapD), PartMat("Dock", dg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
             // 열판 빛: 요리 중에만 켜짐(받침 위, 냄비 바닥과의 틈으로 보임)
             Part(d.transform, "Coil", cylMesh, coilMat, new Vector3(PotCenter.x, stoveTop + 0.002f, PotCenter.z), Vector3.zero, new Vector3(CoilR * 2f, 0.0015f, CoilR * 2f), layer).GetComponent<Renderer>().enabled = false;
-            // 전선: 받침 오른쪽 꽂는 곳 -> 바닥 -> 받침대 왼쪽 꽂는 곳
-            var a0 = mapS(StoveSocket); var out0 = new Vector3(a0.x - PotCenter.x, 0f, a0.z - PotCenter.z).normalized; var a3 = mapD(DockSocket);
-            var c0 = a0 + out0 * 0.03f; var c1 = new Vector3(c0.x + out0.x * 0.06f, CableR + 0.003f, c0.z + out0.z * 0.06f);
-            var c3 = a3 + Vector3.up * 0.02f; var c2 = new Vector3(c3.x, CableR + 0.012f, c3.z + 0.07f);
-            Part(d.transform, "Cable", TubeMesh(new[] { a0, c0, c1, c2, c3, a3 }, CableR), cableMat, Vector3.zero, Vector3.zero, Vector3.one, layer);
-            Part(d.transform, "PlugS", cylMesh, plugMat, a0 + out0 * 0.008f, Quaternion.FromToRotation(Vector3.up, out0).eulerAngles, new Vector3(CableR * 3f, 0.01f, CableR * 3f), layer);
-            Part(d.transform, "PlugD", cylMesh, plugMat, a3 + Vector3.up * 0.008f, Vector3.zero, new Vector3(CableR * 3f, 0.01f, CableR * 3f), layer);
-            var bt = root.Find("RMF_EPotBattery"); if (bt != null)
+            // 배터리 칸: 착즙기 자세 그대로, 배터리 틀(잔량 불빛 쟁반)은 원래 길이·원래 자리(배터리가 꼭 맞게 들어감)
+            var bt = root.Find("RMF_EPotBattery"); Bounds tray = new Bounds(new Vector3(-0.129f, 0.098f, -0.617f), new Vector3(0.42f, 0.136f, 0.22f));
+            if (bt != null)
             {
                 bt.localPosition = BatteryPos; bt.localRotation = BatteryRotQ(); bt.localScale = Vector3.one * BatteryScale;
-                // 착즙기 배터리 틀(Battery_Holder2)은 받침대가 대신하므로 그림만 숨김(판정·잔량 불빛은 그대로)
-                foreach (var hr in bt.GetComponentsInChildren<MeshRenderer>(true)) if (hr.name.StartsWith("Battery_Holder")) hr.enabled = false;
+                foreach (var hr in bt.GetComponentsInChildren<MeshRenderer>(true).Where(x => x.name.StartsWith("Battery_Holder")))
+                {
+                    hr.enabled = true; var ht = hr.transform; int hid = ht.GetInstanceID();
+                    if (!trayOrig.ContainsKey(hid)) trayOrig[hid] = new KeyValuePair<Vector3, Vector3>(ht.localPosition, ht.localScale);
+                    ht.localPosition = trayOrig[hid].Key; ht.localScale = trayOrig[hid].Value;
+                    var hb = BlockBounds(root, hr); if (hb.size.x > 0.05f) tray = hb;
+                }
             }
-            LastBuild = "물 " + water + ", 냄비 바닥 " + potBottom.ToString("F3") + " 안쪽 바닥 " + (RimY + (0.098f - PRimY) * ps).ToString("F3") + ", 받침 위 " + stoveTop.ToString("F3") + ", 전선 " + a0.ToString("F3") + "->" + a3.ToString("F3");
+            // 받침대: 틀 둘레에 고르게(옆 DockSide, 앞 DockFront, 뒤판은 틀 바로 뒤). 옆 브래킷·테는 얇게 줄이고, 소켓은 둥근 모양 그대로 앞 왼쪽 구석에
+            var db = dg.mesh.bounds; float sdH = DockH / db.size.y;
+            const float xi = 0.488f, zb = -0.769f, sockR = 0.17f; var sockC = new Vector3(DockSocket.x, 0f, DockSocket.z);
+            float plateTopM = db.min.y + db.size.y * 0.12f, plateTop = (plateTopM - db.min.y) * sdH;
+            float kIn = (tray.extents.z + 0.004f) / xi, kOut = Mathf.Max(0.01f, DockSide - 0.004f) / (db.max.x - xi);
+            float backX = tray.max.x + 0.006f, frontX = tray.min.x - DockFront, kD = (backX - frontX) / (db.max.z - zb), kBk = 0.2f, cz = tray.center.z;
+            var sockT = new Vector3(frontX + DockFront * 0.5f, plateTop, tray.max.z - 0.035f);
+            Func<Vector3, Vector3> mapD = p =>
+            {
+                if (p.y > plateTopM + 0.005f && new Vector2(p.x - sockC.x, p.z - sockC.z).magnitude < sockR)
+                    return new Vector3(sockT.x - (p.z - sockC.z) * SockScale, plateTop + (p.y - plateTopM) * SockScale, sockT.z + (p.x - sockC.x) * SockScale);
+                float ax = Mathf.Abs(p.x), w = ax <= xi ? ax * kIn : xi * kIn + (ax - xi) * kOut;
+                float x = p.z >= zb ? backX - (p.z - zb) * kD : backX + (zb - p.z) * kBk;
+                return new Vector3(x, (p.y - db.min.y) * sdH, cz + Mathf.Sign(p.x) * w);
+            };
+            Part(d.transform, "Dock", FitMesh(dg.mesh, "RMF_EPotDock", mapD), PartMat("Dock", dg.tex), Vector3.zero, Vector3.zero, Vector3.one, layer);
+            // 전선: 받침 오른쪽 꽂는 곳 -> 바닥 -> 받침대 판 가장자리 위로 넘어 -> 받침대 소켓에 꽂힌 플러그 위
+            var a0 = mapS(StoveSocket); var out0 = new Vector3(a0.x - PotCenter.x, 0f, a0.z - PotCenter.z).normalized;
+            var sock = sockT + Vector3.up * ((DockSocket.y - plateTopM) * SockScale); float plugH = 0.028f, plugR = 0.011f; var a3 = sock + Vector3.up * plugH;
+            float edgeZ = mapD(new Vector3(db.max.x, plateTopM - 0.01f, 0f)).z;
+            var c0 = a0 + out0 * 0.03f; var c1 = new Vector3(c0.x + out0.x * 0.06f, CableR + 0.003f, c0.z + out0.z * 0.06f);
+            var c3 = new Vector3(a3.x - 0.008f, a3.y + 0.03f, a3.z + 0.015f);
+            var c2 = new Vector3(sock.x - 0.02f, plateTop + CableR + 0.018f, edgeZ + 0.012f);
+            var cF = new Vector3(sock.x - 0.045f, CableR + 0.003f, edgeZ + 0.06f);
+            Part(d.transform, "Cable", TubeMesh(new[] { a0, c0, c1, cF, c2, c3, a3 }, CableR), cableMat, Vector3.zero, Vector3.zero, Vector3.one, layer);
+            Part(d.transform, "PlugS", cylMesh, plugMat, a0 + out0 * 0.008f, Quaternion.FromToRotation(Vector3.up, out0).eulerAngles, new Vector3(CableR * 3f, 0.01f, CableR * 3f), layer);
+            // 받침대 플러그: 소켓 위에 선 고무 몸통 + 금속 테(꽂힌 모양)
+            Part(d.transform, "PlugD", cylMesh, cableMat, sock + Vector3.up * (plugH * 0.5f), Vector3.zero, new Vector3(plugR * 2f, plugH * 0.5f, plugR * 2f), layer);
+            Part(d.transform, "PlugDRing", cylMesh, plugMat, sock + Vector3.up * 0.003f, Vector3.zero, new Vector3(plugR * 2.6f, 0.003f, plugR * 2.6f), layer);
+            trayInfo = "틀 " + tray.min.ToString("F3") + "~" + tray.max.ToString("F3") + " 받침 앞 " + frontX.ToString("F3") + " 뒤판 " + backX.ToString("F3") + " 옆 " + (cz - tray.extents.z - DockSide).ToString("F3") + "~" + (cz + tray.extents.z + DockSide).ToString("F3") + " 소켓 " + sock.ToString("F3");
+            LastBuild = trayInfo + ", 물 " + water + ", 냄비 바닥 " + potBottom.ToString("F3") + " 안쪽 바닥 " + (RimY + (0.098f - PRimY) * ps).ToString("F3") + ", 받침 위 " + stoveTop.ToString("F3") + ", 전선 " + a0.ToString("F3") + "->" + a3.ToString("F3");
         }
 
         // ----- 아이콘: 원래 냄비 아이콘을 금속색으로, 불은 전기 빛으로, 오른쪽 아래 번개 표시 -----
