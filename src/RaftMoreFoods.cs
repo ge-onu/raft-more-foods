@@ -5236,7 +5236,17 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                     }
                                     wait = 1f;
                                 }
-                                if (sub == "spawn") { var sp = ComponentManager<SeagullParent>.Value; if (sp != null) { Traverse.Create(sp).Method("SpawnSeagull").GetValue(); log.AppendLine("GULLTRAP 갈매기 부름"); } else log.AppendLine("GULLTRAP SeagullParent 없음"); }
+                                if (sub == "rate")
+                    {
+                        if (a.Length > 3) { RmfGullTrap.AttractMin = float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); RmfGullTrap.AttractMax = float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture); RmfGullTrap.NextAttract = -1f; } // gulltrap rate <최소분> <최대분> : 시험용
+                        // gulltrap rate : 원래 게임 갈매기 출현 설정과 지금 타이머
+                        var spR = ComponentManager<SeagullParent>.Value; var heR = Object.FindObjectOfType<Network_Host_Entities>();
+                        if (spR != null) { var tr = Traverse.Create(spR); var iv = tr.Field("spawnSeagullInterval").GetValue();
+                            log.AppendLine("GULLRATE 간격(분)=" + (iv != null ? Traverse.Create(iv).Field("minValue").GetValue() + "~" + Traverse.Create(iv).Field("maxValue").GetValue() : "?") + " 확률=" + tr.Field("spawnChance").GetValue() + " 타이머=" + tr.Field("spawnTimer").GetValue() + "s 이번간격=" + tr.Field("spawnInterval").GetValue() + "분 부모max=" + tr.Field("maxSeagullCount").GetValue()); }
+                        if (heR != null) { var th = Traverse.Create(heR); log.AppendLine("GULLRATE 지금수=" + th.Field("seagullCount").GetValue() + " 최대=" + th.Field("seagullMaxCount").GetValue() + " spawnSeagulls=" + heR.spawnSeagulls); }
+                        try { var sv = GameModeValueManager.GetCurrentGameModeValue().seagullVariables; log.AppendLine("GULLRATE 덫부름 " + RmfGullTrap.AttractMin + "~" + RmfGullTrap.AttractMax + "분 남은=" + (RmfGullTrap.NextAttract < 0 ? "꺼짐" : (RmfGullTrap.NextAttract - Time.time).ToString("F0") + "s")); log.AppendLine("GULLRATE shouldSpawn=" + sv.shouldSpawn + " attacksCrops=" + sv.attacksCrops + " 실제갈매기=" + Object.FindObjectsOfType<Seagull>().Length + " 덫=" + RmfGullTrap.All.Count(x => x != null && x.Placed)); } catch (Exception e) { log.AppendLine("GULLRATE sv " + e.Message); }
+                    }
+                    if (sub == "spawn") { var sp = ComponentManager<SeagullParent>.Value; if (sp != null) { Traverse.Create(sp).Method("SpawnSeagull").GetValue(); log.AppendLine("GULLTRAP 갈매기 부름"); } else log.AppendLine("GULLTRAP SeagullParent 없음"); }
                                 else if (sub == "call") log.AppendLine("GULLTRAP 덫으로 부른 갈매기 " + RmfGullTrap.CallAll());
                                 else if (sub == "view" && a.Length > 2)
                                 {
@@ -9317,7 +9327,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             try
             {
                 if (!Placed) return;
-                if (Raft_Network.IsHost) { PendingCall(); Redirect(); Drift(); }
+                if (Raft_Network.IsHost) { PendingCall(); Redirect(); Drift(); AttractTick(); }
                 if (root == null) Init();
                 if (root == null) return;
                 // 방장·손님 모두: 안쪽에 갈매기가 있으면 문을 닫아 둠(갈매기가 사라진 뒤 CloseTime 동안 닫힘)
@@ -9631,6 +9641,24 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         // 2026-12-14 사용자 요청: 덫이 있으면 밭보다 덫이 먼저 갈매기를 끎
         // Holding: 볍씨와 빈칸이 있는 덫이 하나라도 놓여 있으면(문이 닫혔거나 다른 갈매기가 들어가는 중이어도) 갈매기는 밭을 노리지 않고 차례를 기다림
+        // 2026-12-15 사용자 지적(갈매기가 너무 드물게 옴): 원래 게임은 5~7분마다 50%로 1마리(평균 약 12분, 동시에 최대 2마리).
+        // 미끼(쌀·볍씨)와 빈칸이 있는 덫이 놓여 있으면 방장이 2~3분마다 갈매기를 1마리 더 부름. 최대 마릿수·갈매기 안 나오는 모드는 원래 게임 규칙 그대로.
+        public static float AttractMin = 2f, AttractMax = 3f; // 분
+        public static float NextAttract = -1f; static int attractFrame = -1;
+        static void AttractTick()
+        {
+            if (attractFrame == Time.frameCount) return; attractFrame = Time.frameCount;
+            if (!Holding()) { NextAttract = -1f; return; }
+            try { if (!GameModeValueManager.GetCurrentGameModeValue().seagullVariables.shouldSpawn) { NextAttract = -1f; return; } } catch { return; }
+            if (NextAttract < 0f) { NextAttract = Time.time + Random.Range(AttractMin, AttractMax) * 60f; return; }
+            if (Time.time < NextAttract) return;
+            NextAttract = Time.time + Random.Range(AttractMin, AttractMax) * 60f;
+            var sp = ComponentManager<SeagullParent>.Value; var he = Object.FindObjectOfType<Network_Host_Entities>(); if (sp == null || he == null) return;
+            var th = Traverse.Create(he); int now = th.Field("seagullCount").GetValue<int>(), max = th.Field("seagullMaxCount").GetValue<int>();
+            if (now >= max) return; // 이미 최대면 이번 차례는 넘김
+            Traverse.Create(sp).Method("SpawnSeagull").GetValue();
+            Debug.Log("[RaftMoreFoods] 갈매기 덫 미끼로 갈매기 부름 (" + (now + 1) + "/" + max + ")");
+        }
         public static bool Holding() { return Main.Feature("v012") && All.Any(x => x != null && x.Placed && x.BaitCount() > 0 && x.HasRoom()); }
         static float redirectNext;
         // 이미 밭·허수아비로 내려가는 중이거나 쪼는 중인 갈매기도, 덫이 준비되면 그쪽으로 돌림(0.5초마다, 가장 가까운 한 마리)
