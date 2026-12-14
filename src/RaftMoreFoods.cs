@@ -6076,6 +6076,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     // dextab [색r g b] : 수첩 도감 띠 다시 만들기 / 'open'이면 수첩 열기·닫기(사진용)
                     if (a.Length > 1 && a[1] == "click") { var tb = GameObject.Find("RMF_DexTab"); var bb = tb != null ? tb.GetComponentInChildren<UnityEngine.UI.Button>(true) : null; if (bb != null) bb.onClick.Invoke(); wait = 1.5f; log.AppendLine("DEXTAB 누름 " + (bb != null) + " 도감열림=" + RmfDexUI.open); break; }
                     if (a.Length > 1 && a[1] == "info") { log.AppendLine(RmfDexTab.Dump()); break; }
+                    if (a.Length > 2 && a[1] == "all") { log.AppendLine("DEXTAB " + RmfDexTab.ShowAll(a[2] == "on")); wait = 0.5f; break; }
                                 if (a.Length > 2 && a[1] == "tuck") { var ci9 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.TuckFrac = float.Parse(a[2], ci9); if (a.Length > 3) RmfDexTab.SortAdd = int.Parse(a[3]); if (a.Length > 4) RmfDexTab.XShift = float.Parse(a[4], ci9); if (a.Length > 5) RmfDexTab.BottomMargin = float.Parse(a[5], ci9); RmfDexTab.Remake(); log.AppendLine("DEXTAB tuck=" + RmfDexTab.TuckFrac + " sort=" + RmfDexTab.SortAdd + " x=" + RmfDexTab.XShift + " bm=" + RmfDexTab.BottomMargin); break; }
                     if (a.Length > 2 && a[1] == "place") { var ci5 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.PlaceLevel = int.Parse(a[2]); if (a.Length > 3) RmfDexTab.BottomMargin = float.Parse(a[3], ci5); RmfDexTab.Remake(); log.AppendLine("DEXTAB " + RmfDexTab.Info); break; }
                     if (a.Length > 2 && a[1] == "img") { var ci7 = System.Globalization.CultureInfo.InvariantCulture; RmfDexTab.ImgScale = float.Parse(a[2], ci7); if (a.Length > 3) RmfDexTab.XShift = float.Parse(a[3], ci7); RmfDexTab.Remake(); log.AppendLine("DEXTAB " + RmfDexTab.Info); break; }
@@ -8471,7 +8472,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public static Vector3 DockCenter = new Vector3(-0.163f, 0f, -0.624f); public static float DockW = 0.436f, DockD = 0.409f, DockH = 0.24f, DockSide = 0.035f, DockFront = 0.045f, SockScale = 0.11f; // 2026-12-14 세 번째: 틀 둘레 고르게(옆 3.5cm, 앞 4.5cm)
         // TableMapTop: 상판 모델 맨 위(볼트·테두리) 높이. 평평한 면이 원래 냄비 상판(0.735)과 같게 조금 높임(epotslots 측정: 1.3cm 낮았음, 2026-12-14)
         public static float TableMapTop = 0.748f;
-        public static float BoardX = 0.45f, BoardW = 2.07f, BoardTop = 1.40f, BoardThick = 0.07f, BoardFace = 0.36f, PaperGap = 0.004f; // BoardX는 종이를 못 찾을 때만 씀
+        public static float BoardX = 0.45f, BoardW = 2.07f, BoardTop = 1.40f, BoardThick = 0.05f, BoardFace = 0.45f, PaperGap = 0.004f; // 2026-12-14 비판 검토: 판 테두리(두께 앞 50%)도 종이 뒤로, 상판 뒤로 덜 튀어나오게 얇게 // BoardX는 종이를 못 찾을 때만 씀
         public static Vector3 BatteryPos = new Vector3(-0.17f, 0.117f, -0.62f), BatteryRot = Vector3.zero; // 바닥이 받침대 판 윗면(3cm)에 닿게 // BatteryRot = 착즙기 원래 자세(바로 선 자세)에 더하는 회전
         public static Quaternion BatteryBase = Quaternion.identity; // 착즙기 블록 안 배터리 자세. 눕히면 RMB 배터리가 옆면을 바닥으로 알고 크게 맞춰짐(2026-12-14 사용자 지적)
         public static Quaternion BatteryRotQ() { return Quaternion.Euler(BatteryRot) * BatteryBase; }
@@ -10385,9 +10386,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         static string CfgPath { get { return System.IO.Path.Combine(Application.persistentDataPath, "RMF_dextab.txt"); } }
         static void LoadCfg()
         {
-            loaded = true; try { if (!System.IO.File.Exists(CfgPath)) return; var ci = System.Globalization.CultureInfo.InvariantCulture; foreach (var l in System.IO.File.ReadAllLines(CfgPath)) { var kv = l.Split('='); if (kv.Length != 2) continue; float f; if (kv[0] == "top") OnTop = kv[1].Trim() == "1"; else if (float.TryParse(kv[1], System.Globalization.NumberStyles.Float, ci, out f)) { if (kv[0] == "scale") ImgScale = f; else if (kv[0] == "x") OffX = f; else if (kv[0] == "y") OffY = f; } } } catch { }
+            loaded = true; try { if (!System.IO.File.Exists(CfgPath)) return; var ci = System.Globalization.CultureInfo.InvariantCulture; foreach (var l in System.IO.File.ReadAllLines(CfgPath)) { var kv = l.Split('='); if (kv.Length != 2) continue; float f; if (kv[0] == "top") OnTop = kv[1].Trim() == "1"; else if (float.TryParse(kv[1], System.Globalization.NumberStyles.Float, ci, out f)) { if (kv[0] == "scale") ImgScale = f; else if (kv[0] == "x") OffX = f; else if (kv[0] == "y2") OffY = f; /* 2026-12-14: 기준이 '책 맨 아래'에서 '마지막 띠 아래'로 바뀌어 옛 y는 무시 */ } } } catch { }
         }
-        static void SaveCfg() { try { var ci = System.Globalization.CultureInfo.InvariantCulture; System.IO.File.WriteAllText(CfgPath, "scale=" + ImgScale.ToString("F3", ci) + "\nx=" + OffX.ToString("F3", ci) + "\ny=" + OffY.ToString("F3", ci) + "\ntop=" + (OnTop ? 1 : 0) + "\n"); } catch { } }
+        static void SaveCfg() { try { var ci = System.Globalization.CultureInfo.InvariantCulture; System.IO.File.WriteAllText(CfgPath, "scale=" + ImgScale.ToString("F3", ci) + "\nx=" + OffX.ToString("F3", ci) + "\ny2=" + OffY.ToString("F3", ci) + "\ntop=" + (OnTop ? 1 : 0) + "\n"); } catch { } }
         // 매 프레임: 수첩이 열려 있으면 자리 다시 맞춤(닫힌 상태에서 만들면 자리 계산이 어긋남) + 조절 키
         public static void Frame()
         {
@@ -10446,6 +10447,14 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             if (rt.pivot == new Vector2(1f, 0f)) rt.position = lc[3] + rightN * (TuckFrac * rt.rect.width * rt.lossyScale.x) - rightN * ((XShift - OffX) * hgt) + upN * (targetBottom + OffY * hgt - lastBottom);
             else rt.position = colLast.position + upN * (ancBottom + BottomMargin * hgt - lastBottom);
             if (Info.Contains(" | 놓음")) return; Info += " | 놓음 단계=" + PlaceLevel + "(" + anc.name + ") 내림=" + ((lastBottom - ancBottom) / hgt).ToString("F2") + "칸";
+        }
+        // 시험용(dextab all on|off): 꺼진 장 띠를 잠시 켜서 여러 장이 열린 모습 확인. 수첩 UI만 바꾸고 저장 안 됨
+        static List<GameObject> tmpOn = new List<GameObject>();
+        public static string ShowAll(bool on)
+        {
+            if (on) { if (tabsAll != null) foreach (var t in tabsAll) if (t != null && !t.gameObject.activeSelf) { t.gameObject.SetActive(true); tmpOn.Add(t.gameObject); } }
+            else { foreach (var g in tmpOn) if (g != null) g.SetActive(false); tmpOn.Clear(); }
+            return "잠시 켬 " + tmpOn.Count;
         }
         public static string Dump()
         {
@@ -11496,7 +11505,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 CoopGuard.Tick();
                 Dex.Tick();
                 if (!Dex.On) { if (RmfCookbook.Active) RmfCookbook.Close(); return; }
-                RmfDexTab.Tick();
+                RmfDexTab.Tick(); Patch_CookingSlots.FixPending();
                 RmfDexTab.Frame();
                 HiddenFx.Tick();
                 RmfCookbook.Tick();
@@ -11745,6 +11754,24 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     static class Patch_CookingSlots
     {
         public static HashSet<string> Borrowed = new HashSet<string>(); static Dictionary<int, GameObject> foreignCache; static float foreignAt = -10f;
+        public static List<KeyValuePair<ItemObjectEnabler, Item_Base>> Pending = new List<KeyValuePair<ItemObjectEnabler, Item_Base>>(); static float pendingNext;
+        // 2초마다: 감자 자리표시로 남은 칸 모양을 손 모양으로 바꿈(비판 검토: 불러오기·손님 접속 때 영구히 감자로 남을 수 있었음)
+        public static void FixPending()
+        {
+            if (Pending.Count == 0 || Time.unscaledTime < pendingNext) return; pendingNext = Time.unscaledTime + 2f;
+            for (int i = Pending.Count - 1; i >= 0; i--)
+            {
+                var en = Pending[i].Key; var ing = Pending[i].Value; if (en == null) { Pending.RemoveAt(i); continue; }
+                var held = HeldModel(ing); if (held == null) continue;
+                try
+                {
+                    var cs = Traverse.Create(en).Field("itemConnections").GetValue<ItemModelConnection[]>(); var c = cs != null ? cs.FirstOrDefault(x => x != null && x.item != null && x.item.UniqueIndex == ing.UniqueIndex) : null;
+                    if (c != null && c.model != null) { var old = c.model; var nm = Object.Instantiate(held, old.transform.parent, false); StripToLook(nm); FitLike(nm, old); nm.name = old.name; nm.SetActive(old.activeSelf); c.model = nm; Object.Destroy(old); Borrowed.Add(ing.UniqueName + "(손,나중)"); }
+                }
+                catch (Exception e) { RmfSafe.Report("Patch_CookingSlots.FixPending", e); }
+                Pending.RemoveAt(i);
+            }
+        }
         static GameObject HeldModel(Item_Base ing)
         {
             try { var pl = RAPI.GetLocalPlayer(); if (pl == null) return null; var c = pl.PlayerItemManager.useItemController.allConnections.FirstOrDefault(x => x != null && x.inventoryItem != null && x.inventoryItem.UniqueIndex == ing.UniqueIndex && x.obj != null); return c != null ? c.obj : null; } catch { return null; }
@@ -11770,7 +11797,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         // 손 모양을 바로 세우고, 감자 모양 상자 크기(긴 변)·가운데·바닥에 맞춤
         static void FitLike(GameObject model, GameObject like)
         {
-            var sp = like.transform.parent; model.transform.localRotation = Quaternion.identity; model.transform.localPosition = like.transform.localPosition; model.transform.localScale = Vector3.one;
+            var sp = like.transform.parent; foreach (var t in model.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = like.layer; /* 손 카메라 층 대신 칸 층 */ model.transform.localRotation = Quaternion.identity; model.transform.localPosition = like.transform.localPosition; model.transform.localScale = Vector3.one;
             var tb = LocalMeshBounds(like, sp); var mb = LocalMeshBounds(model, sp); if (mb.size.sqrMagnitude < 1e-8f) return;
             float k = Mathf.Max(tb.size.x, tb.size.y, tb.size.z) * 0.9f / Mathf.Max(mb.size.x, mb.size.y, mb.size.z); model.transform.localScale = Vector3.one * k;
             mb = LocalMeshBounds(model, sp); model.transform.localPosition += new Vector3(tb.center.x - mb.center.x, tb.min.y - mb.min.y, tb.center.z - mb.center.z);
@@ -11827,6 +11854,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                         // 조리대 어디에도 모양이 없는 게임 재료(꿀단지 등): 손에 드는 모양을 빌려 감자 자리 크기·바닥에 맞춤
                         var held = HeldModel(ing);
                         if (held != null) { Object.Destroy(model); model = Object.Instantiate(held, src.model.transform.parent, false); StripToLook(model); FitLike(model, src.model); Borrowed.Add(ing.UniqueName + "(손)"); }
+                        else Pending.Add(new KeyValuePair<ItemObjectEnabler, Item_Base>(enabler, ing)); // 플레이어가 아직 없음(불러오기 중·손님 접속) -> FixPending이 나중에 바꿈
                     }
                     model.name = "RMF_" + ing.UniqueName;
                     model.SetActive(false);
