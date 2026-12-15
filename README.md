@@ -56,7 +56,7 @@
 
 <img src="docs/media/orb.gif" width="480" alt="전기 냄비 받침에 전선으로 이어진 무한 동력 배터리. 가운데 구슬이 빛나며 돈다">
 
-같은 사람이 만든 [Raft More Batteries](https://github.com/ge-onu/raft-more-batteries)는 낮에 스스로 충전되는 태양광 배터리와 닳지 않는 무한 동력 배터리를 더합니다. 전기 냄비나 주서기에 꼽아 쓸 수 있고, 따로 설치합니다(레포와 릴리스도 따로 있습니다).
+같은 사람이 만든 [Raft More Batteries](https://github.com/ge-onu/raft-more-batteries)는 낮에 스스로 충전되는 태양광 배터리와 닳지 않는 무한 동력 배터리를 더합니다. 전기 냄비처럼 배터리를 넣는 기계에 꽂아 쓰고, 따로 설치합니다(레포와 릴리스도 따로 있습니다).
 
 ## 자동 업데이트
 
@@ -71,100 +71,100 @@
 
 ![모드 요리 모음](docs/showcase.webp)
 
-냄비나 주서기에 재료를 넣으면 만들어집니다. "A 또는 B"는 둘 중 아무거나 섞어서 넣어도 됩니다. <img src="assets/icons/rice.png" width="20"> 그림이 붙은 것은 이 모드의 새 재료입니다.
+냄비나 주서기에 재료를 넣으면 만들어집니다. "A 또는 B"는 둘 중 아무거나 섞어서 넣어도 됩니다. <img alt="새 재료" src="assets/icons/rice.png" width="20"> 그림이 붙은 것은 이 모드의 새 재료입니다.
 
 ### 냄비 요리 (33종)
 
 | 그림 | 요리 | 재료 | 배고픔 | 목마름 | 추가 배고픔 | 효과 |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/icons/maeuntang.png" width="48"> | **매운탕** | 고등어 또는 틸라피아 ×2, 고추 ×1, 감자 또는 비트 ×1 | 40 | 5 | 45 | 달리기 25% 빨라짐 (10분) |
-| <img src="assets/icons/curry.png" width="48"> | **카레라이스** | 고기 또는 닭다리 ×1, 강황 ×1, 감자 ×1, <img src="assets/icons/rice.png" width="20"> 쌀 ×1 | 55 | 0 | 65 |  |
-| <img src="assets/icons/fishcurry.png" width="48"> | **코코넛 생선 카레** | 청어 또는 병어 ×2, 코코넛 ×1, 강황 ×1 | 40 | 10 | 50 |  |
-| <img src="assets/icons/miyeokguk.png" width="48"> | **미역국** | 은빛 해조류 ×1, 고기 ×1, 감자 ×1 | 25 | 10 | 30 | 하트 25 추가 (시간 제한 없음) |
-| <img src="assets/icons/baeksuk.png" width="48"> | **닭백숙** | 닭다리 ×2, 주니퍼 ×1, 감자 ×1 | 45 | 15 | 60 |  |
-| <img src="assets/icons/dakbokkeum.png" width="48"> | **닭볶음탕** | 닭다리 ×2, 고추 ×1, 감자 ×1 | 55 | 0 | 60 |  |
-| <img src="assets/icons/honeychicken.png" width="48"> | **허니 치킨** | 닭다리 ×2, 꿀 ×1, 고추 ×1 | 55 | 0 | 60 |  |
-| <img src="assets/icons/salmonsteak.png" width="48"> | **연어 스테이크** | 연어 ×1, 강황 ×1, 감자 ×1, 빨간 베리 ×1 | 45 | 5 | 55 | 숨 오래 참기 (10분) |
-| <img src="assets/icons/salmonbutter.png" width="48"> | **연어 버터구이** | 연어 ×1, 우유 ×1, 감자 ×1 | 40 | 5 | 45 | 숨 오래 참기 (10분) |
-| <img src="assets/icons/catfishjorim.png" width="48"> | **메기 조림** | 메기 ×1, 고추 ×1, 비트 ×1 | 50 | 0 | 55 |  |
-| <img src="assets/icons/mackerelset.png" width="48"> | **고등어 구이 정식** | 고등어 ×2, 감자 ×1, 은빛 해조류 ×1 | 50 | 5 | 55 |  |
-| <img src="assets/icons/tilapiajjim.png" width="48"> | **틸라피아 버섯찜** | 틸라피아 ×2, 동굴 버섯 ×1, 주니퍼 ×1 | 45 | 10 | 50 |  |
-| <img src="assets/icons/sharkjeongol.png" width="48"> | **상어 전골** | 상어고기 ×1, 동굴 버섯 ×1, 우유 ×1, 감자 ×1 | 50 | 10 | 60 |  |
-| <img src="assets/icons/sharkfin.png" width="48"> | **상어 지느러미 수프** | 상어고기 ×1, 은빛 해조류 ×1, 동굴 버섯 ×1, 계란 ×1 | 35 | 10 | 50 | 하트 25 추가 (시간 제한 없음) |
-| <img src="assets/icons/bokjiri.png" width="48"> | **복어 지리** | 독복어 머리 ×1, 은빛 해조류 ×1, 주니퍼 ×1, 감자 ×1 | 35 | 30 | 60 |  |
-| <img src="assets/icons/jangjorim.png" width="48"> | **장조림** | 고기 ×1, 비트 ×2, 꿀 ×1 | 45 | 0 | 70 |  |
-| <img src="assets/icons/skewer.png" width="48"> | **파인애플 고기꼬치** | 고기 ×1, 파인애플 ×1, 고추 ×1 | 40 | 15 | 45 |  |
-| <img src="assets/icons/mushroomsoup.png" width="48"> | **버섯 크림수프** | 동굴 버섯 ×2, 우유 ×1, 감자 ×1 | 40 | 15 | 45 |  |
-| <img src="assets/icons/gratin.png" width="48"> | **감자 그라탕** | 감자 ×2, 우유 ×1, 계란 ×1 | 40 | 5 | 45 |  |
-| <img src="assets/icons/gyeranjjim.png" width="48"> | **계란찜** | 계란 ×2, 우유 ×1 | 35 | 10 | 40 |  |
-| <img src="assets/icons/fishomelette.png" width="48"> | **생선 오믈렛** | 청어 또는 병어 ×1, 계란 ×2, 고추 ×1 | 40 | 0 | 55 |  |
-| <img src="assets/icons/pancake.png" width="48"> | **바나나 팬케이크** | 바나나 ×1, 계란 ×2, 우유 ×1 | 45 | 0 | 55 |  |
-| <img src="assets/icons/compote.png" width="48"> | **꿀 과일 조림** | 딸기 ×2, 망고 ×1, 꿀 ×1 | 35 | 20 | 55 |  |
-| <img src="assets/icons/ojingeobokkeum.png" width="48"> | **오징어볶음** | <img src="assets/icons/squid.png" width="20"> 오징어 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 45 | 0 | 55 |  |
-| <img src="assets/icons/pajeon.png" width="48"> | **해물파전** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, 계란 ×1 | 55 | 0 | 65 |  |
-| <img src="assets/icons/sukhoe.png" width="48"> | **문어숙회** | <img src="assets/icons/octopus.png" width="20"> 문어 ×1, 고추 ×1 | 40 | 5 | 50 | 헤엄 25% 빨라짐 (10분) |
-| <img src="assets/icons/kimbap.png" width="48"> | **참치김밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/laver.png" width="20"> 김 ×1, <img src="assets/icons/tuna.png" width="20"> 참치 ×1, 계란 ×1 | 60 | 0 | 75 |  |
-| <img src="assets/icons/jumeokbap.png" width="48"> | **주먹밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/laver.png" width="20"> 김 ×1, 연어 또는 고등어 ×1 | 40 | 0 | 50 |  |
-| <img src="assets/icons/kimchijjigae.png" width="48"> | **김치찌개** | <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 고기 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 45 | 5 | 50 | 달리기 25% 빨라짐 (10분) |
-| <img src="assets/icons/sujebi.png" width="48"> | **수제비** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 감자 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 40 | 15 | 45 |  |
-| <img src="assets/icons/friedrice.png" width="48"> | **새우 볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, 계란 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 55 | 0 | 60 |  |
-| <img src="assets/icons/garlicshrimp.png" width="48"> | **마늘 버터 새우구이** | <img src="assets/icons/shrimp.png" width="20"> 새우 ×2, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, 우유 ×1 | 45 | 5 | 55 |  |
-| <img src="assets/icons/tunasteak.png" width="48"> | **참치 스테이크** | <img src="assets/icons/tuna.png" width="20"> 참치 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, 감자 ×1 | 50 | 5 | 55 | 숨 오래 참기 (10분) |
+| <img alt="매운탕" src="assets/icons/maeuntang.png" width="48"> | **매운탕** | 고등어 또는 틸라피아 ×2, 고추 ×1, 감자 또는 비트 ×1 | 40 | 5 | 45 | 달리기 25% 빨라짐 (10분) |
+| <img alt="카레라이스" src="assets/icons/curry.png" width="48"> | **카레라이스** | 고기 또는 닭다리 ×1, 강황 ×1, 감자 ×1, <img alt="새 재료" src="assets/icons/rice.png" width="20"> 쌀 ×1 | 55 | 0 | 65 |  |
+| <img alt="코코넛 생선 카레" src="assets/icons/fishcurry.png" width="48"> | **코코넛 생선 카레** | 청어 또는 병어 ×2, 코코넛 ×1, 강황 ×1 | 40 | 10 | 50 |  |
+| <img alt="미역국" src="assets/icons/miyeokguk.png" width="48"> | **미역국** | 은빛 해조류 ×1, 고기 ×1, 감자 ×1 | 25 | 10 | 30 | 하트 25 추가 (시간 제한 없음) |
+| <img alt="닭백숙" src="assets/icons/baeksuk.png" width="48"> | **닭백숙** | 닭다리 ×2, 주니퍼 ×1, 감자 ×1 | 45 | 15 | 60 |  |
+| <img alt="닭볶음탕" src="assets/icons/dakbokkeum.png" width="48"> | **닭볶음탕** | 닭다리 ×2, 고추 ×1, 감자 ×1 | 55 | 0 | 60 |  |
+| <img alt="허니 치킨" src="assets/icons/honeychicken.png" width="48"> | **허니 치킨** | 닭다리 ×2, 꿀 ×1, 고추 ×1 | 55 | 0 | 60 |  |
+| <img alt="연어 스테이크" src="assets/icons/salmonsteak.png" width="48"> | **연어 스테이크** | 연어 ×1, 강황 ×1, 감자 ×1, 빨간 베리 ×1 | 45 | 5 | 55 | 숨 오래 참기 (10분) |
+| <img alt="연어 버터구이" src="assets/icons/salmonbutter.png" width="48"> | **연어 버터구이** | 연어 ×1, 우유 ×1, 감자 ×1 | 40 | 5 | 45 | 숨 오래 참기 (10분) |
+| <img alt="메기 조림" src="assets/icons/catfishjorim.png" width="48"> | **메기 조림** | 메기 ×1, 고추 ×1, 비트 ×1 | 50 | 0 | 55 |  |
+| <img alt="고등어 구이 정식" src="assets/icons/mackerelset.png" width="48"> | **고등어 구이 정식** | 고등어 ×2, 감자 ×1, 은빛 해조류 ×1 | 50 | 5 | 55 |  |
+| <img alt="틸라피아 버섯찜" src="assets/icons/tilapiajjim.png" width="48"> | **틸라피아 버섯찜** | 틸라피아 ×2, 동굴 버섯 ×1, 주니퍼 ×1 | 45 | 10 | 50 |  |
+| <img alt="상어 전골" src="assets/icons/sharkjeongol.png" width="48"> | **상어 전골** | 상어고기 ×1, 동굴 버섯 ×1, 우유 ×1, 감자 ×1 | 50 | 10 | 60 |  |
+| <img alt="상어 지느러미 수프" src="assets/icons/sharkfin.png" width="48"> | **상어 지느러미 수프** | 상어고기 ×1, 은빛 해조류 ×1, 동굴 버섯 ×1, 계란 ×1 | 35 | 10 | 50 | 하트 25 추가 (시간 제한 없음) |
+| <img alt="복어 지리" src="assets/icons/bokjiri.png" width="48"> | **복어 지리** | 독복어 머리 ×1, 은빛 해조류 ×1, 주니퍼 ×1, 감자 ×1 | 35 | 30 | 60 |  |
+| <img alt="장조림" src="assets/icons/jangjorim.png" width="48"> | **장조림** | 고기 ×1, 비트 ×2, 꿀 ×1 | 45 | 0 | 70 |  |
+| <img alt="파인애플 고기꼬치" src="assets/icons/skewer.png" width="48"> | **파인애플 고기꼬치** | 고기 ×1, 파인애플 ×1, 고추 ×1 | 40 | 15 | 45 |  |
+| <img alt="버섯 크림수프" src="assets/icons/mushroomsoup.png" width="48"> | **버섯 크림수프** | 동굴 버섯 ×2, 우유 ×1, 감자 ×1 | 40 | 15 | 45 |  |
+| <img alt="감자 그라탕" src="assets/icons/gratin.png" width="48"> | **감자 그라탕** | 감자 ×2, 우유 ×1, 계란 ×1 | 40 | 5 | 45 |  |
+| <img alt="계란찜" src="assets/icons/gyeranjjim.png" width="48"> | **계란찜** | 계란 ×2, 우유 ×1 | 35 | 10 | 40 |  |
+| <img alt="생선 오믈렛" src="assets/icons/fishomelette.png" width="48"> | **생선 오믈렛** | 청어 또는 병어 ×1, 계란 ×2, 고추 ×1 | 40 | 0 | 55 |  |
+| <img alt="바나나 팬케이크" src="assets/icons/pancake.png" width="48"> | **바나나 팬케이크** | 바나나 ×1, 계란 ×2, 우유 ×1 | 45 | 0 | 55 |  |
+| <img alt="꿀 과일 조림" src="assets/icons/compote.png" width="48"> | **꿀 과일 조림** | 딸기 ×2, 망고 ×1, 꿀 ×1 | 35 | 20 | 55 |  |
+| <img alt="오징어볶음" src="assets/icons/ojingeobokkeum.png" width="48"> | **오징어볶음** | <img alt="새 재료" src="assets/icons/squid.png" width="20"> 오징어 ×1, 고추 ×1, <img alt="새 재료" src="assets/icons/onion.png" width="20"> 양파 ×1 | 45 | 0 | 55 |  |
+| <img alt="해물파전" src="assets/icons/pajeon.png" width="48"> | **해물파전** | <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1, <img alt="새 재료" src="assets/icons/squid.png" width="20"> 오징어 ×1, <img alt="새 재료" src="assets/icons/shrimp.png" width="20"> 새우 ×1, 계란 ×1 | 55 | 0 | 65 |  |
+| <img alt="문어숙회" src="assets/icons/sukhoe.png" width="48"> | **문어숙회** | <img alt="새 재료" src="assets/icons/octopus.png" width="20"> 문어 ×1, 고추 ×1 | 40 | 5 | 50 | 헤엄 25% 빨라짐 (10분) |
+| <img alt="참치김밥" src="assets/icons/kimbap.png" width="48"> | **참치김밥** | <img alt="새 재료" src="assets/icons/rice.png" width="20"> 쌀 ×1, <img alt="새 재료" src="assets/icons/laver.png" width="20"> 김 ×1, <img alt="새 재료" src="assets/icons/tuna.png" width="20"> 참치 ×1, 계란 ×1 | 60 | 0 | 75 |  |
+| <img alt="주먹밥" src="assets/icons/jumeokbap.png" width="48"> | **주먹밥** | <img alt="새 재료" src="assets/icons/rice.png" width="20"> 쌀 ×1, <img alt="새 재료" src="assets/icons/laver.png" width="20"> 김 ×1, 연어 또는 고등어 ×1 | 40 | 0 | 50 |  |
+| <img alt="김치찌개" src="assets/icons/kimchijjigae.png" width="48"> | **김치찌개** | <img alt="새 재료" src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 고기 ×1, <img alt="새 재료" src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 45 | 5 | 50 | 달리기 25% 빨라짐 (10분) |
+| <img alt="수제비" src="assets/icons/sujebi.png" width="48"> | **수제비** | <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1, 감자 ×1, <img alt="새 재료" src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 40 | 15 | 45 |  |
+| <img alt="새우 볶음밥" src="assets/icons/friedrice.png" width="48"> | **새우 볶음밥** | <img alt="새 재료" src="assets/icons/rice.png" width="20"> 쌀 ×1, <img alt="새 재료" src="assets/icons/shrimp.png" width="20"> 새우 ×1, 계란 ×1, <img alt="새 재료" src="assets/icons/onion.png" width="20"> 양파 ×1 | 55 | 0 | 60 |  |
+| <img alt="마늘 버터 새우구이" src="assets/icons/garlicshrimp.png" width="48"> | **마늘 버터 새우구이** | <img alt="새 재료" src="assets/icons/shrimp.png" width="20"> 새우 ×2, <img alt="새 재료" src="assets/icons/garlic.png" width="20"> 마늘 ×1, 우유 ×1 | 45 | 5 | 55 |  |
+| <img alt="참치 스테이크" src="assets/icons/tunasteak.png" width="48"> | **참치 스테이크** | <img alt="새 재료" src="assets/icons/tuna.png" width="20"> 참치 ×1, <img alt="새 재료" src="assets/icons/garlic.png" width="20"> 마늘 ×1, 감자 ×1 | 50 | 5 | 55 | 숨 오래 참기 (10분) |
 
 ### 주서기 음료 (7종)
 
 | 그림 | 요리 | 재료 | 배고픔 | 목마름 | 추가 목마름 | 효과 |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/icons/bananamilk.png" width="48"> | **바나나 우유** | 바나나 ×2, 우유 ×1 | 10 | 45 | 50 |  |
-| <img src="assets/icons/strawmilk.png" width="48"> | **딸기 우유** | 딸기 ×2, 우유 ×1 | 10 | 45 | 50 |  |
-| <img src="assets/icons/hwachae.png" width="48"> | **수박 화채** | 수박 ×1, 딸기 ×1, 빨간 베리 ×1, 우유 ×1 | 10 | 70 | 50 |  |
-| <img src="assets/icons/lassi.png" width="48"> | **망고 라씨** | 망고 ×2, 우유 ×1 | 10 | 45 | 55 |  |
-| <img src="assets/icons/punch.png" width="48"> | **파인애플 펀치** | 파인애플 ×1, 코코넛 ×1, 빨간 베리 ×2 | 5 | 30 | 35 | 헤엄 25% 빨라짐 (10분) |
-| <img src="assets/icons/goldenmilk.png" width="48"> | **골든 밀크** | 강황 ×1, 꿀 ×1, 우유 ×1 | 5 | 25 | 35 | 하트 25 추가 (시간 제한 없음) |
-| <img src="assets/icons/berryade.png" width="48"> | **베리 에이드** | 빨간 베리 ×2, 딸기 ×1, 코코넛 ×1 | 5 | 55 | 45 |  |
+| <img alt="바나나 우유" src="assets/icons/bananamilk.png" width="48"> | **바나나 우유** | 바나나 ×2, 우유 ×1 | 10 | 45 | 50 |  |
+| <img alt="딸기 우유" src="assets/icons/strawmilk.png" width="48"> | **딸기 우유** | 딸기 ×2, 우유 ×1 | 10 | 45 | 50 |  |
+| <img alt="수박 화채" src="assets/icons/hwachae.png" width="48"> | **수박 화채** | 수박 ×1, 딸기 ×1, 빨간 베리 ×1, 우유 ×1 | 10 | 70 | 50 |  |
+| <img alt="망고 라씨" src="assets/icons/lassi.png" width="48"> | **망고 라씨** | 망고 ×2, 우유 ×1 | 10 | 45 | 55 |  |
+| <img alt="파인애플 펀치" src="assets/icons/punch.png" width="48"> | **파인애플 펀치** | 파인애플 ×1, 코코넛 ×1, 빨간 베리 ×2 | 5 | 30 | 35 | 헤엄 25% 빨라짐 (10분) |
+| <img alt="골든 밀크" src="assets/icons/goldenmilk.png" width="48"> | **골든 밀크** | 강황 ×1, 꿀 ×1, 우유 ×1 | 5 | 25 | 35 | 하트 25 추가 (시간 제한 없음) |
+| <img alt="베리 에이드" src="assets/icons/berryade.png" width="48"> | **베리 에이드** | 빨간 베리 ×2, 딸기 ×1, 코코넛 ×1 | 5 | 55 | 45 |  |
 
 ### 2차 요리 (냄비 17종)
 
 | 그림 | 요리 | 재료 | 배고픔 | 목마름 | 추가 배고픔 | 효과 |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/planned/icons/bibimbap.png" width="48"> | **비빔밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 계란 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고기 또는 닭다리 ×1 | 55 | 10 | 65 |  |
-| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 계란 ×1 | 55 | 0 | 60 |  |
-| <img src="assets/planned/icons/bulgogi.png" width="48"> | **불고기** | 고기 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 65 |  |
-| <img src="assets/planned/icons/jeyuk.png" width="48"> | **제육볶음** | 고기 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 60 |  |
-| <img src="assets/planned/icons/mandu.png" width="48"> | **만두** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 고기 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 50 | 0 | 55 |  |
-| <img src="assets/planned/icons/kalguksu.png" width="48"> | **해물칼국수** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 50 | 20 | 55 |  |
-| <img src="assets/planned/icons/yeonpotang.png" width="48"> | **연포탕** | <img src="assets/icons/octopus.png" width="20"> 문어 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1 | 45 | 25 | 55 |  |
-| <img src="assets/planned/icons/shrimptempura.png" width="48"> | **새우튀김** | <img src="assets/icons/shrimp.png" width="20"> 새우 ×2, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1 | 50 | 0 | 55 |  |
-| <img src="assets/planned/icons/paella.png" width="48"> | **해물 파에야** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, 강황 ×1 | 60 | 0 | 70 |  |
-| <img src="assets/planned/icons/borscht.png" width="48"> | **보르시** | 비트 ×2, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 40 | 25 | 45 |  |
-| <img src="assets/planned/icons/fishandchips.png" width="48"> | **피시 앤 칩스** | 청어, 병어, 고등어 또는 틸라피아 ×1, 감자 ×1, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1 | 50 | 0 | 55 |  |
-| <img src="assets/planned/icons/creampasta.png" width="48"> | **크림 파스타** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1, 우유 ×1, 고기 ×1 | 55 | 0 | 60 |  |
-| <img src="assets/planned/icons/porkribs.png" width="48"> | **바비큐 폭립** | 고기 ×1, 고추 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 60 | 0 | 65 |  |
-| <img src="assets/planned/icons/tangsuyuk.png" width="48"> | **탕수육** | 고기 ×1, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 파인애플 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 5 | 60 |  |
-| <img src="assets/planned/icons/tteokbokki.png" width="48"> | **떡볶이** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 고추 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 50 | 10 | 55 |  |
-| <img src="assets/planned/icons/pudding.png" width="48"> | **푸딩** | 계란 ×1, 우유 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 35 | 10 | 45 |  |
-| <img src="assets/planned/icons/strawberrycake.png" width="48"> | **딸기 케이크** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1, 딸기 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 40 | 5 | 50 |  |
+| <img alt="비빔밥" src="assets/planned/icons/bibimbap.png" width="48"> | **비빔밥** | <img alt="새 재료" src="assets/icons/rice.png" width="20"> 쌀 ×1, 계란 ×1, <img alt="새 재료" src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고기 또는 닭다리 ×1 | 55 | 10 | 65 |  |
+| <img alt="김치볶음밥" src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img alt="새 재료" src="assets/icons/rice.png" width="20"> 쌀 ×1, <img alt="새 재료" src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 계란 ×1 | 55 | 0 | 60 |  |
+| <img alt="불고기" src="assets/planned/icons/bulgogi.png" width="48"> | **불고기** | 고기 ×1, <img alt="새 재료" src="assets/icons/onion.png" width="20"> 양파 ×1, <img alt="새 재료" src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img alt="새 재료" src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 65 |  |
+| <img alt="제육볶음" src="assets/planned/icons/jeyuk.png" width="48"> | **제육볶음** | 고기 ×1, 고추 ×1, <img alt="새 재료" src="assets/icons/onion.png" width="20"> 양파 ×1, <img alt="새 재료" src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 60 |  |
+| <img alt="만두" src="assets/planned/icons/mandu.png" width="48"> | **만두** | <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1, 고기 ×1, <img alt="새 재료" src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img alt="새 재료" src="assets/icons/onion.png" width="20"> 양파 ×1 | 50 | 0 | 55 |  |
+| <img alt="해물칼국수" src="assets/planned/icons/kalguksu.png" width="48"> | **해물칼국수** | <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1, <img alt="새 재료" src="assets/icons/shrimp.png" width="20"> 새우 ×1, <img alt="새 재료" src="assets/icons/squid.png" width="20"> 오징어 ×1, <img alt="새 재료" src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 50 | 20 | 55 |  |
+| <img alt="연포탕" src="assets/planned/icons/yeonpotang.png" width="48"> | **연포탕** | <img alt="새 재료" src="assets/icons/octopus.png" width="20"> 문어 ×1, <img alt="새 재료" src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img alt="새 재료" src="assets/icons/onion.png" width="20"> 양파 ×1, <img alt="새 재료" src="assets/icons/cabbage.png" width="20"> 배추 ×1 | 45 | 25 | 55 |  |
+| <img alt="새우튀김" src="assets/planned/icons/shrimptempura.png" width="48"> | **새우튀김** | <img alt="새 재료" src="assets/icons/shrimp.png" width="20"> 새우 ×2, <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1 | 50 | 0 | 55 |  |
+| <img alt="해물 파에야" src="assets/planned/icons/paella.png" width="48"> | **해물 파에야** | <img alt="새 재료" src="assets/icons/rice.png" width="20"> 쌀 ×1, <img alt="새 재료" src="assets/icons/shrimp.png" width="20"> 새우 ×1, <img alt="새 재료" src="assets/icons/squid.png" width="20"> 오징어 ×1, 강황 ×1 | 60 | 0 | 70 |  |
+| <img alt="보르시" src="assets/planned/icons/borscht.png" width="48"> | **보르시** | 비트 ×2, <img alt="새 재료" src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img alt="새 재료" src="assets/icons/onion.png" width="20"> 양파 ×1 | 40 | 25 | 45 |  |
+| <img alt="피시 앤 칩스" src="assets/planned/icons/fishandchips.png" width="48"> | **피시 앤 칩스** | 청어, 병어, 고등어 또는 틸라피아 ×1, 감자 ×1, <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1 | 50 | 0 | 55 |  |
+| <img alt="크림 파스타" src="assets/planned/icons/creampasta.png" width="48"> | **크림 파스타** | <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1, 우유 ×1, 고기 ×1 | 55 | 0 | 60 |  |
+| <img alt="바비큐 폭립" src="assets/planned/icons/porkribs.png" width="48"> | **바비큐 폭립** | 고기 ×1, 고추 ×1, <img alt="새 재료" src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 60 | 0 | 65 |  |
+| <img alt="탕수육" src="assets/planned/icons/tangsuyuk.png" width="48"> | **탕수육** | 고기 ×1, <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1, 파인애플 ×1, <img alt="새 재료" src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 5 | 60 |  |
+| <img alt="떡볶이" src="assets/planned/icons/tteokbokki.png" width="48"> | **떡볶이** | <img alt="새 재료" src="assets/icons/rice.png" width="20"> 쌀 ×1, 고추 ×1, <img alt="새 재료" src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img alt="새 재료" src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 50 | 10 | 55 |  |
+| <img alt="푸딩" src="assets/planned/icons/pudding.png" width="48"> | **푸딩** | 계란 ×1, 우유 ×1, <img alt="새 재료" src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 35 | 10 | 45 |  |
+| <img alt="딸기 케이크" src="assets/planned/icons/strawberrycake.png" width="48"> | **딸기 케이크** | <img alt="새 재료" src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1, 딸기 ×1, <img alt="새 재료" src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 40 | 5 | 50 |  |
 
 ## 새 재료와 씨앗
 
 | 그림 | 이름 | 얻는 곳 |
 |:-:|---|---|
-| <img src="assets/icons/squid.png" width="48"> | **오징어** | 미끼 없이 낚시할 때 8% |
-| <img src="assets/icons/shrimp.png" width="48"> | **새우** | 미끼 없이 낚시할 때 8% |
-| <img src="assets/icons/octopus.png" width="48"> | **문어** | 미끼 없이 낚시할 때 3% |
-| <img src="assets/icons/tuna.png" width="48"> | **참치** | 금속 낚싯대로 미끼 없이 낚시할 때 3% |
-| <img src="assets/icons/rice.png" width="48"> | **쌀** | 떠다니는 나무통 10% (1~3개), 벼 수확 |
-| <img src="assets/icons/flour.png" width="48"> | **밀가루** | 떠다니는 나무통 10% (1~3개) |
-| <img src="assets/icons/laver.png" width="48"> | **김** | 제작 메뉴의 음식 탭: 바다덩굴 3개 -> 김 1개 |
-| <img src="assets/icons/garlic.png" width="48"> | **마늘** | 밭(마늘 씨앗) |
-| <img src="assets/icons/onion.png" width="48"> | **양파** | 밭(양파 씨앗) |
-| <img src="assets/icons/cabbage.png" width="48"> | **배추** | 밭(배추 씨앗) |
-| <img src="assets/icons/seed_garlic.png" width="48"> | **마늘 씨앗** | 떠다니는 나무통 5% (1~2개), 마늘 수확 |
-| <img src="assets/icons/seed_onion.png" width="48"> | **양파 씨앗** | 떠다니는 나무통 5% (1~2개), 양파 수확 |
-| <img src="assets/icons/seed_cabbage.png" width="48"> | **배추 씨앗** | 떠다니는 나무통 5% (1~2개), 배추 수확 |
-| <img src="assets/icons/seed_rice.png" width="48"> | **볍씨** | 떠다니는 나무통 5% (1~2개), 벼 수확 |
-| <img src="assets/planned/icons/sugarcane.png" width="48"> | **사탕수수** | 떠다니는 나무통 5% (1~2개), 밭에 줄기째 심어 기르기 |
-| <img src="assets/planned/icons/sugar.png" width="48"> | **설탕** | 제작 메뉴의 음식 탭: 사탕수수 2개 -> 설탕 1개 |
+| <img alt="오징어" src="assets/icons/squid.png" width="48"> | **오징어** | 미끼 없이 낚시할 때 8% |
+| <img alt="새우" src="assets/icons/shrimp.png" width="48"> | **새우** | 미끼 없이 낚시할 때 8% |
+| <img alt="문어" src="assets/icons/octopus.png" width="48"> | **문어** | 미끼 없이 낚시할 때 3% |
+| <img alt="참치" src="assets/icons/tuna.png" width="48"> | **참치** | 금속 낚싯대로 미끼 없이 낚시할 때 3% |
+| <img alt="쌀" src="assets/icons/rice.png" width="48"> | **쌀** | 떠다니는 나무통 10% (1~3개), 벼 수확 |
+| <img alt="밀가루" src="assets/icons/flour.png" width="48"> | **밀가루** | 떠다니는 나무통 10% (1~3개) |
+| <img alt="김" src="assets/icons/laver.png" width="48"> | **김** | 제작 메뉴의 음식 탭: 바다덩굴 3개 -> 김 1개 |
+| <img alt="마늘" src="assets/icons/garlic.png" width="48"> | **마늘** | 밭(마늘 씨앗) |
+| <img alt="양파" src="assets/icons/onion.png" width="48"> | **양파** | 밭(양파 씨앗) |
+| <img alt="배추" src="assets/icons/cabbage.png" width="48"> | **배추** | 밭(배추 씨앗) |
+| <img alt="마늘 씨앗" src="assets/icons/seed_garlic.png" width="48"> | **마늘 씨앗** | 떠다니는 나무통 5% (1~2개), 마늘 수확 |
+| <img alt="양파 씨앗" src="assets/icons/seed_onion.png" width="48"> | **양파 씨앗** | 떠다니는 나무통 5% (1~2개), 양파 수확 |
+| <img alt="배추 씨앗" src="assets/icons/seed_cabbage.png" width="48"> | **배추 씨앗** | 떠다니는 나무통 5% (1~2개), 배추 수확 |
+| <img alt="볍씨" src="assets/icons/seed_rice.png" width="48"> | **볍씨** | 떠다니는 나무통 5% (1~2개), 벼 수확 |
+| <img alt="사탕수수" src="assets/planned/icons/sugarcane.png" width="48"> | **사탕수수** | 떠다니는 나무통 5% (1~2개), 밭에 줄기째 심어 기르기 |
+| <img alt="설탕" src="assets/planned/icons/sugar.png" width="48"> | **설탕** | 제작 메뉴의 음식 탭: 사탕수수 2개 -> 설탕 1개 |
 
 - 낚시 확률은 미끼를 달지 않았을 때만 적용됩니다. 미끼 낚시는 원래 게임 그대로입니다.
 - 작물은 원래 게임의 비트처럼 자라고, 다 자란 것을 거두면 작물과 씨앗 1~3개가 함께 나옵니다(풍작은 아래 농사 확장 참고).
@@ -174,10 +174,10 @@
 
 | 그림 | 이름 | 만드는 법 |
 |:-:|---|---|
-| <img src="assets/icons/grilled_squid.png" width="48"> | **오징어구이** | 오징어를 석쇠에 굽기 |
-| <img src="assets/icons/grilled_shrimp.png" width="48"> | **새우구이** | 새우를 석쇠에 굽기 |
-| <img src="assets/icons/grilled_octopus.png" width="48"> | **문어구이** | 문어를 석쇠에 굽기 |
-| <img src="assets/icons/grilled_tuna.png" width="48"> | **참치구이** | 참치를 석쇠에 굽기 |
+| <img alt="오징어구이" src="assets/icons/grilled_squid.png" width="48"> | **오징어구이** | 오징어를 석쇠에 굽기 |
+| <img alt="새우구이" src="assets/icons/grilled_shrimp.png" width="48"> | **새우구이** | 새우를 석쇠에 굽기 |
+| <img alt="문어구이" src="assets/icons/grilled_octopus.png" width="48"> | **문어구이** | 문어를 석쇠에 굽기 |
+| <img alt="참치구이" src="assets/icons/grilled_tuna.png" width="48"> | **참치구이** | 참치를 석쇠에 굽기 |
 
 ## 농사 확장
 

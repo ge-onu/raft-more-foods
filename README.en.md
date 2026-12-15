@@ -56,7 +56,7 @@ When playing together, **every player needs the same version** of the mod.
 
 <img src="docs/media/orb.gif" width="480" alt="An Infinite Power Battery wired to the base of an electric cooking pot, its orb glowing and swirling">
 
-[Raft More Batteries](https://github.com/ge-onu/raft-more-batteries), by the same author, adds a Solar Battery that charges itself in daylight and an Infinite Power Battery that never runs down. Plug them into the electric cooking pot or the juicer. It is installed separately and has its own repository and releases.
+[Raft More Batteries](https://github.com/ge-onu/raft-more-batteries), by the same author, adds a Solar Battery that charges itself in daylight and an Infinite Power Battery that never runs down. Plug them into anything that takes a battery, such as the electric cooking pot. It is installed separately and has its own repository and releases.
 
 ## Automatic updates
 
@@ -71,100 +71,100 @@ When playing together, **every player needs the same version** of the mod.
 
 ![Mod dishes](docs/showcase.webp)
 
-Put the ingredients in a cooking pot or juicer. "A or B" means you can use either one, or mix them. Items with a small <img src="assets/icons/rice.png" width="20"> icon are new ingredients from this mod.
+Put the ingredients in a cooking pot or juicer. "A or B" means you can use either one, or mix them. Items with a small <img alt="new ingredient" src="assets/icons/rice.png" width="20"> icon are new ingredients from this mod.
 
 ### Cooking pot (33)
 
 | Icon | Dish | Ingredients | Hunger | Thirst | Bonus hunger | Effect |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/icons/maeuntang.png" width="48"> | **Spicy Fish Stew** | Raw Mackerel or Raw Tilapia ×2, Chili ×1, Raw Potato or Raw Beet ×1 | 40 | 5 | 45 | Run 25% faster (10 min) |
-| <img src="assets/icons/curry.png" width="48"> | **Curry Rice** | Raw Meat or Raw Drumstick ×1, Turmeric ×1, Raw Potato ×1, <img src="assets/icons/rice.png" width="20"> Rice ×1 | 55 | 0 | 65 |  |
-| <img src="assets/icons/fishcurry.png" width="48"> | **Coconut Curry** | Raw Herring or Raw Pomfret ×2, Coconut ×1, Turmeric ×1 | 40 | 10 | 50 |  |
-| <img src="assets/icons/miyeokguk.png" width="48"> | **Seaweed Soup** | Silver Algae ×1, Raw Meat ×1, Raw Potato ×1 | 25 | 10 | 30 | +25 extra health (no time limit) |
-| <img src="assets/icons/baeksuk.png" width="48"> | **Chicken Herb Soup** | Raw Drumstick ×2, Juniper ×1, Raw Potato ×1 | 45 | 15 | 60 |  |
-| <img src="assets/icons/dakbokkeum.png" width="48"> | **Spicy Chicken** | Raw Drumstick ×2, Chili ×1, Raw Potato ×1 | 55 | 0 | 60 |  |
-| <img src="assets/icons/honeychicken.png" width="48"> | **Honey Chicken** | Raw Drumstick ×2, Honey ×1, Chili ×1 | 55 | 0 | 60 |  |
-| <img src="assets/icons/salmonsteak.png" width="48"> | **Salmon Steak** | Raw Salmon ×1, Turmeric ×1, Raw Potato ×1, Red Berries ×1 | 45 | 5 | 55 | Hold breath longer (10 min) |
-| <img src="assets/icons/salmonbutter.png" width="48"> | **Butter Salmon** | Raw Salmon ×1, Bucket of Milk ×1, Raw Potato ×1 | 40 | 5 | 45 | Hold breath longer (10 min) |
-| <img src="assets/icons/catfishjorim.png" width="48"> | **Braised Catfish** | Raw Catfish ×1, Chili ×1, Raw Beet ×1 | 50 | 0 | 55 |  |
-| <img src="assets/icons/mackerelset.png" width="48"> | **Grilled Mackerel** | Raw Mackerel ×2, Raw Potato ×1, Silver Algae ×1 | 50 | 5 | 55 |  |
-| <img src="assets/icons/tilapiajjim.png" width="48"> | **Steamed Tilapia** | Raw Tilapia ×2, Cave Mushroom ×1, Juniper ×1 | 45 | 10 | 50 |  |
-| <img src="assets/icons/sharkjeongol.png" width="48"> | **Shark Hot Pot** | Raw Shark Meat ×1, Cave Mushroom ×1, Bucket of Milk ×1, Raw Potato ×1 | 50 | 10 | 60 |  |
-| <img src="assets/icons/sharkfin.png" width="48"> | **Shark Fin Soup** | Raw Shark Meat ×1, Silver Algae ×1, Cave Mushroom ×1, Egg ×1 | 35 | 10 | 50 | +25 extra health (no time limit) |
-| <img src="assets/icons/bokjiri.png" width="48"> | **Pufferfish Soup** | Poison-Puffer Head ×1, Silver Algae ×1, Juniper ×1, Raw Potato ×1 | 35 | 30 | 60 |  |
-| <img src="assets/icons/jangjorim.png" width="48"> | **Soy Braised Meat** | Raw Meat ×1, Raw Beet ×2, Honey ×1 | 45 | 0 | 70 |  |
-| <img src="assets/icons/skewer.png" width="48"> | **Pineapple Skewer** | Raw Meat ×1, Pineapple ×1, Chili ×1 | 40 | 15 | 45 |  |
-| <img src="assets/icons/mushroomsoup.png" width="48"> | **Mushroom Soup** | Cave Mushroom ×2, Bucket of Milk ×1, Raw Potato ×1 | 40 | 15 | 45 |  |
-| <img src="assets/icons/gratin.png" width="48"> | **Potato Gratin** | Raw Potato ×2, Bucket of Milk ×1, Egg ×1 | 40 | 5 | 45 |  |
-| <img src="assets/icons/gyeranjjim.png" width="48"> | **Steamed Eggs** | Egg ×2, Bucket of Milk ×1 | 35 | 10 | 40 |  |
-| <img src="assets/icons/fishomelette.png" width="48"> | **Fish Omelette** | Raw Herring or Raw Pomfret ×1, Egg ×2, Chili ×1 | 40 | 0 | 55 |  |
-| <img src="assets/icons/pancake.png" width="48"> | **Banana Pancakes** | Banana ×1, Egg ×2, Bucket of Milk ×1 | 45 | 0 | 55 |  |
-| <img src="assets/icons/compote.png" width="48"> | **Fruit Compote** | Strawberry ×2, Mango ×1, Honey ×1 | 35 | 20 | 55 |  |
-| <img src="assets/icons/ojingeobokkeum.png" width="48"> | **Spicy Squid** | <img src="assets/icons/squid.png" width="20"> Squid ×1, Chili ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 45 | 0 | 55 |  |
-| <img src="assets/icons/pajeon.png" width="48"> | **Seafood Pancake** | <img src="assets/icons/flour.png" width="20"> Flour ×1, <img src="assets/icons/squid.png" width="20"> Squid ×1, <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1, Egg ×1 | 55 | 0 | 65 |  |
-| <img src="assets/icons/sukhoe.png" width="48"> | **Boiled Octopus** | <img src="assets/icons/octopus.png" width="20"> Octopus ×1, Chili ×1 | 40 | 5 | 50 | Swim 25% faster (10 min) |
-| <img src="assets/icons/kimbap.png" width="48"> | **Tuna Gimbap** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/laver.png" width="20"> Dried Seaweed ×1, <img src="assets/icons/tuna.png" width="20"> Tuna ×1, Egg ×1 | 60 | 0 | 75 |  |
-| <img src="assets/icons/jumeokbap.png" width="48"> | **Rice Ball** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/laver.png" width="20"> Dried Seaweed ×1, Raw Salmon or Raw Mackerel ×1 | 40 | 0 | 50 |  |
-| <img src="assets/icons/kimchijjigae.png" width="48"> | **Kimchi Stew** | <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, Raw Meat ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1 | 45 | 5 | 50 | Run 25% faster (10 min) |
-| <img src="assets/icons/sujebi.png" width="48"> | **Sujebi Soup** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Raw Potato ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1 | 40 | 15 | 45 |  |
-| <img src="assets/icons/friedrice.png" width="48"> | **Shrimp Fried Rice** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1, Egg ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 55 | 0 | 60 |  |
-| <img src="assets/icons/garlicshrimp.png" width="48"> | **Garlic Shrimp** | <img src="assets/icons/shrimp.png" width="20"> Shrimp ×2, <img src="assets/icons/garlic.png" width="20"> Garlic ×1, Bucket of Milk ×1 | 45 | 5 | 55 |  |
-| <img src="assets/icons/tunasteak.png" width="48"> | **Tuna Steak** | <img src="assets/icons/tuna.png" width="20"> Tuna ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1, Raw Potato ×1 | 50 | 5 | 55 | Hold breath longer (10 min) |
+| <img alt="Spicy Fish Stew" src="assets/icons/maeuntang.png" width="48"> | **Spicy Fish Stew** | Raw Mackerel or Raw Tilapia ×2, Chili ×1, Raw Potato or Raw Beet ×1 | 40 | 5 | 45 | Run 25% faster (10 min) |
+| <img alt="Curry Rice" src="assets/icons/curry.png" width="48"> | **Curry Rice** | Raw Meat or Raw Drumstick ×1, Turmeric ×1, Raw Potato ×1, <img alt="new ingredient" src="assets/icons/rice.png" width="20"> Rice ×1 | 55 | 0 | 65 |  |
+| <img alt="Coconut Curry" src="assets/icons/fishcurry.png" width="48"> | **Coconut Curry** | Raw Herring or Raw Pomfret ×2, Coconut ×1, Turmeric ×1 | 40 | 10 | 50 |  |
+| <img alt="Seaweed Soup" src="assets/icons/miyeokguk.png" width="48"> | **Seaweed Soup** | Silver Algae ×1, Raw Meat ×1, Raw Potato ×1 | 25 | 10 | 30 | +25 extra health (no time limit) |
+| <img alt="Chicken Herb Soup" src="assets/icons/baeksuk.png" width="48"> | **Chicken Herb Soup** | Raw Drumstick ×2, Juniper ×1, Raw Potato ×1 | 45 | 15 | 60 |  |
+| <img alt="Spicy Chicken" src="assets/icons/dakbokkeum.png" width="48"> | **Spicy Chicken** | Raw Drumstick ×2, Chili ×1, Raw Potato ×1 | 55 | 0 | 60 |  |
+| <img alt="Honey Chicken" src="assets/icons/honeychicken.png" width="48"> | **Honey Chicken** | Raw Drumstick ×2, Honey ×1, Chili ×1 | 55 | 0 | 60 |  |
+| <img alt="Salmon Steak" src="assets/icons/salmonsteak.png" width="48"> | **Salmon Steak** | Raw Salmon ×1, Turmeric ×1, Raw Potato ×1, Red Berries ×1 | 45 | 5 | 55 | Hold breath longer (10 min) |
+| <img alt="Butter Salmon" src="assets/icons/salmonbutter.png" width="48"> | **Butter Salmon** | Raw Salmon ×1, Bucket of Milk ×1, Raw Potato ×1 | 40 | 5 | 45 | Hold breath longer (10 min) |
+| <img alt="Braised Catfish" src="assets/icons/catfishjorim.png" width="48"> | **Braised Catfish** | Raw Catfish ×1, Chili ×1, Raw Beet ×1 | 50 | 0 | 55 |  |
+| <img alt="Grilled Mackerel" src="assets/icons/mackerelset.png" width="48"> | **Grilled Mackerel** | Raw Mackerel ×2, Raw Potato ×1, Silver Algae ×1 | 50 | 5 | 55 |  |
+| <img alt="Steamed Tilapia" src="assets/icons/tilapiajjim.png" width="48"> | **Steamed Tilapia** | Raw Tilapia ×2, Cave Mushroom ×1, Juniper ×1 | 45 | 10 | 50 |  |
+| <img alt="Shark Hot Pot" src="assets/icons/sharkjeongol.png" width="48"> | **Shark Hot Pot** | Raw Shark Meat ×1, Cave Mushroom ×1, Bucket of Milk ×1, Raw Potato ×1 | 50 | 10 | 60 |  |
+| <img alt="Shark Fin Soup" src="assets/icons/sharkfin.png" width="48"> | **Shark Fin Soup** | Raw Shark Meat ×1, Silver Algae ×1, Cave Mushroom ×1, Egg ×1 | 35 | 10 | 50 | +25 extra health (no time limit) |
+| <img alt="Pufferfish Soup" src="assets/icons/bokjiri.png" width="48"> | **Pufferfish Soup** | Poison-Puffer Head ×1, Silver Algae ×1, Juniper ×1, Raw Potato ×1 | 35 | 30 | 60 |  |
+| <img alt="Soy Braised Meat" src="assets/icons/jangjorim.png" width="48"> | **Soy Braised Meat** | Raw Meat ×1, Raw Beet ×2, Honey ×1 | 45 | 0 | 70 |  |
+| <img alt="Pineapple Skewer" src="assets/icons/skewer.png" width="48"> | **Pineapple Skewer** | Raw Meat ×1, Pineapple ×1, Chili ×1 | 40 | 15 | 45 |  |
+| <img alt="Mushroom Soup" src="assets/icons/mushroomsoup.png" width="48"> | **Mushroom Soup** | Cave Mushroom ×2, Bucket of Milk ×1, Raw Potato ×1 | 40 | 15 | 45 |  |
+| <img alt="Potato Gratin" src="assets/icons/gratin.png" width="48"> | **Potato Gratin** | Raw Potato ×2, Bucket of Milk ×1, Egg ×1 | 40 | 5 | 45 |  |
+| <img alt="Steamed Eggs" src="assets/icons/gyeranjjim.png" width="48"> | **Steamed Eggs** | Egg ×2, Bucket of Milk ×1 | 35 | 10 | 40 |  |
+| <img alt="Fish Omelette" src="assets/icons/fishomelette.png" width="48"> | **Fish Omelette** | Raw Herring or Raw Pomfret ×1, Egg ×2, Chili ×1 | 40 | 0 | 55 |  |
+| <img alt="Banana Pancakes" src="assets/icons/pancake.png" width="48"> | **Banana Pancakes** | Banana ×1, Egg ×2, Bucket of Milk ×1 | 45 | 0 | 55 |  |
+| <img alt="Fruit Compote" src="assets/icons/compote.png" width="48"> | **Fruit Compote** | Strawberry ×2, Mango ×1, Honey ×1 | 35 | 20 | 55 |  |
+| <img alt="Spicy Squid" src="assets/icons/ojingeobokkeum.png" width="48"> | **Spicy Squid** | <img alt="new ingredient" src="assets/icons/squid.png" width="20"> Squid ×1, Chili ×1, <img alt="new ingredient" src="assets/icons/onion.png" width="20"> Onion ×1 | 45 | 0 | 55 |  |
+| <img alt="Seafood Pancake" src="assets/icons/pajeon.png" width="48"> | **Seafood Pancake** | <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1, <img alt="new ingredient" src="assets/icons/squid.png" width="20"> Squid ×1, <img alt="new ingredient" src="assets/icons/shrimp.png" width="20"> Shrimp ×1, Egg ×1 | 55 | 0 | 65 |  |
+| <img alt="Boiled Octopus" src="assets/icons/sukhoe.png" width="48"> | **Boiled Octopus** | <img alt="new ingredient" src="assets/icons/octopus.png" width="20"> Octopus ×1, Chili ×1 | 40 | 5 | 50 | Swim 25% faster (10 min) |
+| <img alt="Tuna Gimbap" src="assets/icons/kimbap.png" width="48"> | **Tuna Gimbap** | <img alt="new ingredient" src="assets/icons/rice.png" width="20"> Rice ×1, <img alt="new ingredient" src="assets/icons/laver.png" width="20"> Dried Seaweed ×1, <img alt="new ingredient" src="assets/icons/tuna.png" width="20"> Tuna ×1, Egg ×1 | 60 | 0 | 75 |  |
+| <img alt="Rice Ball" src="assets/icons/jumeokbap.png" width="48"> | **Rice Ball** | <img alt="new ingredient" src="assets/icons/rice.png" width="20"> Rice ×1, <img alt="new ingredient" src="assets/icons/laver.png" width="20"> Dried Seaweed ×1, Raw Salmon or Raw Mackerel ×1 | 40 | 0 | 50 |  |
+| <img alt="Kimchi Stew" src="assets/icons/kimchijjigae.png" width="48"> | **Kimchi Stew** | <img alt="new ingredient" src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, Raw Meat ×1, <img alt="new ingredient" src="assets/icons/garlic.png" width="20"> Garlic ×1 | 45 | 5 | 50 | Run 25% faster (10 min) |
+| <img alt="Sujebi Soup" src="assets/icons/sujebi.png" width="48"> | **Sujebi Soup** | <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1, Raw Potato ×1, <img alt="new ingredient" src="assets/icons/garlic.png" width="20"> Garlic ×1 | 40 | 15 | 45 |  |
+| <img alt="Shrimp Fried Rice" src="assets/icons/friedrice.png" width="48"> | **Shrimp Fried Rice** | <img alt="new ingredient" src="assets/icons/rice.png" width="20"> Rice ×1, <img alt="new ingredient" src="assets/icons/shrimp.png" width="20"> Shrimp ×1, Egg ×1, <img alt="new ingredient" src="assets/icons/onion.png" width="20"> Onion ×1 | 55 | 0 | 60 |  |
+| <img alt="Garlic Shrimp" src="assets/icons/garlicshrimp.png" width="48"> | **Garlic Shrimp** | <img alt="new ingredient" src="assets/icons/shrimp.png" width="20"> Shrimp ×2, <img alt="new ingredient" src="assets/icons/garlic.png" width="20"> Garlic ×1, Bucket of Milk ×1 | 45 | 5 | 55 |  |
+| <img alt="Tuna Steak" src="assets/icons/tunasteak.png" width="48"> | **Tuna Steak** | <img alt="new ingredient" src="assets/icons/tuna.png" width="20"> Tuna ×1, <img alt="new ingredient" src="assets/icons/garlic.png" width="20"> Garlic ×1, Raw Potato ×1 | 50 | 5 | 55 | Hold breath longer (10 min) |
 
 ### Juicer (7)
 
 | Icon | Dish | Ingredients | Hunger | Thirst | Bonus thirst | Effect |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/icons/bananamilk.png" width="48"> | **Banana Milk** | Banana ×2, Bucket of Milk ×1 | 10 | 45 | 50 |  |
-| <img src="assets/icons/strawmilk.png" width="48"> | **Strawberry Milk** | Strawberry ×2, Bucket of Milk ×1 | 10 | 45 | 50 |  |
-| <img src="assets/icons/hwachae.png" width="48"> | **Watermelon Punch** | Watermelon ×1, Strawberry ×1, Red Berries ×1, Bucket of Milk ×1 | 10 | 70 | 50 |  |
-| <img src="assets/icons/lassi.png" width="48"> | **Mango Lassi** | Mango ×2, Bucket of Milk ×1 | 10 | 45 | 55 |  |
-| <img src="assets/icons/punch.png" width="48"> | **Pineapple Punch** | Pineapple ×1, Coconut ×1, Red Berries ×2 | 5 | 30 | 35 | Swim 25% faster (10 min) |
-| <img src="assets/icons/goldenmilk.png" width="48"> | **Golden Milk** | Turmeric ×1, Honey ×1, Bucket of Milk ×1 | 5 | 25 | 35 | +25 extra health (no time limit) |
-| <img src="assets/icons/berryade.png" width="48"> | **Berry Ade** | Red Berries ×2, Strawberry ×1, Coconut ×1 | 5 | 55 | 45 |  |
+| <img alt="Banana Milk" src="assets/icons/bananamilk.png" width="48"> | **Banana Milk** | Banana ×2, Bucket of Milk ×1 | 10 | 45 | 50 |  |
+| <img alt="Strawberry Milk" src="assets/icons/strawmilk.png" width="48"> | **Strawberry Milk** | Strawberry ×2, Bucket of Milk ×1 | 10 | 45 | 50 |  |
+| <img alt="Watermelon Punch" src="assets/icons/hwachae.png" width="48"> | **Watermelon Punch** | Watermelon ×1, Strawberry ×1, Red Berries ×1, Bucket of Milk ×1 | 10 | 70 | 50 |  |
+| <img alt="Mango Lassi" src="assets/icons/lassi.png" width="48"> | **Mango Lassi** | Mango ×2, Bucket of Milk ×1 | 10 | 45 | 55 |  |
+| <img alt="Pineapple Punch" src="assets/icons/punch.png" width="48"> | **Pineapple Punch** | Pineapple ×1, Coconut ×1, Red Berries ×2 | 5 | 30 | 35 | Swim 25% faster (10 min) |
+| <img alt="Golden Milk" src="assets/icons/goldenmilk.png" width="48"> | **Golden Milk** | Turmeric ×1, Honey ×1, Bucket of Milk ×1 | 5 | 25 | 35 | +25 extra health (no time limit) |
+| <img alt="Berry Ade" src="assets/icons/berryade.png" width="48"> | **Berry Ade** | Red Berries ×2, Strawberry ×1, Coconut ×1 | 5 | 55 | 45 |  |
 
 ### More cooking pot dishes (17)
 
 | Icon | Dish | Ingredients | Hunger | Thirst | Bonus hunger | Effect |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/planned/icons/bibimbap.png" width="48"> | **Bibimbap** | <img src="assets/icons/rice.png" width="20"> Rice ×1, Egg ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Raw Meat or Raw Drumstick ×1 | 55 | 10 | 65 |  |
-| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **Kimchi Fried Rice** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, Egg ×1 | 55 | 0 | 60 |  |
-| <img src="assets/planned/icons/bulgogi.png" width="48"> | **Bulgogi** | Raw Meat ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 65 |  |
-| <img src="assets/planned/icons/jeyuk.png" width="48"> | **Spicy Pork** | Raw Meat ×1, Chili ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 60 |  |
-| <img src="assets/planned/icons/mandu.png" width="48"> | **Dumplings** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Raw Meat ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 50 | 0 | 55 |  |
-| <img src="assets/planned/icons/kalguksu.png" width="48"> | **Seafood Kalguksu** | <img src="assets/icons/flour.png" width="20"> Flour ×1, <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1, <img src="assets/icons/squid.png" width="20"> Squid ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1 | 50 | 20 | 55 |  |
-| <img src="assets/planned/icons/yeonpotang.png" width="48"> | **Octopus Soup** | <img src="assets/icons/octopus.png" width="20"> Octopus ×1, <img src="assets/icons/garlic.png" width="20"> Garlic ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1 | 45 | 25 | 55 |  |
-| <img src="assets/planned/icons/shrimptempura.png" width="48"> | **Shrimp Tempura** | <img src="assets/icons/shrimp.png" width="20"> Shrimp ×2, <img src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1 | 50 | 0 | 55 |  |
-| <img src="assets/planned/icons/paella.png" width="48"> | **Seafood Paella** | <img src="assets/icons/rice.png" width="20"> Rice ×1, <img src="assets/icons/shrimp.png" width="20"> Shrimp ×1, <img src="assets/icons/squid.png" width="20"> Squid ×1, Turmeric ×1 | 60 | 0 | 70 |  |
-| <img src="assets/planned/icons/borscht.png" width="48"> | **Borscht** | Raw Beet ×2, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img src="assets/icons/onion.png" width="20"> Onion ×1 | 40 | 25 | 45 |  |
-| <img src="assets/planned/icons/fishandchips.png" width="48"> | **Fish and Chips** | Raw Herring, Raw Pomfret, Raw Mackerel or Raw Tilapia ×1, Raw Potato ×1, <img src="assets/icons/flour.png" width="20"> Flour ×1 | 50 | 0 | 55 |  |
-| <img src="assets/planned/icons/creampasta.png" width="48"> | **Cream Pasta** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1, Bucket of Milk ×1, Raw Meat ×1 | 55 | 0 | 60 |  |
-| <img src="assets/planned/icons/porkribs.png" width="48"> | **BBQ Pork Ribs** | Raw Meat ×1, Chili ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 60 | 0 | 65 |  |
-| <img src="assets/planned/icons/tangsuyuk.png" width="48"> | **Tangsuyuk** | Raw Meat ×1, <img src="assets/icons/flour.png" width="20"> Flour ×1, Pineapple ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 5 | 60 |  |
-| <img src="assets/planned/icons/tteokbokki.png" width="48"> | **Tteokbokki** | <img src="assets/icons/rice.png" width="20"> Rice ×1, Chili ×1, <img src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 50 | 10 | 55 |  |
-| <img src="assets/planned/icons/pudding.png" width="48"> | **Custard Pudding** | Egg ×1, Bucket of Milk ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 35 | 10 | 45 |  |
-| <img src="assets/planned/icons/strawberrycake.png" width="48"> | **Strawberry Cake** | <img src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1, Strawberry ×1, <img src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 40 | 5 | 50 |  |
+| <img alt="Bibimbap" src="assets/planned/icons/bibimbap.png" width="48"> | **Bibimbap** | <img alt="new ingredient" src="assets/icons/rice.png" width="20"> Rice ×1, Egg ×1, <img alt="new ingredient" src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Raw Meat or Raw Drumstick ×1 | 55 | 10 | 65 |  |
+| <img alt="Kimchi Fried Rice" src="assets/planned/icons/kimchifriedrice.png" width="48"> | **Kimchi Fried Rice** | <img alt="new ingredient" src="assets/icons/rice.png" width="20"> Rice ×1, <img alt="new ingredient" src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, Chili ×1, Egg ×1 | 55 | 0 | 60 |  |
+| <img alt="Bulgogi" src="assets/planned/icons/bulgogi.png" width="48"> | **Bulgogi** | Raw Meat ×1, <img alt="new ingredient" src="assets/icons/onion.png" width="20"> Onion ×1, <img alt="new ingredient" src="assets/icons/garlic.png" width="20"> Garlic ×1, <img alt="new ingredient" src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 65 |  |
+| <img alt="Spicy Pork" src="assets/planned/icons/jeyuk.png" width="48"> | **Spicy Pork** | Raw Meat ×1, Chili ×1, <img alt="new ingredient" src="assets/icons/onion.png" width="20"> Onion ×1, <img alt="new ingredient" src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 0 | 60 |  |
+| <img alt="Dumplings" src="assets/planned/icons/mandu.png" width="48"> | **Dumplings** | <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1, Raw Meat ×1, <img alt="new ingredient" src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img alt="new ingredient" src="assets/icons/onion.png" width="20"> Onion ×1 | 50 | 0 | 55 |  |
+| <img alt="Seafood Kalguksu" src="assets/planned/icons/kalguksu.png" width="48"> | **Seafood Kalguksu** | <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1, <img alt="new ingredient" src="assets/icons/shrimp.png" width="20"> Shrimp ×1, <img alt="new ingredient" src="assets/icons/squid.png" width="20"> Squid ×1, <img alt="new ingredient" src="assets/icons/garlic.png" width="20"> Garlic ×1 | 50 | 20 | 55 |  |
+| <img alt="Octopus Soup" src="assets/planned/icons/yeonpotang.png" width="48"> | **Octopus Soup** | <img alt="new ingredient" src="assets/icons/octopus.png" width="20"> Octopus ×1, <img alt="new ingredient" src="assets/icons/garlic.png" width="20"> Garlic ×1, <img alt="new ingredient" src="assets/icons/onion.png" width="20"> Onion ×1, <img alt="new ingredient" src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1 | 45 | 25 | 55 |  |
+| <img alt="Shrimp Tempura" src="assets/planned/icons/shrimptempura.png" width="48"> | **Shrimp Tempura** | <img alt="new ingredient" src="assets/icons/shrimp.png" width="20"> Shrimp ×2, <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1 | 50 | 0 | 55 |  |
+| <img alt="Seafood Paella" src="assets/planned/icons/paella.png" width="48"> | **Seafood Paella** | <img alt="new ingredient" src="assets/icons/rice.png" width="20"> Rice ×1, <img alt="new ingredient" src="assets/icons/shrimp.png" width="20"> Shrimp ×1, <img alt="new ingredient" src="assets/icons/squid.png" width="20"> Squid ×1, Turmeric ×1 | 60 | 0 | 70 |  |
+| <img alt="Borscht" src="assets/planned/icons/borscht.png" width="48"> | **Borscht** | Raw Beet ×2, <img alt="new ingredient" src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img alt="new ingredient" src="assets/icons/onion.png" width="20"> Onion ×1 | 40 | 25 | 45 |  |
+| <img alt="Fish and Chips" src="assets/planned/icons/fishandchips.png" width="48"> | **Fish and Chips** | Raw Herring, Raw Pomfret, Raw Mackerel or Raw Tilapia ×1, Raw Potato ×1, <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1 | 50 | 0 | 55 |  |
+| <img alt="Cream Pasta" src="assets/planned/icons/creampasta.png" width="48"> | **Cream Pasta** | <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1, Bucket of Milk ×1, Raw Meat ×1 | 55 | 0 | 60 |  |
+| <img alt="BBQ Pork Ribs" src="assets/planned/icons/porkribs.png" width="48"> | **BBQ Pork Ribs** | Raw Meat ×1, Chili ×1, <img alt="new ingredient" src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 60 | 0 | 65 |  |
+| <img alt="Tangsuyuk" src="assets/planned/icons/tangsuyuk.png" width="48"> | **Tangsuyuk** | Raw Meat ×1, <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1, Pineapple ×1, <img alt="new ingredient" src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 55 | 5 | 60 |  |
+| <img alt="Tteokbokki" src="assets/planned/icons/tteokbokki.png" width="48"> | **Tteokbokki** | <img alt="new ingredient" src="assets/icons/rice.png" width="20"> Rice ×1, Chili ×1, <img alt="new ingredient" src="assets/icons/cabbage.png" width="20"> Napa Cabbage ×1, <img alt="new ingredient" src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 50 | 10 | 55 |  |
+| <img alt="Custard Pudding" src="assets/planned/icons/pudding.png" width="48"> | **Custard Pudding** | Egg ×1, Bucket of Milk ×1, <img alt="new ingredient" src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 35 | 10 | 45 |  |
+| <img alt="Strawberry Cake" src="assets/planned/icons/strawberrycake.png" width="48"> | **Strawberry Cake** | <img alt="new ingredient" src="assets/icons/flour.png" width="20"> Flour ×1, Egg ×1, Strawberry ×1, <img alt="new ingredient" src="assets/planned/icons/sugar.png" width="20"> Sugar ×1 | 40 | 5 | 50 |  |
 
 ## New ingredients and seeds
 
 | Icon | Name | Where to get it |
 |:-:|---|---|
-| <img src="assets/icons/squid.png" width="48"> | **Squid** | Fishing without bait, 8% |
-| <img src="assets/icons/shrimp.png" width="48"> | **Shrimp** | Fishing without bait, 8% |
-| <img src="assets/icons/octopus.png" width="48"> | **Octopus** | Fishing without bait, 3% |
-| <img src="assets/icons/tuna.png" width="48"> | **Tuna** | Fishing with the metal rod and no bait, 3% |
-| <img src="assets/icons/rice.png" width="48"> | **Rice** | Floating barrels 10% (1 to 3), harvesting rice |
-| <img src="assets/icons/flour.png" width="48"> | **Flour** | Floating barrels 10% (1 to 3) |
-| <img src="assets/icons/laver.png" width="48"> | **Dried Seaweed** | Crafting menu, food tab: 3 Sea Vine -> 1 |
-| <img src="assets/icons/garlic.png" width="48"> | **Garlic** | Crop plot (Garlic Seeds) |
-| <img src="assets/icons/onion.png" width="48"> | **Onion** | Crop plot (Onion Seeds) |
-| <img src="assets/icons/cabbage.png" width="48"> | **Napa Cabbage** | Crop plot (Napa Cabbage Seeds) |
-| <img src="assets/icons/seed_garlic.png" width="48"> | **Garlic Seeds** | Floating barrels 5% (1 to 2), harvesting garlic |
-| <img src="assets/icons/seed_onion.png" width="48"> | **Onion Seeds** | Floating barrels 5% (1 to 2), harvesting onions |
-| <img src="assets/icons/seed_cabbage.png" width="48"> | **Napa Cabbage Seeds** | Floating barrels 5% (1 to 2), harvesting cabbage |
-| <img src="assets/icons/seed_rice.png" width="48"> | **Rice Seeds** | Floating barrels 5% (1 to 2), harvesting rice |
-| <img src="assets/planned/icons/sugarcane.png" width="48"> | **Sugarcane** | Floating barrels 5% (1 to 2), replant the stalk on a crop plot |
-| <img src="assets/planned/icons/sugar.png" width="48"> | **Sugar** | Crafting menu, Food tab: 2 Sugarcane -> 1 Sugar |
+| <img alt="Squid" src="assets/icons/squid.png" width="48"> | **Squid** | Fishing without bait, 8% |
+| <img alt="Shrimp" src="assets/icons/shrimp.png" width="48"> | **Shrimp** | Fishing without bait, 8% |
+| <img alt="Octopus" src="assets/icons/octopus.png" width="48"> | **Octopus** | Fishing without bait, 3% |
+| <img alt="Tuna" src="assets/icons/tuna.png" width="48"> | **Tuna** | Fishing with the metal rod and no bait, 3% |
+| <img alt="Rice" src="assets/icons/rice.png" width="48"> | **Rice** | Floating barrels 10% (1 to 3), harvesting rice |
+| <img alt="Flour" src="assets/icons/flour.png" width="48"> | **Flour** | Floating barrels 10% (1 to 3) |
+| <img alt="Dried Seaweed" src="assets/icons/laver.png" width="48"> | **Dried Seaweed** | Crafting menu, food tab: 3 Sea Vine -> 1 |
+| <img alt="Garlic" src="assets/icons/garlic.png" width="48"> | **Garlic** | Crop plot (Garlic Seeds) |
+| <img alt="Onion" src="assets/icons/onion.png" width="48"> | **Onion** | Crop plot (Onion Seeds) |
+| <img alt="Napa Cabbage" src="assets/icons/cabbage.png" width="48"> | **Napa Cabbage** | Crop plot (Napa Cabbage Seeds) |
+| <img alt="Garlic Seeds" src="assets/icons/seed_garlic.png" width="48"> | **Garlic Seeds** | Floating barrels 5% (1 to 2), harvesting garlic |
+| <img alt="Onion Seeds" src="assets/icons/seed_onion.png" width="48"> | **Onion Seeds** | Floating barrels 5% (1 to 2), harvesting onions |
+| <img alt="Napa Cabbage Seeds" src="assets/icons/seed_cabbage.png" width="48"> | **Napa Cabbage Seeds** | Floating barrels 5% (1 to 2), harvesting cabbage |
+| <img alt="Rice Seeds" src="assets/icons/seed_rice.png" width="48"> | **Rice Seeds** | Floating barrels 5% (1 to 2), harvesting rice |
+| <img alt="Sugarcane" src="assets/planned/icons/sugarcane.png" width="48"> | **Sugarcane** | Floating barrels 5% (1 to 2), replant the stalk on a crop plot |
+| <img alt="Sugar" src="assets/planned/icons/sugar.png" width="48"> | **Sugar** | Crafting menu, Food tab: 2 Sugarcane -> 1 Sugar |
 
 - The fishing chances only apply when no bait is attached. Fishing with bait is unchanged from the base game.
 - Crops grow like the base game's beets. Harvesting a grown crop gives the crop plus 1 to 3 seeds (see More farming below for good harvests).
@@ -174,10 +174,10 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 
 | Icon | Name | How to make |
 |:-:|---|---|
-| <img src="assets/icons/grilled_squid.png" width="48"> | **Grilled Squid** | Grill Squid |
-| <img src="assets/icons/grilled_shrimp.png" width="48"> | **Grilled Shrimp** | Grill Shrimp |
-| <img src="assets/icons/grilled_octopus.png" width="48"> | **Grilled Octopus** | Grill Octopus |
-| <img src="assets/icons/grilled_tuna.png" width="48"> | **Grilled Tuna** | Grill Tuna |
+| <img alt="Grilled Squid" src="assets/icons/grilled_squid.png" width="48"> | **Grilled Squid** | Grill Squid |
+| <img alt="Grilled Shrimp" src="assets/icons/grilled_shrimp.png" width="48"> | **Grilled Shrimp** | Grill Shrimp |
+| <img alt="Grilled Octopus" src="assets/icons/grilled_octopus.png" width="48"> | **Grilled Octopus** | Grill Octopus |
+| <img alt="Grilled Tuna" src="assets/icons/grilled_tuna.png" width="48"> | **Grilled Tuna** | Grill Tuna |
 
 ## More farming
 
@@ -231,7 +231,7 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 
 *Cook the same dish 1, 3 and 10 times for Novice, Skilled and Master stamps.*
 
-- In the notebook (T), open **Cookbook** to browse the 57 mod dishes by All, Meals and Drinks, with ingredients and cook counts. The Mod guide tab explains this mod.
+- In the notebook (T), open **Cookbook** to browse the 57 mod dishes by All, Meals and Drinks, with ingredients and cook counts. The Guide tab explains this mod.
 - Cooking a dish once adds it to the cookbook. Collect 33%, 66% and 100% to receive the **Chef Hat Trophy**, the **Apron Trophy** and the **Legendary Fishing Rod** (fishes like a metal rod and never wears out).
 - **Mastery stamps:** cook the same dish 1, 3 and 10 times for Novice (cooking time -50%), Skilled (10% chance of 1 more portion) and Master (dish effects +50%). The player who starts cooking gets the count.
 - **Hidden effects:** some dishes give a hidden effect when eaten together. They are revealed in the cookbook the first time they trigger, so try to find them.
@@ -276,7 +276,7 @@ Item-giving test commands are developer-only and do not work in the release vers
 
 - This mod adds to the base game's functions before or after they run instead of skipping them. It only blocks the original behaviour for its own objects (electric pot, seagull trap, fish trap slots).
 - It can still overlap with mods that change the same things. In particular, **inventory or storage sorting mods** (moving or auto-sorting slots) can clash with the fish trap and seagull trap slot rules (bait only in the first slot), and **mods that change seagull behaviour** can clash with the seagull trap.
-- When another mod also patches a function this mod patches, the game log (`Player.log`) gets a line saying so ("다른 모드도 고친 곳 패치"). Please include that line if you report a problem.
+- When another mod also patches a function this mod patches, the game log (`Player.log`) gets a line saying so ("다른 모드도 고친 곳 패치", Korean for "patched where another mod also patches"). Please include that line if you report a problem.
 
 ## Folders
 
