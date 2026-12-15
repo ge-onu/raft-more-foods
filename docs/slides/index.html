@@ -176,10 +176,12 @@ footer { display: grid; justify-items: center; gap: 9px; }
   });
   $('repo').textContent = ko ? 'GitHub 레포' : 'GitHub repo';
   $('announcement').textContent = altText(index);
-  if (index < pages.length - 1) {
-   preloadedImage = new Image(); preloadedImage.src = imageURL(index + 1);
-  } else preloadedImage = null;
+  // 현재 언어의 모든 쪽을 가까운 쪽부터 미리 불러와, 넘길 때 빈 상자가 보이지 않게 합니다.
+  const order = pages.map((_, i) => i).sort((a, b) => Math.abs(a - index) - Math.abs(b - index));
+  order.forEach(i => { const url = imageURL(i); if (!preloadCache.has(url)) { const im = new Image(); im.decoding = 'async'; im.src = url; preloadCache.set(url, im); } });
+  preloadedImage = preloadCache.get(imageURL(Math.min(index + 1, pages.length - 1))) || null;
  }
+ const preloadCache = new Map();
  function go(nextIndex) {
   nextIndex = clamp(nextIndex);
   if (nextIndex === index) return;

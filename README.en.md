@@ -276,7 +276,7 @@ Item-giving test commands are developer-only and do not work in the release vers
 
 - This mod adds to the base game's functions before or after they run instead of skipping them. It only blocks the original behaviour for its own objects (electric pot, seagull trap, fish trap slots).
 - It can still overlap with mods that change the same things. In particular, **inventory or storage sorting mods** (moving or auto-sorting slots) can clash with the fish trap and seagull trap slot rules (bait only in the first slot), and **mods that change seagull behaviour** can clash with the seagull trap.
-- When another mod also patches a function this mod patches, the game log (`Player.log`) gets a line saying so ("다른 모드도 고친 곳 패치", Korean for "patched where another mod also patches"). Please include that line if you report a problem.
+- When another mod also patches a function this mod patches, the game log (`Player.log`) gets a line saying so ("다른 모드도 고친 곳 패치", meaning "patched a spot another mod also patched"). Please include that line if you report a problem.
 
 ## Folders
 
