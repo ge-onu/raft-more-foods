@@ -4774,7 +4774,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             var ci = System.Globalization.CultureInfo.InvariantCulture;
                             var pv = SingletonGeneric<GameManager>.Singleton.lockedPivot;
                             var wp = pv.TransformPoint(new Vector3(float.Parse(a[1], ci), float.Parse(a[2], ci), float.Parse(a[3], ci)));
-                            player.transform.position = wp;
+                            // 2026-12-15: 수영 상태로 옮기면 게임이 수면 높이로 붙잡아 토대를 뚫고 뗏목 아래로 내려감(사용자 지적). 땅 상태로 바꾸고 뗏목에 붙인 뒤 옮김
+                                try { var pcG = player.PersonController; if (pcG != null) { if (pcG.controllerType == ControllerType.Water) pcG.SwitchControllerType(ControllerType.Ground); pcG.ParentPlayerToLockedPivot(); pcG.ResetFallDuration(); } } catch (Exception e) { log.AppendLine("GOTO 땅 상태 실패 " + e.Message); }
+                                player.transform.position = wp;
                             if (a.Length > 5)
                             {
                                 float yaw = float.Parse(a[4], ci) + pv.eulerAngles.y, pitch = float.Parse(a[5], ci);
@@ -4785,7 +4787,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                     else if (ml.axes == MouseLook.RotationAxes.MouseY) { tr.Field("targetRotY").SetValue(pitch); tr.Property("rotY").SetValue(pitch); }
                                 }
                             }
-                            log.AppendLine("GOTO " + wp.ToString("F2"));
+                            log.AppendLine("GOTO " + wp.ToString("F2") + " 상태=" + (player.PersonController != null ? player.PersonController.controllerType.ToString() : "-"));
                             wait = 1f; break;
                         }
                         case "hud":
@@ -6464,7 +6466,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             {
                                 // removeplaced <이름일부> : 점검용으로 놓은 모드 블록 거두기(아이템은 플레이어에게)
                                 var rp2 = player.GetComponentInChildren<RemovePlaceables>(true); int rc2 = 0; var swR = System.Diagnostics.Stopwatch.StartNew();
-                                foreach (var bk in Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).ToList())
+                                var pvR = SingletonGeneric<GameManager>.Singleton.lockedPivot; bool atR = a.Length > 3; float rxR = atR ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 0f, rzR = atR ? float.Parse(a[3], System.Globalization.CultureInfo.InvariantCulture) : 0f;
+                                // removeplaced <이름일부> [x z] : x z를 주면 그 칸(뗏목 기준) 것만 거둠(2026-12-15)
+                                foreach (var bk in Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0 && (!atR || (Mathf.Abs(pvR.InverseTransformPoint(b.transform.position).x - rxR) < 0.76f && Mathf.Abs(pvR.InverseTransformPoint(b.transform.position).z - rzR) < 0.76f))).ToList())
                                 { try { Traverse.Create(rp2).Method("PickupBlock", bk).GetValue(); rc2++; } catch (Exception re) { log.AppendLine("거두기 오류 " + re.Message); } }
                                 log.AppendLine("REMOVED " + rc2 + " " + swR.Elapsed.TotalMilliseconds.ToString("F1") + "ms"); wait = 1f; break;
                             }
@@ -6786,15 +6790,109 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                 // rec 이름 아이템이름 x y z 보는x 보는y 보는z 초 [fps=15] [fov=40] [폭=960] : 그 블록 기준 카메라로 연속 촬영 -> RMF_shots/rec/이름/f0001.png (소개 GIF용, 2026-12-15)
                                 var ci9 = System.Globalization.CultureInfo.InvariantCulture;
                                 var bk9 = Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName == a[2]).OrderBy(b => (b.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
-                                if (bk9 == null) { log.AppendLine("REC 없음 " + a[2]); break; }
-                                var g9 = new GameObject("RMF_RecCam"); g9.transform.SetParent(bk9.transform, false);
+                                Transform tg9 = a[2] == "@shot" ? RmfShotObj.Last : (bk9 != null ? bk9.transform : null);
+                                if (tg9 == null) { log.AppendLine("REC 없음 " + a[2]); break; }
+                                var g9 = new GameObject("RMF_RecCam"); g9.transform.SetParent(tg9, false);
                                 g9.transform.localPosition = new Vector3(float.Parse(a[3], ci9), float.Parse(a[4], ci9), float.Parse(a[5], ci9));
                                 var rc9 = g9.AddComponent<RmfRecorder>();
-                                rc9.Begin(bk9.transform, new Vector3(float.Parse(a[6], ci9), float.Parse(a[7], ci9), float.Parse(a[8], ci9)), a[1], float.Parse(a[9], ci9),
+                                rc9.Begin(tg9, new Vector3(float.Parse(a[6], ci9), float.Parse(a[7], ci9), float.Parse(a[8], ci9)), a[1], float.Parse(a[9], ci9),
                                     a.Length > 10 ? int.Parse(a[10]) : 15, a.Length > 11 ? float.Parse(a[11], ci9) : 40f, a.Length > 12 ? int.Parse(a[12]) : 960);
                                 log.AppendLine("REC 시작 " + a[1]); break;
                             }
-                        case "settime":
+                        case "layout":
+                            {
+                                // layout : 뗏목 토대 칸 지도(뗏목 기준 x,z)와 그 칸 위에 놓인 것 (촬영 무대 자리 찾기용, 2026-12-15)
+                                var pvL = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                                var allL = Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null).ToList();
+                                var fdL = allL.Where(b => b.buildableItem.UniqueName.StartsWith("Block_Foundation")).ToList();
+                                foreach (var f in fdL.OrderBy(b => pvL.InverseTransformPoint(b.transform.position).z).ThenBy(b => pvL.InverseTransformPoint(b.transform.position).x))
+                                {
+                                    var lp = pvL.InverseTransformPoint(f.transform.position);
+                                    var on = allL.Where(b => b != f && !b.buildableItem.UniqueName.StartsWith("Block_Foundation") && Mathf.Abs(pvL.InverseTransformPoint(b.transform.position).x - lp.x) < 0.76f && Mathf.Abs(pvL.InverseTransformPoint(b.transform.position).z - lp.z) < 0.76f).Select(b => b.buildableItem.UniqueName.Replace("Placeable_", "")).ToArray();
+                                    log.AppendLine("FOUND " + lp.x.ToString("0.00") + " " + lp.z.ToString("0.00") + " y" + lp.y.ToString("0.00") + " | " + string.Join(",", on));
+                                }
+                                break;
+                            }
+                        case "placeat":
+                        case "addfound":
+                            {
+                                // placeat <아이템> x z [yaw] : 그 칸(뗏목 기준) 토대 위에 놓음 / addfound x z : 그 자리에 토대를 놓음 (촬영 무대 만들기, 2026-12-15)
+                                var ciP = System.Globalization.CultureInfo.InvariantCulture; var pvP = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                                bool fnd = a[0] == "addfound"; int o = fnd ? 1 : 2;
+                                var itP = ItemManager.GetItemByName(fnd ? "Block_Foundation" : a[1]); if (itP == null) { log.AppendLine("PLACE 아이템 없음 " + (fnd ? "Block_Foundation" : a[1])); break; }
+                                float px = float.Parse(a[o], ciP), pz = float.Parse(a[o + 1], ciP), yawP = a.Length > o + 2 ? float.Parse(a[o + 2], ciP) : 0f;
+                                Vector3 lpos;
+                                if (fnd) { var ref0 = Object.FindObjectsOfType<Block>().FirstOrDefault(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName.StartsWith("Block_Foundation")); lpos = new Vector3(px, ref0 != null ? pvP.InverseTransformPoint(ref0.transform.position).y : 0f, pz); }
+                                else
+                                {
+                                    var fP = Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName.StartsWith("Block_Foundation")).OrderBy(b => { var l = pvP.InverseTransformPoint(b.transform.position); return (l.x - px) * (l.x - px) + (l.z - pz) * (l.z - pz); }).FirstOrDefault();
+                                    if (fP == null) { log.AppendLine("PLACE 토대 없음"); break; }
+                                    var cP = fP.GetComponentInChildren<Collider>(); var topP = cP.bounds.center; topP.y = cP.bounds.max.y;
+                                    lpos = pvP.InverseTransformPoint(topP); lpos.x = px; lpos.z = pz;
+                                }
+                                var bP = player.BlockCreator.CreateBlockCheat(itP, lpos, new Vector3(0, yawP, 0), DPS.Default, -1);
+                                log.AppendLine("PLACE " + itP.UniqueName + " " + (bP != null ? pvP.InverseTransformPoint(bP.transform.position).ToString("F2") : "실패"));
+                                wait = 1f; break;
+                            }
+                        case "sparkle":
+                            {
+                                // sparkle <작물이름 일부> <0|1|2> : 그 작물(다 자란 것)에 풍작 반짝임을 켬(소개 촬영용, 2026-12-15)
+                                if (a.Length > 1 && a[1] == "shift") { foreach (var sp in Object.FindObjectsOfType<ParticleSystem>().Where(x => x.name == "RMF_Sparkle")) sp.transform.position += Vector3.right * float.Parse(a.Length > 2 ? a[2] : "1", System.Globalization.CultureInfo.InvariantCulture); log.AppendLine("SPARKLE 옮김"); }
+                                // sparkle shift [m] : 반짝임을 옆으로 옮겨 입자가 따라오는지 시험(배가 움직일 때와 같은 상황)
+                                // sparkle plot 0,1,2 : 플레이어와 가장 가까운 밭의 작물을 뗏목 기준 x(같으면 z) 순서로 놓고 차례로 그 단계 반짝임(0=없음). 소개 사진용(2026-12-15)
+                                if (a.Length > 2 && a[1] == "plot")
+                                {
+                                    var pvS = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                                    var cpS = PlantManager.allCropplots.Where(c => c != null).OrderBy(c => (c.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                    var lvs = a[2].Split(',').Select(int.Parse).ToArray(); int k = 0;
+                                    if (cpS != null) foreach (var ps in cpS.plantationSlots.Where(s => s != null && s.plant != null).OrderBy(s => Mathf.Round(pvS.InverseTransformPoint(s.plant.transform.position).x * 10f)).ThenBy(s => pvS.InverseTransformPoint(s.plant.transform.position).z))
+                                    { int lv = k < lvs.Length ? lvs[k] : 0; Harvest08.Sparkle(ps.plant, lv); log.AppendLine("SPARKLE plot " + k + " " + Harvest08.LastDim + " " + ps.plant.name + " " + pvS.InverseTransformPoint(ps.plant.transform.position).ToString("F2") + " 단계=" + lv); k++; }
+                                    break;
+                                }
+                                int nS = 0, lvS = a.Length > 2 ? int.Parse(a[2]) : 2;
+                                foreach (var cp in PlantManager.allCropplots) if (cp != null) foreach (var ps in cp.plantationSlots)
+                                    if (ps != null && ps.plant != null && ps.plant.name.IndexOf(a.Length > 1 ? a[1] : "Plant_", StringComparison.OrdinalIgnoreCase) >= 0) { Harvest08.Sparkle(ps.plant, lvS); nS++; }
+                                log.AppendLine("SPARKLE " + nS + " " + Harvest08.LastDim);
+                                foreach (var sp in Object.FindObjectsOfType<ParticleSystem>().Where(x => x.name == "RMF_Sparkle")) { log.AppendLine("SPARKD 부모=" + (sp.transform.parent != null ? sp.transform.parent.name : "-") + " 배율=" + sp.transform.lossyScale.ToString("F3") + " 방출중=" + sp.isEmitting + " 시간=" + sp.time.ToString("F2") + " 방출=" + sp.emission.enabled + "/" + sp.emission.rateOverTime.constant + " 지속=" + sp.main.duration + " 시뮬속도=" + sp.main.simulationSpeed); var rr = sp.GetComponent<ParticleSystemRenderer>(); var mm = rr != null ? rr.sharedMaterial : null; log.AppendLine("SPARK 재생=" + sp.isPlaying + " 입자=" + sp.particleCount + " 켜짐=" + sp.gameObject.activeInHierarchy + " 층=" + sp.gameObject.layer + " 재질=" + (mm != null ? mm.name + "/" + mm.shader.name + "/" + (mm.mainTexture != null ? mm.mainTexture.name : "-") + " 큐=" + mm.renderQueue : "없음") + " 위치=" + sp.transform.position.ToString("F2") + " 입자중심거리=" + SparkDbg.Dist(sp)); }
+                                break;
+                            }
+                        case "recscr":
+                            {
+                                // recscr 이름 초 fps x y w h : 실제 화면(UI 포함)을 잘라 연속 저장 -> RMF_shots/rec/이름/f0001.jpg (x,y는 왼쪽 위 기준 픽셀, 도감 GIF용, 2026-12-15)
+                                var gR = new GameObject("RMF_RecScr"); var rs = gR.AddComponent<RmfScreenRec>();
+                                rs.Begin(a[1], float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture), int.Parse(a[3]), int.Parse(a[4]), int.Parse(a[5]), int.Parse(a[6]), int.Parse(a[7]));
+                                log.AppendLine("RECSCR 시작 " + a[1]); break;
+                            }
+                        case "lootobj":
+                            {
+                                // lootobj : 레시피 종이가 나오는 물건(나무통·상자 등) 원형 이름 목록 (README 그림 촬영용, 2026-12-15)
+                                foreach (var p in Resources.FindObjectsOfTypeAll<Pickup_Specific_CookingTableRecipe>().Take(40))
+                                    log.AppendLine("LOOT " + p.name + " 루트=" + p.transform.root.name + " 장면=" + p.gameObject.scene.IsValid());
+                                foreach (var g in Resources.FindObjectsOfTypeAll<GameObject>().Where(x => x.transform.parent == null && !x.scene.IsValid() && (x.name.IndexOf("Barrel", StringComparison.OrdinalIgnoreCase) >= 0 || x.name.IndexOf("Crate", StringComparison.OrdinalIgnoreCase) >= 0)).Take(40))
+                                    log.AppendLine("PREFAB " + g.name);
+                                break;
+                            }
+                        case "spawnobj":
+                            {
+                                // spawnobj <원형 이름> x y z [yaw] : 원형을 뗏목 기준 자리에 멈춘 채로 꺼냄 / spawnobj clear : 지움. rec의 아이템 자리에 @shot 을 쓰면 이 물건 기준으로 찍음 (README 그림 촬영용, 2026-12-15)
+                                if (a[1] == "clear") { foreach (var o in RmfShotObj.All) if (o != null) Object.Destroy(o); RmfShotObj.All.Clear(); log.AppendLine("SPAWNOBJ 지움"); break; }
+                                var ciO = System.Globalization.CultureInfo.InvariantCulture; var pvO = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                                var src = Resources.FindObjectsOfTypeAll<GameObject>().Where(x => x.transform.parent == null && !x.scene.IsValid() && x.name == a[1]).FirstOrDefault()
+                                    ?? Resources.FindObjectsOfTypeAll<GameObject>().Where(x => x.transform.parent == null && !x.scene.IsValid() && x.name.IndexOf(a[1], StringComparison.OrdinalIgnoreCase) >= 0).FirstOrDefault();
+                                if (src == null) { log.AppendLine("SPAWNOBJ 없음 " + a[1]); break; }
+                                var go = Object.Instantiate(src); go.name = "RMF_ShotObj_" + src.name;
+                                foreach (var mb in go.GetComponentsInChildren<MonoBehaviour>(true)) mb.enabled = false;
+                                foreach (var rb in go.GetComponentsInChildren<Rigidbody>(true)) { rb.isKinematic = true; rb.useGravity = false; }
+                                go.transform.SetParent(pvO, false);
+                                go.transform.localPosition = new Vector3(float.Parse(a[2], ciO), float.Parse(a[3], ciO), float.Parse(a[4], ciO));
+                                go.transform.localRotation = Quaternion.Euler(0, a.Length > 5 ? float.Parse(a[5], ciO) : 0f, 0);
+                                go.SetActive(true);
+                                RmfShotObj.All.Add(go); RmfShotObj.Last = go.transform;
+                                var rnO = go.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled).ToArray();
+                                var bO = rnO.Length > 0 ? rnO[0].bounds : new Bounds(go.transform.position, Vector3.zero); foreach (var r in rnO) bO.Encapsulate(r.bounds);
+                                log.AppendLine("SPAWNOBJ " + src.name + " 그림 " + rnO.Length + " 크기=" + bO.size.ToString("F2") + " 위치=" + pvO.InverseTransformPoint(go.transform.position).ToString("F2"));
+                                break;
+                            }                        case "settime":
                             {
                                 // settime <0~24> : 하늘 시간 바꾸기(소개 사진 촬영용, 2026-12-15)
                                 var sky = Object.FindObjectOfType<UnityEngine.AzureSky.AzureSkyController>();
@@ -10912,6 +11010,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             }
             Graphics.DrawTexture(new Rect((d.x - TX) * K, (d.y - TY) * K, d.width * K, d.height * K), t, uv, 0, 0, 0, 0, new Color(c.r * 0.5f, c.g * 0.5f, c.b * 0.5f, c.a * 0.5f));
         }
+        // 2026-12-15: 영어 화면은 영어 도장(NOVICE·SKILLED·MASTER)
+        static string StampN(int lv) { return "stamp_m" + lv + (Main.IsKorean ? "" : "_en"); }
         static void Img(string n, float cx, float cy, float w, float h) { Q(T(n), new Rect(cx - w / 2f, cy - h / 2f, w, h), UV1, Color.white); }
         static void ImgTL(string n, float x, float y, float w, float h) { Q(T(n), new Rect(x, y, w, h), UV1, Color.white); }
         static void Spr(Sprite s, float cx, float cy, float size, Color c)
@@ -11508,7 +11608,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 bool known = PreviewAll || Dex.IsCollected(id); var sp = ItemSprite(id);
                 if (!known) { Spr(sp, cx, cy + 5f, 58f, new Color(0f, 0f, 0f, 0.30f)); Txt("?", cx, cy + 5f, 28f, C(70, 60, 50, 200), 0.5f); Txt("???", cx, cy - 36f, 13f, INK, 0.5f); }
                 else { Spr(sp, cx, cy + 5f, 62f, Color.white); string nm = L(d.ko, d.en); float fs = nm.Length > 7 ? 11.5f : 13.5f; Txt(nm, cx, cy - 36f, Fit(nm, fs, CW - 12f, 9f), INK, 0.5f); }
-                int c; Dex.Cooked.TryGetValue(id, out c); int st = Dex.Stars(c); if (st > 0) Img("stamp_m" + st, cx + 32f, cy + 32f, 32f, 32f);
+                int c; Dex.Cooked.TryGetValue(id, out c); int st = Dex.Stars(c); if (st > 0) Img(StampN(st), cx + 32f, cy + 32f, 32f, 32f);
                 Img(Fav.Contains(id) ? "cb_star_on" : "cb_star_off", x + 15f, y + CH - 15f, 20.4f, 20.4f);
             }
             clip = new Rect(-100000f, -100000f, 200000f, 200000f);
@@ -11571,7 +11671,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             Txt(L("만든 횟수: ", "Cooked: ") + n, 1153f, 676f, 21f, INK, 0f);
             string nx = n <= 0 ? L("초보까지 1번", "Novice in 1") : n < 3 ? L("숙련까지 " + (3 - n) + "번", "Skilled in " + (3 - n)) : n < 10 ? L("명인까지 " + (10 - n) + "번", "Master in " + (10 - n)) : L("최고 단계", "Top grade");
             Txt(nx, 1372f, 677f, 15f, SUB, 1f);
-            if (g > 0) Img("stamp_m" + g, 1466f, 680f, 92f, 92f);
+            if (g > 0) Img(StampN(g), 1466f, 680f, 92f, 92f);
         }
         class IngRow { public Sprite sp; public string name; }
         static void DrawIngredients(DishDef d)
@@ -11662,7 +11762,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     if (ln.StartsWith("#"))
                     {
                         var p = ln.Split('|'); int lv = p[0][1] - '0'; Color sc = lv == 1 ? C(62, 128, 58) : lv == 2 ? C(48, 88, 160) : C(160, 110, 28);
-                        Img("stamp_m" + lv, LX + 10f, yy + 1f, 20f, 20f);
+                        Img(StampN(lv), LX + 10f, yy + 1f, 20f, 20f);
                         Txt(p[1], LX + 58f, yy, FPX, INK, 1f, true); Txt(p[2], LX + 66f, yy, FPX, sc, 0f, true); Txt(p[3], LX + 66f + TxtW(p[2], FPX) + 8f, yy, FPX, SUB, 0f, true);
                         yy += LH; continue;
                     }
@@ -11735,7 +11835,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                         if (ln.StartsWith("#"))
                         {
                             var p = ln.Split('|'); int lv = p[0][1] - '0'; Color sc = lv == 1 ? C(62, 128, 58) : lv == 2 ? C(48, 88, 160) : C(160, 110, 28);
-                            Img("stamp_m" + lv, LX + 10f, yy, 20f, 20f);
+                            Img(StampN(lv), LX + 10f, yy, 20f, 20f);
                             Txt(p[1], LX + 58f, yy, FPX, INK, 1f, true); Txt(p[2], LX + 66f, yy, FPX, sc, 0f, true); Txt(p[3], LX + 66f + TxtW(p[2], FPX) + 8f, yy, FPX, SUB, 0f, true);
                             yy += LH; continue;
                         }
@@ -12669,6 +12769,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
         // 풍작 표시: 흰 반짝임(+1), 금빛 반짝임(+2). 원래 게임 입자 재질을 빌려 씀
         static Material sparkMat;
+        public static string LastDim = "";
         public static void Sparkle(Plant p, int bonus)
         {
             var old = p.transform.Find("RMF_Sparkle"); if (old != null) Object.Destroy(old.gameObject);
@@ -12678,27 +12779,61 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 var pr = Resources.FindObjectsOfTypeAll<ParticleSystemRenderer>().FirstOrDefault(r => r != null && r.sharedMaterial != null && r.sharedMaterial.shader != null && r.sharedMaterial.shader.name.IndexOf("Particle", StringComparison.OrdinalIgnoreCase) >= 0 && r.sharedMaterial.mainTexture != null && r.sharedMaterial.name.IndexOf("Smoke", StringComparison.OrdinalIgnoreCase) < 0);
                 if (pr == null) return;
                 sparkMat = new Material(pr.sharedMaterial) { name = "RMF_Sparkle" };
+                // 2026-12-15: 빌린 재질 무늬(물 튀김 등)가 흐려 거의 안 보였음 -> 직접 만든 반짝이 점(가운데 밝고 네 갈래 빛) 무늬로 바꿈
+                sparkMat.mainTexture = SparkTex(); sparkMat.renderQueue = 3100;
                 RaftMoreFoods.Main.created.Add(sparkMat);
             }
             var go = new GameObject("RMF_Sparkle");
             go.transform.SetParent(p.transform, false);
             // 키 큰 작물(사탕수수 등)은 잎 사이에 묻혀 안 보여서 작물 높이의 60% 쯤에 띄움
-            float ph = 0.4f; try { Bounds pb = new Bounds(p.transform.position, Vector3.zero); foreach (var r in p.GetComponentsInChildren<Renderer>()) if (!(r is ParticleSystemRenderer)) pb.Encapsulate(r.bounds); ph = Mathf.Clamp(pb.max.y - p.transform.position.y, 0.3f, 2f); } catch { }
-            go.transform.localPosition = new Vector3(0, Mathf.Max(0.25f, ph * 0.6f), 0);
+            float ph = 0.4f, pw = 0.15f; try { Bounds pb = new Bounds(p.transform.position, Vector3.zero); foreach (var r in p.GetComponentsInChildren<Renderer>()) if (!(r is ParticleSystemRenderer) && r.enabled && r.gameObject.activeInHierarchy) pb.Encapsulate(r.bounds); ph = Mathf.Clamp(pb.max.y - p.transform.position.y, 0.25f, 2f); pw = Mathf.Max(Mathf.Abs(pb.max.x - p.transform.position.x), Mathf.Abs(pb.min.x - p.transform.position.x), Mathf.Abs(pb.max.z - p.transform.position.z), Mathf.Abs(pb.min.z - p.transform.position.z)); } catch { }
+            // 2026-12-15 사용자 지적: 너무 높이 올라감 -> 작물 몸통 가운데쯤에서, 거의 떠오르지 않게
+            go.transform.localPosition = new Vector3(0, Mathf.Max(0.12f, ph * 0.8f), 0); LastDim = "ph=" + ph.ToString("F2") + " pw=" + pw.ToString("F2");
             var ps = go.AddComponent<ParticleSystem>();
             ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-            var main = ps.main; main.loop = true; main.startLifetime = 1.2f; main.startSpeed = 0.08f; main.startSize = 0.045f; main.maxParticles = 30; main.simulationSpace = ParticleSystemSimulationSpace.World;
-            main.startColor = bonus >= 2 ? new Color(1f, 0.82f, 0.25f, 0.9f) : new Color(1f, 1f, 1f, 0.8f);
-            main.gravityModifier = -0.02f;
-            var em = ps.emission; em.rateOverTime = bonus >= 2 ? 11f : 7f;
-            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; sh.radius = Mathf.Clamp(ph * 0.35f, 0.2f, 0.4f);
+            var main = ps.main;
+            main.loop = true;
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.9f, 1.4f);
+            main.startSpeed = new ParticleSystem.MinMaxCurve(0.01f, 0.04f);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.08f, 0.13f); // 4.5cm는 2m 밖에서 몇 픽셀이라 안 보였음
+            main.maxParticles = 40;
+            main.gravityModifier = 0f;
+            // 세계 기준이면 배가 움직일 때 입자가 남아 꼬리처럼 흩날려 어느 작물인지 헷갈림(사용자 지적) -> 작물 기준
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            // 기본값(자동)은 화면 밖이면 멈추고, 입자가 없는 채 만들어지면 볼 때까지 시작도 안 함 -> 늘 움직임
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+            // 풍작(+1)은 흰색이 밝은 바다·하늘에서 묻혀서 살짝 푸른 은빛, 대풍작(+2)은 금빛
+            // 2026-12-15 사용자 지적: 금빛만 보임 -> 은빛도 같은 양, 더 밝고 푸른 은빛. 높이는 작물 몸통 안(납작한 구)
+            main.startColor = bonus >= 2 ? new Color(1f, 0.80f, 0.20f, 1f) : new Color(0.70f, 0.90f, 1f, 1f);
+            var em = ps.emission; em.rateOverTime = 10f;
+            var sh = ps.shape; sh.shapeType = ParticleSystemShapeType.Sphere; // 작물 안쪽에서 나오면 잎에 가려 안 보임 -> 작물 겉면 둘레(구 표면)에서만, 세로는 납작하게(위로 높이 안 뜸)
+            sh.radius = Mathf.Clamp(pw * 0.55f + 0.03f, 0.12f, 0.2f); // 넓으면 옆 작물까지 넘어가 어느 작물인지 헷갈림(밭 칸 간격 약 0.3m) sh.radiusThickness = 0f; sh.scale = new Vector3(1f, 0.7f, 1f);
             var col = ps.colorOverLifetime; col.enabled = true;
             var gr = new Gradient(); gr.SetKeys(new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(Color.white, 1f) }, new[] { new GradientAlphaKey(0f, 0f), new GradientAlphaKey(1f, 0.3f), new GradientAlphaKey(0f, 1f) });
             col.color = gr;
             var rend = go.GetComponent<ParticleSystemRenderer>(); rend.sharedMaterial = sparkMat;
-            ps.Play();
+            // 만들자마자 1초 치를 미리 돌려 입자를 채움(빈 채로 화면 밖에서 시작하면 볼 때까지 안 생겼음)
+            ps.Simulate(1f, true, true); ps.Play();
         }
-        public static string Label(int b) { return b >= 2 ? RaftMoreFoods.Main.Lang("대풍작! +2", "Bumper crop! +2") : RaftMoreFoods.Main.Lang("풍작! +1", "Good harvest! +1"); }
+        static Texture2D sparkTex;
+    static Texture2D SparkTex()
+    {
+        if (sparkTex != null) return sparkTex;
+        int n = 64; sparkTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { name = "RMF_SparkTex", wrapMode = TextureWrapMode.Clamp };
+        var px = new Color[n * n]; float c = (n - 1) / 2f;
+        for (int y = 0; y < n; y++) for (int x = 0; x < n; x++)
+        {
+            float dx = (x - c) / c, dy = (y - c) / c, r = Mathf.Sqrt(dx * dx + dy * dy);
+            float core = Mathf.Clamp01(1f - r * 2.2f); core *= core;
+            float glow = Mathf.Clamp01(1f - r) * 0.35f;
+            float ray = Mathf.Max(Mathf.Clamp01(1f - Mathf.Abs(dx) * 14f) * Mathf.Clamp01(1f - Mathf.Abs(dy)), Mathf.Clamp01(1f - Mathf.Abs(dy) * 14f) * Mathf.Clamp01(1f - Mathf.Abs(dx))) * 0.8f;
+            float a = Mathf.Clamp01(core + glow * glow + ray);
+            px[y * n + x] = new Color(1f, 1f, 1f, a);
+        }
+        sparkTex.SetPixels(px); sparkTex.Apply(); RaftMoreFoods.Main.created.Add(sparkTex);
+        return sparkTex;
+    }
+    public static string Label(int b) { return b >= 2 ? RaftMoreFoods.Main.Lang("대풍작! +2", "Bumper crop! +2") : RaftMoreFoods.Main.Lang("풍작! +1", "Good harvest! +1"); }
     }
 
     // 0.8: 밭에 심은 과일나무는 도끼질마다 5%로 과일 +1 (나무 번호+남은 도끼질 수로 만든 고정 난수)
@@ -12875,6 +13010,8 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     // 오류는 경고(LogWarning)로만 남김: 오류(LogError)로 남기면 모드 로더가 오른쪽 아래에 오류 알림을 띄움
     // 2026-12-15 사용자 지적(시험 월드 허기 게이지): 원래 게임은 저장 때 추가 허기·갈증을 '실제 값과 목표값 중 큰 쪽'으로 저장하고, 불러올 때 실제 값에만 넣음.
     // 보통 모드는 매 프레임 목표값을 실제 값에 맞추지만 크리에이티브(무적) 모드는 그 처리를 아예 하지 않아, 노란 추가 막대만 틀 없이 계속 남았음 -> 크리에이티브일 때만 1초마다 둘을 큰 쪽으로 맞춤
+    public static class RmfShotObj { public static List<GameObject> All = new List<GameObject>(); public static Transform Last; }
+
     public static class CreativeStatSync
     {
         static float next;
@@ -12930,6 +13067,48 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             }
             Debug.Log("[RMF] REC 끝 " + name0 + " " + n + "장");
             Destroy(tx); Destroy(rt); Destroy(gameObject);
+        }
+    }
+
+    public static class SparkDbg
+    {
+        // 입자들의 실제(세계) 위치 평균이 반짝임 중심에서 얼마나 떨어졌는지(m). 작물 기준이면 옮긴 뒤에도 작아야 함
+        public static string Dist(ParticleSystem sp)
+        {
+            var arr = new ParticleSystem.Particle[sp.main.maxParticles]; int n = sp.GetParticles(arr); if (n == 0) return "-";
+            Vector3 s = Vector3.zero; bool loc = sp.main.simulationSpace == ParticleSystemSimulationSpace.Local;
+            for (int i = 0; i < n; i++) s += loc ? sp.transform.TransformPoint(arr[i].position) : arr[i].position;
+            return (s / n - sp.transform.position).magnitude.ToString("F2") + "m";
+        }
+    }
+    // 개발 촬영: 실제 화면(UI 포함) 일부를 연속 저장(recscr 명령)
+    public class RmfScreenRec : MonoBehaviour
+    {
+        string nm; float secs; int fps, x, y, w, h;
+        public void Begin(string n, float s, int f, int x0, int y0, int w0, int h0) { nm = n; secs = s; fps = Mathf.Clamp(f, 1, 30); x = x0; y = y0; w = w0; h = h0; DontDestroyOnLoad(gameObject); StartCoroutine(Run()); }
+        System.Collections.IEnumerator Run()
+        {
+            var dir = System.IO.Path.Combine(RmfDevCmd.ShotDir, "rec", nm); try { if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true); } catch { } System.IO.Directory.CreateDirectory(dir);
+            int n = Mathf.RoundToInt(secs * fps); float step = 1f / fps, next = Time.realtimeSinceStartup;
+            for (int i = 0; i < n; i++)
+            {
+                while (Time.realtimeSinceStartup < next) yield return null;
+                next += step;
+                yield return new WaitForEndOfFrame();
+                Texture2D full = null, cut = null;
+                try
+                {
+                    full = ScreenCapture.CaptureScreenshotAsTexture();
+                    int cw = Mathf.Min(w, full.width - x), ch = Mathf.Min(h, full.height - y);
+                    cut = new Texture2D(cw, ch, TextureFormat.RGB24, false);
+                    cut.SetPixels(full.GetPixels(x, full.height - y - ch, cw, ch)); cut.Apply();
+                    System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "f" + (i + 1).ToString("0000") + ".png"), cut.EncodeToPNG());
+                }
+                catch (Exception e) { Debug.LogWarning("[RMF] RECSCR 실패: " + e.Message); i = n; }
+                finally { if (full != null) Destroy(full); if (cut != null) Destroy(cut); }
+            }
+            Debug.Log("[RMF] RECSCR 끝 " + nm);
+            Destroy(gameObject);
         }
     }
 
