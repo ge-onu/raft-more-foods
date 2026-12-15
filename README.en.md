@@ -4,9 +4,27 @@
 
 A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigger. It adds 57 dishes, mostly Korean home cooking, and new ingredients that you grow on your farm, catch in a fish trap and collect in a cookbook. It runs on the **Raft Mod Loader (RML)**.
 
-![Dishes](docs/showcase.png)
+<a href="https://ge-onu.github.io/raft-more-foods/slides/?lang=en"><img src="docs/pamphlet/pamphlet_en.gif" width="800" alt="The 10-page pamphlet turning every 3 seconds: cover, dishes, ingredients, farming, fish trap, seagull trap, electric pot, cookbook, Raft More Batteries, install"></a>
 
-> **Status: 0.12.3.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
+**[Flip through the pamphlet as slides](https://ge-onu.github.io/raft-more-foods/slides/?lang=en)** (arrow buttons, keyboard ← →, swipe, English/한국어)
+
+<details>
+<summary>Show all 10 pamphlet pages</summary>
+
+<img src="docs/pamphlet/en/01_cover.webp" width="800" alt="Page 1: Cover">
+<img src="docs/pamphlet/en/02_dishes.webp" width="800" alt="Page 2: Dishes">
+<img src="docs/pamphlet/en/03_ingredients.webp" width="800" alt="Page 3: Ingredients">
+<img src="docs/pamphlet/en/04_farming.webp" width="800" alt="Page 4: Farming">
+<img src="docs/pamphlet/en/05_trap.webp" width="800" alt="Page 5: Fish trap">
+<img src="docs/pamphlet/en/06_gulltrap.webp" width="800" alt="Page 6: Seagull trap">
+<img src="docs/pamphlet/en/07_epot.webp" width="800" alt="Page 7: Electric cooking pot">
+<img src="docs/pamphlet/en/08_cookbook.webp" width="800" alt="Page 8: Cookbook">
+<img src="docs/pamphlet/en/09_batteries.webp" width="800" alt="Page 9: Raft More Batteries">
+<img src="docs/pamphlet/en/10_install.webp" width="800" alt="Page 10: Install">
+
+</details>
+
+> **Status: 0.13.1.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap, the electric cooking pot and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
 
 ## What it adds
 
@@ -34,7 +52,11 @@ When playing together, **every player needs the same version** of the mod.
 > **Playing with other mods:** Raft More Foods works on its own, and farming the 7 island ingredients is built in. If a mod such as [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc) already lets you plant the same crop, that mod's crop is used and this mod does not register its own. If the host runs a mod marked "required by all players", guests must install that mod too, in the same version. Before removing such a mod, harvest the crops planted with it (they disappear from the plots once it is removed).
 
 
-> **Companion mod:** [Raft More Batteries](extras/solar-battery/README.md), by the same author, adds a Solar Battery that charges itself in daylight and an Infinite Power Battery that never runs down. Install it separately.
+## Companion mod: Raft More Batteries
+
+<img src="docs/media/orb.gif" width="480" alt="An Infinite Power Battery wired to the base of an electric cooking pot, its orb glowing and swirling">
+
+[Raft More Batteries](https://github.com/ge-onu/raft-more-batteries), by the same author, adds a Solar Battery that charges itself in daylight and an Infinite Power Battery that never runs down. Plug them into the electric cooking pot or the juicer. It is installed separately and has its own repository and releases.
 
 ## Automatic updates
 
@@ -46,6 +68,8 @@ When playing together, **every player needs the same version** of the mod.
 - The downloaded file only replaces your mod if it matches the checksum (SHA-256, `version.sha256`) published in this repository. If it does not match, or the checksum is not up yet, nothing is replaced and it checks again next time.
 
 ## Dishes
+
+![Mod dishes](docs/showcase.webp)
 
 Put the ingredients in a cooking pot or juicer. "A or B" means you can use either one, or mix them. Items with a small <img src="assets/icons/rice.png" width="20"> icon are new ingredients from this mod.
 
@@ -157,13 +181,21 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 
 ## More farming
 
-- **Good harvests:** when a crop finishes growing it may become a good harvest (+1) or bumper crop (+2), and it sparkles (white for good, gold for bumper). This also applies to the base game's crops.
+<img src="docs/media/harvest.gif" width="640" alt="Three ripe napa cabbages in a plot: normal on the left, a good harvest with a bluish silver sparkle in the middle, a bumper crop with a gold sparkle on the right">
+
+*From left: normal, good harvest (bluish silver), bumper crop (gold)*
+
+- **Good harvests:** when a crop finishes growing it may become a good harvest (+1) or bumper crop (+2), and sparkles appear around its top (bluish silver for good, gold for bumper). The sparkles are attached to the crop, so they stay on it even while the raft moves. This also applies to the base game's crops.
   - Crops with separate seeds (garlic, onion, napa cabbage, rice and so on): 1 crop, 15% good, 5% bumper. 1 to 3 seeds.
   - Crops you plant as themselves (chili, potato, beet, sugarcane and so on): 2, 8% good, 2% bumper.
   - Fruit trees planted in plots: 5% chance of 1 extra per axe hit.
 - **Plant 7 island ingredients:** hold chili, turmeric, juniper, cave mushroom, red berries, silver algae or sea vine and plant it on a crop plot. Silver algae needs water 3 times and sea vine 10 times to finish (rain counts).
 
 ## Fish trap
+
+<img src="docs/media/trap.gif" width="640" alt="A fish trap tied by a rope to a post at the raft edge hangs in the water under a buoy, is pulled up onto the deck, then goes back down">
+
+*Tied to a post and hanging in the water; open its window and it is pulled up.*
 
 - **Learn:** not known from the start. Research plank, rope, scrap and nail at the research table, then learn it there like the base game's item nets.
 - **Craft:** Crafting menu, Other tab, next to the item nets. Plank ×6, Rope ×4, Scrap ×2, Nail ×4
@@ -182,6 +214,10 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 
 ## Seagull trap
 
+<img src="docs/media/gulltrap.gif" width="640" alt="A seagull flies in, lands on the perch of the blue seagull trap, walks inside and the door shuts">
+
+*A seagull flies to the baited trap, walks in, and the door shuts.*
+
 - **Learn:** not known from the start. Research bird nest, plank, nail, rope and scrap at the research table, then learn it there.
 - **Craft:** Crafting menu, Other tab, in the same row as the bird nest. Bird nest ×1, Plank ×4, Nail ×6, Rope ×3, Scrap ×2
 - **Place:** on the raft like a bird nest. The blue house has a perch in front and a door that slides up and down.
@@ -189,6 +225,11 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 - **Priority:** while a trap holds bait, seagulls go to it before crop plots, scarecrows and bird nests. Seagulls heading for or pecking crops turn to the trap. While the door is shut after a catch (with bait left), they leave crops alone and wait. A trap with no bait or no room is ignored and seagulls behave as in the base game.
 - **Good to know:** seagulls stay away while someone is within about 2.5 m. Handy for collecting drumstick bait for the fish trap.
 
+## Cookbook and mastery
+
+<img src="docs/media/cookbook_en.gif" width="640" alt="The cookbook screen showing Spicy Fish Stew with a Novice stamp, Bibimbap with a Master stamp, Kimchi Stew with a Skilled stamp and Tuna Gimbap with a Novice stamp">
+
+*Cook the same dish 1, 3 and 10 times for Novice, Skilled and Master stamps.*
 
 - In the notebook (T), open **Cookbook** to browse the 57 mod dishes by All, Meals and Drinks, with ingredients and cook counts. The Mod guide tab explains this mod.
 - Cooking a dish once adds it to the cookbook. Collect 33%, 66% and 100% to receive the **Chef Hat Trophy**, the **Apron Trophy** and the **Legendary Fishing Rod** (fishes like a metal rod and never wears out).
@@ -198,13 +239,21 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 
 ## Electric cooking pot
 
+<img src="docs/media/epot_cook.gif" width="640" alt="Two potatoes and two beets on the electric cooking pot table go into the pot when cooking starts, the lid closes and it steams. A battery is plugged in at the front">
+
+*Fill the 4 slots and start cooking: the lid closes and it bubbles away, powered by the battery at the front instead of firewood.*
+
 - **Learn:** not known from the start. Research Plank, Plastic, Metal Ingot, Bolt, Vine Goo and Circuit Board at the research table.
 - **Craft:** Food & Water tab, right after the juicer. Plank ×6, Plastic ×6, Metal Ingot ×4, Bolt ×1, Vine Goo ×4, Circuit Board ×1
 - **Use:** works like the normal cooking pot with 4 ingredient slots. Put a battery in the front instead of firewood; it uses 5 battery charge per minute while cooking. Cooks both base game and mod dishes.
 
 ## Where to find recipe papers
 
-- **47 papers for dishes without a buff** are mixed into the base game's recipe drop tables (floating barrels, islands, abandoned rafts and so on) at the same weight as the original recipes. The base game's overall chance of finding a recipe stays the same.
+<img src="docs/media/barrel.jpg" width="480" alt="A wooden barrel floating in the sea next to the raft (a base game object)">
+
+*A floating barrel. Mod recipe papers turn up wherever the base game hands out recipes, like these barrels and the crates on islands and abandoned rafts.*
+
+- **47 papers for dishes without a buff** are mixed into the base game's recipe drop tables (floating barrels, crates on islands and abandoned rafts and so on) at the same weight as the original recipes. The base game's overall chance of finding a recipe stays the same.
 - **10 papers for buff dishes** are sold at the Trading Post, like the base game's buff recipes, for the same price as the original recipes.
 
 ## Protecting your items (please read)
@@ -234,15 +283,20 @@ Item-giving test commands are developer-only and do not work in the release vers
 - `src/`: mod code (`RaftMoreFoods.cs`), descriptions (`desc.txt` Korean, `desc.en.txt` English), held-item and dish layout settings (`poses.txt`, `dishes.txt`), `modinfo.json`
 - `assets/icons/`: inventory icons (`<id>.png`) and recipe paper icons (`recipe_<id>.png`)
 - `assets/models/`: 3D models (GLB) for ingredients, dishes and crops
-- `assets/planned/`: icons and 3D models for the dishes, ingredients, fish trap and rewards added in 0.8 to 0.11. The seagull trap 3D parts are made from the game's bird nest model, so they ship only in the release file, not in this repo.
+- `assets/planned/`: icons and 3D models for the dishes, ingredients, fish trap, seagull trap, electric cooking pot and rewards added from 0.8 on. The seagull trap 3D parts are made from the game's bird nest model, so they ship only in the release file, not in this repo.
 - `tools/build.ps1`: builds the `.rmod` file (`pwsh tools/build.ps1` -> `dist/RaftMoreFoods.rmod`)
-- `docs/`: design notes and the showcase image
+- `docs/`: design notes, feature images (`docs/media/`), the pamphlet (`docs/pamphlet/`) and the slide viewer (`docs/slides/`)
 - The source of truth for dish stats and ingredients is `Data` in `src/RaftMoreFoods.cs`. `spec.json` is an early design note and may not match the current numbers.
 
 ## How it was made
 
-- **Design and testing:** [@ge-onu](https://github.com/ge-onu) chose the menu, ingredients, drop rules and art style, and tests in game.
-- **AI-assisted:** The code was written with an AI agent (Aside, Claude). The icons were made with AI image generation, and the 3D models with AI 3D generation tools.
+- **Design:** [@ge-onu](https://github.com/ge-onu) chose the menu, ingredients, drop rules and art style.
+- **In-game checks:** there are two kinds: things @ge-onu checked by playing, and things an AI agent checked automatically with developer test commands.
+- **Code and specs:** written by Aside (an AI agent running Anthropic's Claude models). Aside (Claude) also ran the automated in-game tests, captured the feature images and GIFs, and reviewed them.
+- **Icons:** drawn with Aside's AI image generation.
+- **3D models:** made with [Meshy](https://www.meshy.ai) (AI 3D generation). The first 8 ingredients (0.4) were tried with Stable Fast 3D on Hugging Face, but all of them were replaced by Meshy models in 0.7.1 and none remain in the mod.
+- **Pamphlet and slide viewer:** laid out by OpenAI Codex (the coding agent that comes with a ChatGPT subscription); Aside filled in the text and images.
+- **Non-AI tools:** Raft Mod Loader, Harmony (patching game functions), ffmpeg (making GIFs). Fonts: Black Han Sans (English stamps), Jua, Gaegu and Patrick Hand (pamphlet), all under the SIL Open Font License.
 - **No game files included:** This repository does not include the game's code, the game's art, or other people's mods.
 
 Raft is a game by Redbeet Interactive. This is an unofficial fan mod. License: MIT.

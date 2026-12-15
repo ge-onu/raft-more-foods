@@ -4,9 +4,27 @@
 
 뗏목 위 식탁을 넓혀 주는 Raft(Steam) 요리 모드입니다. 한식 위주 요리 57종과 새 재료를 더하고, 재료를 밭에서 기르고(농사) 바다에서 잡고(통발) 만든 요리를 요리 도감에 모을 수 있습니다. Raft Mod Loader(RML)로 실행합니다.
 
-![요리 모음](docs/showcase.png)
+<a href="https://ge-onu.github.io/raft-more-foods/slides/"><img src="docs/pamphlet/pamphlet_ko.gif" width="800" alt="소개 팜플렛 10쪽이 3초마다 넘어가는 그림: 표지, 요리, 재료, 농사, 통발, 갈매기 덫, 전기 냄비, 요리 도감, Raft More Batteries, 설치"></a>
 
-> 상태: **0.12.3**. 요리, 재료, 작물, 농사 확장, 요리 도감, 통발, 갈매기 덫, 손에 든 모습(3D 모델)까지 게임에서 확인했고, 함께 플레이할 수 있습니다. 게임 언어가 한국어면 한국어로, 그 밖의 언어면 영어로 나옵니다.
+**[팜플렛을 슬라이드로 넘겨 보기](https://ge-onu.github.io/raft-more-foods/slides/)** (화살표 단추·키보드 ← →·밀기, 한국어/English)
+
+<details>
+<summary>팜플렛 10쪽 모두 펼쳐 보기</summary>
+
+<img src="docs/pamphlet/ko/01_cover.webp" width="800" alt="1쪽 표지">
+<img src="docs/pamphlet/ko/02_dishes.webp" width="800" alt="2쪽 요리">
+<img src="docs/pamphlet/ko/03_ingredients.webp" width="800" alt="3쪽 재료">
+<img src="docs/pamphlet/ko/04_farming.webp" width="800" alt="4쪽 농사">
+<img src="docs/pamphlet/ko/05_trap.webp" width="800" alt="5쪽 통발">
+<img src="docs/pamphlet/ko/06_gulltrap.webp" width="800" alt="6쪽 갈매기 덫">
+<img src="docs/pamphlet/ko/07_epot.webp" width="800" alt="7쪽 전기 냄비">
+<img src="docs/pamphlet/ko/08_cookbook.webp" width="800" alt="8쪽 요리 도감">
+<img src="docs/pamphlet/ko/09_batteries.webp" width="800" alt="9쪽 Raft More Batteries">
+<img src="docs/pamphlet/ko/10_install.webp" width="800" alt="10쪽 설치">
+
+</details>
+
+> 상태: **0.13.1**. 요리, 재료, 작물, 농사 확장, 요리 도감, 통발, 갈매기 덫, 전기 냄비, 손에 든 모습(3D 모델)까지 게임에서 확인했고, 함께 플레이할 수 있습니다. 게임 언어가 한국어면 한국어로, 그 밖의 언어면 영어로 나옵니다.
 
 ## 추가되는 것
 
@@ -34,7 +52,11 @@
 > **다른 모드와 함께 플레이할 때:** Raft More Foods는 다른 모드 없이 혼자서도 동작하고, 섬 재료 7종 농사도 이 모드 안에 들어 있습니다. [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc)처럼 같은 작물을 심게 해 주는 모드가 켜져 있으면, 겹치는 작물은 그 모드 것을 쓰고 이 모드는 등록하지 않습니다. 호스트가 '모든 플레이어 필수' 모드를 켜 두었다면 손님도 같은 모드를 같은 버전으로 설치해야 접속할 수 있습니다. 그 모드를 빼기 전에는 그 모드로 심은 작물을 먼저 거두세요(빼면 밭에서 사라집니다).
 
 
-> **같이 쓰면 좋은 모드:** 같은 사람이 만든 [Raft More Batteries](extras/solar-battery/README.md)는 낮에 스스로 충전되는 태양광 배터리와 닳지 않는 무한 동력 배터리를 더합니다. 따로 설치합니다.
+## 같이 쓰면 좋은 모드: Raft More Batteries
+
+<img src="docs/media/orb.gif" width="480" alt="전기 냄비 받침에 전선으로 이어진 무한 동력 배터리. 가운데 구슬이 빛나며 돈다">
+
+같은 사람이 만든 [Raft More Batteries](https://github.com/ge-onu/raft-more-batteries)는 낮에 스스로 충전되는 태양광 배터리와 닳지 않는 무한 동력 배터리를 더합니다. 전기 냄비나 주서기에 꼽아 쓸 수 있고, 따로 설치합니다(레포와 릴리스도 따로 있습니다).
 
 ## 자동 업데이트
 
@@ -46,6 +68,8 @@
 - 받은 파일은 레포에 함께 올린 확인값(SHA-256, `version.sha256`)과 맞을 때만 바꿉니다. 맞지 않거나 확인값이 아직 없으면 바꾸지 않고 다음 실행 때 다시 확인합니다.
 
 ## 요리 목록
+
+![모드 요리 모음](docs/showcase.webp)
 
 냄비나 주서기에 재료를 넣으면 만들어집니다. "A 또는 B"는 둘 중 아무거나 섞어서 넣어도 됩니다. <img src="assets/icons/rice.png" width="20"> 그림이 붙은 것은 이 모드의 새 재료입니다.
 
@@ -66,24 +90,24 @@
 | <img src="assets/icons/mackerelset.png" width="48"> | **고등어 구이 정식** | 고등어 ×2, 감자 ×1, 은빛 해조류 ×1 | 50 | 5 | 55 |  |
 | <img src="assets/icons/tilapiajjim.png" width="48"> | **틸라피아 버섯찜** | 틸라피아 ×2, 동굴 버섯 ×1, 주니퍼 ×1 | 45 | 10 | 50 |  |
 | <img src="assets/icons/sharkjeongol.png" width="48"> | **상어 전골** | 상어고기 ×1, 동굴 버섯 ×1, 우유 ×1, 감자 ×1 | 50 | 10 | 60 |  |
-| <img src="assets/icons/sharkfin.png" width="48"> | **상어 지느러미 수프** | 상어고기 ×1, 은빛 해조류 ×1, 동굴 버섯 ×1, 달걀 ×1 | 35 | 10 | 50 | 하트 25 추가 (시간 제한 없음) |
+| <img src="assets/icons/sharkfin.png" width="48"> | **상어 지느러미 수프** | 상어고기 ×1, 은빛 해조류 ×1, 동굴 버섯 ×1, 계란 ×1 | 35 | 10 | 50 | 하트 25 추가 (시간 제한 없음) |
 | <img src="assets/icons/bokjiri.png" width="48"> | **복어 지리** | 독복어 머리 ×1, 은빛 해조류 ×1, 주니퍼 ×1, 감자 ×1 | 35 | 30 | 60 |  |
 | <img src="assets/icons/jangjorim.png" width="48"> | **장조림** | 고기 ×1, 비트 ×2, 꿀 ×1 | 45 | 0 | 70 |  |
 | <img src="assets/icons/skewer.png" width="48"> | **파인애플 고기꼬치** | 고기 ×1, 파인애플 ×1, 고추 ×1 | 40 | 15 | 45 |  |
 | <img src="assets/icons/mushroomsoup.png" width="48"> | **버섯 크림수프** | 동굴 버섯 ×2, 우유 ×1, 감자 ×1 | 40 | 15 | 45 |  |
-| <img src="assets/icons/gratin.png" width="48"> | **감자 그라탕** | 감자 ×2, 우유 ×1, 달걀 ×1 | 40 | 5 | 45 |  |
-| <img src="assets/icons/gyeranjjim.png" width="48"> | **계란찜** | 달걀 ×2, 우유 ×1 | 35 | 10 | 40 |  |
-| <img src="assets/icons/fishomelette.png" width="48"> | **생선 오믈렛** | 청어 또는 병어 ×1, 달걀 ×2, 고추 ×1 | 40 | 0 | 55 |  |
-| <img src="assets/icons/pancake.png" width="48"> | **바나나 팬케이크** | 바나나 ×1, 달걀 ×2, 우유 ×1 | 45 | 0 | 55 |  |
+| <img src="assets/icons/gratin.png" width="48"> | **감자 그라탕** | 감자 ×2, 우유 ×1, 계란 ×1 | 40 | 5 | 45 |  |
+| <img src="assets/icons/gyeranjjim.png" width="48"> | **계란찜** | 계란 ×2, 우유 ×1 | 35 | 10 | 40 |  |
+| <img src="assets/icons/fishomelette.png" width="48"> | **생선 오믈렛** | 청어 또는 병어 ×1, 계란 ×2, 고추 ×1 | 40 | 0 | 55 |  |
+| <img src="assets/icons/pancake.png" width="48"> | **바나나 팬케이크** | 바나나 ×1, 계란 ×2, 우유 ×1 | 45 | 0 | 55 |  |
 | <img src="assets/icons/compote.png" width="48"> | **꿀 과일 조림** | 딸기 ×2, 망고 ×1, 꿀 ×1 | 35 | 20 | 55 |  |
 | <img src="assets/icons/ojingeobokkeum.png" width="48"> | **오징어볶음** | <img src="assets/icons/squid.png" width="20"> 오징어 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 45 | 0 | 55 |  |
-| <img src="assets/icons/pajeon.png" width="48"> | **해물파전** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, 달걀 ×1 | 55 | 0 | 65 |  |
+| <img src="assets/icons/pajeon.png" width="48"> | **해물파전** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, 계란 ×1 | 55 | 0 | 65 |  |
 | <img src="assets/icons/sukhoe.png" width="48"> | **문어숙회** | <img src="assets/icons/octopus.png" width="20"> 문어 ×1, 고추 ×1 | 40 | 5 | 50 | 헤엄 25% 빨라짐 (10분) |
-| <img src="assets/icons/kimbap.png" width="48"> | **참치김밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/laver.png" width="20"> 김 ×1, <img src="assets/icons/tuna.png" width="20"> 참치 ×1, 달걀 ×1 | 60 | 0 | 75 |  |
+| <img src="assets/icons/kimbap.png" width="48"> | **참치김밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/laver.png" width="20"> 김 ×1, <img src="assets/icons/tuna.png" width="20"> 참치 ×1, 계란 ×1 | 60 | 0 | 75 |  |
 | <img src="assets/icons/jumeokbap.png" width="48"> | **주먹밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/laver.png" width="20"> 김 ×1, 연어 또는 고등어 ×1 | 40 | 0 | 50 |  |
 | <img src="assets/icons/kimchijjigae.png" width="48"> | **김치찌개** | <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 고기 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 45 | 5 | 50 | 달리기 25% 빨라짐 (10분) |
 | <img src="assets/icons/sujebi.png" width="48"> | **수제비** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 감자 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 40 | 15 | 45 |  |
-| <img src="assets/icons/friedrice.png" width="48"> | **새우 볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, 달걀 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 55 | 0 | 60 |  |
+| <img src="assets/icons/friedrice.png" width="48"> | **새우 볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, 계란 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 55 | 0 | 60 |  |
 | <img src="assets/icons/garlicshrimp.png" width="48"> | **마늘 버터 새우구이** | <img src="assets/icons/shrimp.png" width="20"> 새우 ×2, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, 우유 ×1 | 45 | 5 | 55 |  |
 | <img src="assets/icons/tunasteak.png" width="48"> | **참치 스테이크** | <img src="assets/icons/tuna.png" width="20"> 참치 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, 감자 ×1 | 50 | 5 | 55 | 숨 오래 참기 (10분) |
 
@@ -103,23 +127,23 @@
 
 | 그림 | 요리 | 재료 | 배고픔 | 목마름 | 추가 배고픔 | 효과 |
 |:-:|---|---|:-:|:-:|:-:|---|
-| <img src="assets/planned/icons/bibimbap.png" width="48"> | **비빔밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 달걀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고기 또는 닭다리 ×1 | 55 | 10 | 65 |  |
-| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 달걀 ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/bibimbap.png" width="48"> | **비빔밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 계란 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고기 또는 닭다리 ×1 | 55 | 10 | 65 |  |
+| <img src="assets/planned/icons/kimchifriedrice.png" width="48"> | **김치볶음밥** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, 고추 ×1, 계란 ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/bulgogi.png" width="48"> | **불고기** | 고기 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 65 |  |
 | <img src="assets/planned/icons/jeyuk.png" width="48"> | **제육볶음** | 고기 ×1, 고추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/mandu.png" width="48"> | **만두** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 고기 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 50 | 0 | 55 |  |
 | <img src="assets/planned/icons/kalguksu.png" width="48"> | **해물칼국수** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1 | 50 | 20 | 55 |  |
 | <img src="assets/planned/icons/yeonpotang.png" width="48"> | **연포탕** | <img src="assets/icons/octopus.png" width="20"> 문어 ×1, <img src="assets/icons/garlic.png" width="20"> 마늘 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1 | 45 | 25 | 55 |  |
-| <img src="assets/planned/icons/shrimptempura.png" width="48"> | **새우튀김** | <img src="assets/icons/shrimp.png" width="20"> 새우 ×2, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 달걀 ×1 | 50 | 0 | 55 |  |
+| <img src="assets/planned/icons/shrimptempura.png" width="48"> | **새우튀김** | <img src="assets/icons/shrimp.png" width="20"> 새우 ×2, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1 | 50 | 0 | 55 |  |
 | <img src="assets/planned/icons/paella.png" width="48"> | **해물 파에야** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, <img src="assets/icons/shrimp.png" width="20"> 새우 ×1, <img src="assets/icons/squid.png" width="20"> 오징어 ×1, 강황 ×1 | 60 | 0 | 70 |  |
 | <img src="assets/planned/icons/borscht.png" width="48"> | **보르시** | 비트 ×2, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/icons/onion.png" width="20"> 양파 ×1 | 40 | 25 | 45 |  |
 | <img src="assets/planned/icons/fishandchips.png" width="48"> | **피시 앤 칩스** | 청어, 병어, 고등어 또는 틸라피아 ×1, 감자 ×1, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1 | 50 | 0 | 55 |  |
-| <img src="assets/planned/icons/creampasta.png" width="48"> | **크림 파스타** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 달걀 ×1, 우유 ×1, 고기 ×1 | 55 | 0 | 60 |  |
+| <img src="assets/planned/icons/creampasta.png" width="48"> | **크림 파스타** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1, 우유 ×1, 고기 ×1 | 55 | 0 | 60 |  |
 | <img src="assets/planned/icons/porkribs.png" width="48"> | **바비큐 폭립** | 고기 ×1, 고추 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 60 | 0 | 65 |  |
 | <img src="assets/planned/icons/tangsuyuk.png" width="48"> | **탕수육** | 고기 ×1, <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 파인애플 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 55 | 5 | 60 |  |
 | <img src="assets/planned/icons/tteokbokki.png" width="48"> | **떡볶이** | <img src="assets/icons/rice.png" width="20"> 쌀 ×1, 고추 ×1, <img src="assets/icons/cabbage.png" width="20"> 배추 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 50 | 10 | 55 |  |
-| <img src="assets/planned/icons/pudding.png" width="48"> | **푸딩** | 달걀 ×1, 우유 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 35 | 10 | 45 |  |
-| <img src="assets/planned/icons/strawberrycake.png" width="48"> | **딸기 케이크** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 달걀 ×1, 딸기 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 40 | 5 | 50 |  |
+| <img src="assets/planned/icons/pudding.png" width="48"> | **푸딩** | 계란 ×1, 우유 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 35 | 10 | 45 |  |
+| <img src="assets/planned/icons/strawberrycake.png" width="48"> | **딸기 케이크** | <img src="assets/icons/flour.png" width="20"> 밀가루 ×1, 계란 ×1, 딸기 ×1, <img src="assets/planned/icons/sugar.png" width="20"> 설탕 ×1 | 40 | 5 | 50 |  |
 
 ## 새 재료와 씨앗
 
@@ -157,13 +181,21 @@
 
 ## 농사 확장
 
-- **풍작:** 작물이 다 자라는 순간 풍작(+1)이나 대풍작(+2)이 정해지고, 작물 주변이 반짝입니다(풍작은 흰색, 대풍작은 금색). 원래 게임 작물에도 적용됩니다.
+<img src="docs/media/harvest.gif" width="640" alt="밭에 다 자란 배추 세 포기. 왼쪽은 보통, 가운데는 푸른 은빛으로 반짝이는 풍작, 오른쪽은 금빛으로 반짝이는 대풍작">
+
+*왼쪽부터 보통, 풍작(푸른 은빛), 대풍작(금빛)*
+
+- **풍작:** 작물이 다 자라는 순간 풍작(+1)이나 대풍작(+2)이 정해지고, 작물 머리 둘레가 반짝입니다(풍작은 푸른 은빛, 대풍작은 금빛). 반짝임은 작물에 붙어 있어서 뗏목이 움직여도 그 작물 자리에서 반짝입니다. 원래 게임 작물에도 적용됩니다.
   - 씨앗이 따로 있는 작물(마늘, 양파, 배추, 벼 등): 작물 1개, 15% 풍작, 5% 대풍작. 씨앗은 1~3개.
   - 작물 자체를 심는 작물(고추, 감자, 비트, 사탕수수 등): 2개, 8% 풍작, 2% 대풍작.
   - 밭에 심은 과일나무: 도끼질마다 5%로 1개 더.
 - **섬 재료 7종 심기:** 고추, 강황, 주니퍼, 동굴 버섯, 빨간 베리, 은빛 해조류, 바다덩굴을 손에 들고 밭에 심습니다. 은빛 해조류는 물을 3번, 바다덩굴은 10번 줘야 다 자랍니다(비가 오면 자동).
 
 ## 통발
+
+<img src="docs/media/trap.gif" width="640" alt="뗏목 가장자리 말뚝에 줄로 묶여 부표 아래 물속에 매달린 통발이 갑판 위로 끌어올려졌다가 다시 물속으로 내려가는 모습">
+
+*말뚝에 묶여 물속에 매달려 있다가, 창을 열면 끌어올려집니다.*
 
 - **배우기:** 처음부터 알고 있지 않습니다. 연구대에서 판자, 밧줄, 고철, 못을 연구하면 원래 게임의 포획 그물처럼 연구대에서 배울 수 있습니다.
 - **만들기:** 제작 메뉴의 기타 탭, 포획 그물 옆. 판자 ×6, 밧줄 ×4, 고철 ×2, 못 ×4
@@ -182,6 +214,10 @@
 
 ## 갈매기 덫
 
+<img src="docs/media/gulltrap.gif" width="640" alt="갈매기가 날아와 파란 갈매기 덫 발판에 내려앉고 안으로 들어간 뒤 문이 닫히는 모습">
+
+*미끼를 넣어 둔 덫에 갈매기가 날아와 들어가고 문이 닫힙니다.*
+
 - **배우기:** 처음부터 알고 있지 않습니다. 연구대에서 새 둥지, 판자, 못, 밧줄, 고철을 연구하면 배울 수 있습니다.
 - **만들기:** 제작 메뉴의 기타 탭, 새 둥지와 같은 줄. 새 둥지 ×1, 판자 ×4, 못 ×6, 밧줄 ×3, 고철 ×2
 - **놓기:** 새 둥지처럼 뗏목 위에 놓습니다. 파란 집 앞에 발판과 위아래로 여닫히는 문이 있습니다.
@@ -189,6 +225,11 @@
 - **우선순위:** 미끼가 든 덫이 있으면 갈매기는 밭, 허수아비, 새 둥지보다 덫으로 먼저 옵니다. 밭으로 가던 갈매기나 작물을 쪼던 갈매기도 덫으로 돌아옵니다. 덫이 갈매기를 잡고 문이 닫힌 동안(미끼가 남아 있으면)에도 갈매기는 밭을 건드리지 않고 기다립니다. 미끼가 없거나 가득 찬 덫에는 갈매기가 들어가지 않고 원래 게임대로 움직입니다.
 - **알아 둘 점:** 덫 가까이(약 2.5m)에 사람이 있으면 갈매기가 오지 않습니다. 통발 미끼(생 새 다리)를 모으는 데 씁니다.
 
+## 요리 도감과 숙련도
+
+<img src="docs/media/cookbook.gif" width="640" alt="요리 도감 화면. 매운탕 1번 초보, 비빔밥 10번 명인, 김치찌개 3번 숙련, 참치김밥 1번 초보 도장이 차례로 나온다">
+
+*같은 요리를 1번, 3번, 10번 만들면 초보, 숙련, 명인 도장이 찍힙니다.*
 
 - 수첩(T)에서 **요리 도감**을 누르면 모드 요리 57종을 모든 요리, 식사, 음료로 나눠 보고, 재료와 만든 횟수를 확인할 수 있습니다. 모드 설명 탭에는 이 모드 안내가 있습니다.
 - 요리를 1번 만들면 도감에 등록됩니다. 33%, 66%, 100%를 모으면 **요리사 모자 트로피**, **앞치마 트로피**, **전설의 낚싯대**(금속 낚싯대처럼 낚이고 닳지 않음)를 받습니다.
@@ -198,11 +239,19 @@
 
 ## 전기 냄비
 
+<img src="docs/media/epot_cook.gif" width="640" alt="전기 냄비 조리대에 감자 2개와 비트 2개를 올리고 조리를 시작하자 재료가 냄비로 들어가고 뚜껑이 닫힌 뒤 김이 나며 끓는 모습. 앞쪽에 배터리가 꽂혀 있다">
+
+*재료 4칸을 채우고 조리를 시작하면 뚜껑이 닫히고 보글보글 끓습니다. 장작 대신 앞쪽 배터리를 씁니다.*
+
 - **배우기:** 처음부터 알고 있지 않습니다. 연구대에서 판자, 플라스틱, 금속주괴, 볼트, 덩굴 끈적이, 회로 기판을 연구하면 배울 수 있습니다.
 - **만들기:** 제작 메뉴의 음식·물 탭, 주서기 바로 뒤. 판자 ×6, 플라스틱 ×6, 금속주괴 ×4, 볼트 ×1, 덩굴 끈적이 ×4, 회로 기판 ×1
 - **쓰기:** 원래 냄비와 똑같이 재료 4칸에 재료를 넣고 조리합니다. 장작 대신 앞쪽에 배터리를 넣고, 요리하는 동안 배터리를 1분에 5씩 씁니다. 원래 냄비 요리와 모드 요리를 모두 만들 수 있습니다.
 
 ## 레시피 종이 얻는 곳
+
+<img src="docs/media/barrel.jpg" width="480" alt="뗏목 옆 바다에 떠 있는 나무통(원래 게임 물건)">
+
+*바다에 떠다니는 나무통. 섬과 버려진 뗏목의 상자처럼 원래 게임에서 레시피가 나오는 곳에서 모드 레시피 종이도 나옵니다.*
 
 - **효과 없는 요리 47장**: 원래 게임에서 레시피가 나오는 드롭 표(떠다니는 나무통, 섬, 버려진 뗏목 상자 등)에 원래 레시피와 같은 비율로 섞여 나옵니다. 원래 게임에서 '레시피가 나올 확률' 자체는 그대로입니다.
 - **효과 요리 10장**: 원래 게임처럼 교역소(Trading Post)에서 팝니다. 값은 원래 게임 레시피와 같습니다.
@@ -234,15 +283,20 @@
 - `src/`: 모드 코드(`RaftMoreFoods.cs`), 설명 파일(`desc.txt` 한국어, `desc.en.txt` 영어), 손에 든 모습과 요리 배치 설정(`poses.txt`, `dishes.txt`), `modinfo.json`
 - `assets/icons/`: 가방 아이콘(`<id>.png`)과 레시피 종이 아이콘(`recipe_<id>.png`)
 - `assets/models/`: 재료, 요리, 작물 3D 모델(GLB)
-- `assets/planned/`: 0.8~0.11에 더한 요리, 재료, 통발, 보상의 아이콘과 3D 모델. 갈매기 덫 3D 조각은 게임의 새 둥지 모델에서 만든 것이라 레포에 넣지 않고 릴리스 파일에만 들어 있습니다.
+- `assets/planned/`: 0.8 이후에 더한 요리, 재료, 통발, 갈매기 덫, 전기 냄비, 보상의 아이콘과 3D 모델. 갈매기 덫 3D 조각은 게임의 새 둥지 모델에서 만든 것이라 레포에 넣지 않고 릴리스 파일에만 들어 있습니다.
 - `tools/build.ps1`: `.rmod` 파일 만들기 (`pwsh tools/build.ps1` -> `dist/RaftMoreFoods.rmod`)
-- `docs/`: 설계 메모와 소개 그림
+- `docs/`: 설계 메모, 소개 그림(`docs/media/`), 팜플렛(`docs/pamphlet/`), 슬라이드 보기 페이지(`docs/slides/`)
 - 요리 수치와 재료의 기준은 `src/RaftMoreFoods.cs`의 `Data`입니다. `spec.json`은 초기 설계 메모라 지금 수치와 다를 수 있습니다.
 
 ## 만든 방식
 
-- **메뉴, 재료, 드롭 방식, 그림체:** 이건우([@ge-onu](https://github.com/ge-onu))가 정하고 게임에서 확인했습니다.
-- **코드, 사양 정리, 아이콘:** AI 에이전트(Aside, Claude)가 만들었습니다. 아이콘은 AI 이미지 생성으로 그렸고, 3D 모델은 AI 3D 생성 도구로 만들었습니다.
+- **기획:** 메뉴, 재료, 드롭 방식, 그림체는 이건우([@ge-onu](https://github.com/ge-onu))가 정했습니다.
+- **게임 안 확인:** 두 가지가 있습니다. 이건우가 직접 플레이하며 확인한 것과, AI 에이전트가 개발용 시험 명령으로 자동 확인한 것입니다.
+- **코드와 사양 정리:** Aside(AI 에이전트, Anthropic Claude 모델)가 코드를 쓰고 사양을 정리했습니다. 게임 안 자동 시험과 소개 사진·GIF 촬영, 그림 검토도 Aside(Claude)가 했습니다.
+- **아이콘:** Aside의 AI 이미지 생성으로 그렸습니다.
+- **3D 모델:** [Meshy](https://www.meshy.ai)(AI 3D 생성)로 만들었습니다. 초기 재료 8종(0.4)은 Hugging Face의 Stable Fast 3D로 시험했지만 0.7.1에서 모두 Meshy 모델로 바꿔, 지금 모드에는 남아 있지 않습니다.
+- **팜플렛과 슬라이드 보기 화면:** OpenAI Codex(ChatGPT 구독으로 쓰는 코딩 에이전트)가 화면을 만들고 Aside가 내용과 사진을 넣었습니다.
+- **AI가 아닌 도구:** Raft Mod Loader(모드 실행), Harmony(게임 함수 고치기), ffmpeg(GIF 만들기). 글꼴은 Black Han Sans(영어 도장), Jua·Gaegu·Patrick Hand(팜플렛)이고 모두 SIL Open Font License입니다.
 - **원본 자료를 넣지 않음:** 게임 원본 코드, 원본 이미지, 다른 사람이 만든 모드는 이 레포에 넣지 않습니다.
 
 Raft는 Redbeet Interactive의 게임입니다. 이 모드는 공식 모드가 아닙니다. 라이선스: MIT.
