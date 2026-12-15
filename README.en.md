@@ -41,6 +41,7 @@ When playing together, **every player needs the same version** of the mod.
 - If there is a new one, a download notice with progress (%) appears at the bottom right, and the mod file in your `mods` folder is replaced with the new version.
 - The new version is **applied the next time you start the game**. Everyone playing together should restart too, so the versions match.
 - If the download fails, you get a notice and it tries again the next time you start the game.
+- If the two players have different versions, the mod loader blocks the connection with "Missing mods!". After an update, both players should restart the game.
 - The downloaded file only replaces your mod if it matches the checksum (SHA-256, `version.sha256`) published in this repository. If it does not match, or the checksum is not up yet, nothing is replaced and it checks again next time.
 
 ## Dishes

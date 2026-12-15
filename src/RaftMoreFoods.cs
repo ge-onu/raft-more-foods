@@ -584,7 +584,50 @@ namespace RaftMoreFoods
             created.Clear();
             Mastery.Clear();
             newItems.Clear(); newRecipes.Clear(); recipePapers.Clear(); heldSpecs.Clear(); crops.Clear(); neededIngredients.Clear(); sprites.Clear();
+            // 2026-12-15 메뉴에서 내렸다 다시 올리는 시험: 지워진 메시·그림을 기억한 저장소 때문에 다시 올릴 때 통발·갈매기 덫·작물 모양이 실패했고, 모델 몇 개와 부품이 남았음
+            try { DestroyLeftovers(); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 남은 물체 정리 실패: " + e.Message); }
+            try { ClearUnityCaches(); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 저장소 비우기 실패: " + e.Message); }
             Log("Raft More Foods 내려놓기 완료");
+        }
+
+        // 이 모드가 만든 물체(RMF로 시작하는 이름)와 이 모드의 부품을 지움. 모드 로더는 월드 안에서 내리기를 막으므로 메인 메뉴에서만 불림
+        void DestroyLeftovers()
+        {
+            var asm = typeof(Main).Assembly;
+            foreach (var g in Resources.FindObjectsOfTypeAll<GameObject>())
+                if (g != null && g != gameObject && g.scene.IsValid() && g.name.StartsWith("RMF") && g.name != "RMF_TestCycler" && (g.transform.parent == null || !g.transform.parent.name.StartsWith("RMF"))) Destroy(g);
+            foreach (var c in Resources.FindObjectsOfTypeAll<MonoBehaviour>())
+                if (c != null && c != this && c.gameObject.scene.IsValid() && c.GetType().Assembly == asm && !(c is RmfCycler) && c.gameObject != gameObject) Destroy(c);
+        }
+        // 모드 로더는 다시 올릴 때 같은 코드를 다시 쓰므로 static 저장소가 남음 -> 게임 물체(메시·그림·아이템 등)를 담은 저장소는 비우고, 게임 물체 static 칸은 null로
+        static bool HoldsUnity(Type x, int depth = 0)
+        {
+            if (x == null || depth > 3) return false;
+            if (typeof(Object).IsAssignableFrom(x) || x.Name == "GlbModel") return true; // GlbModel은 Models 안의 숨은 클래스
+            if (x.IsArray) return HoldsUnity(x.GetElementType(), depth + 1);
+            return x.IsGenericType && x.GetGenericArguments().Any(y => HoldsUnity(y, depth + 1));
+        }
+        static void ClearUnityCaches()
+        {
+            int n = 0; var bf = System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.DeclaredOnly;
+            foreach (var t in typeof(Main).Assembly.GetTypes())
+            {
+                if (t.IsGenericTypeDefinition) continue;
+                foreach (var f in t.GetFields(bf))
+                {
+                    if (f.IsLiteral) continue;
+                    try
+                    {
+                        var ft = f.FieldType;
+                        if (typeof(Object).IsAssignableFrom(ft)) { if (!f.IsInitOnly && f.GetValue(null) != null) { f.SetValue(null, null); n++; } continue; }
+                        if (!ft.IsGenericType || !HoldsUnity(ft)) continue;
+                        var v = f.GetValue(null); var m = ft.GetMethod("Clear", Type.EmptyTypes);
+                        if (v != null && m != null) { m.Invoke(v, null); n++; }
+                    }
+                    catch { }
+                }
+            }
+            Debug.Log("[RaftMoreFoods] 내려놓기: 게임 물체 저장소 " + n + "개 비움");
         }
 
         // ---------------- 공통 도구 ----------------
@@ -2421,6 +2464,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public override void Event_ReturnToMainMenu() { Dex.SaveNow(); }
         public override void WorldEvent_WorldLoaded()
         {
+            RmfGullTrap.NextAttract = -1f; // 2026-12-15: 월드를 바꾸면 갈매기 부르기 시각을 새로 정함(앞 월드 시각이 남아 바로 부르던 것)
             try { BackupWorld(true); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 월드 백업 실패: " + e.Message); }
             try { if (Data.Retired.Count > 0) StartCoroutine(RetireLater()); } catch (Exception e) { RmfSafe.Report("RetireLater", e); } // 없앤 아이템이 있을 때만(지금은 비어 있음)
         }
@@ -4401,7 +4445,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     return r;
                 };
                 // 노드 변환(회전·크기)을 찾아 적용
-                Matrix4x4 nodeM = Matrix4x4.identity;
+                Matrix4x4 nodeM = Matrix4x4.identity; Quaternion nodeR = Quaternion.identity; Vector3 nodeS = Vector3.one;
                 var nodes = G(json, "nodes") as List<object>;
                 if (nodes != null)
                     foreach (var nd in nodes)
@@ -4411,7 +4455,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             var T = t != null ? new Vector3(F(G(t, 0)), F(G(t, 1)), F(G(t, 2))) : Vector3.zero;
                             var R = r != null ? new Quaternion(F(G(r, 0)), F(G(r, 1)), F(G(r, 2)), F(G(r, 3))) : Quaternion.identity;
                             var S = sc != null ? new Vector3(F(G(sc, 0)), F(G(sc, 1)), F(G(sc, 2))) : Vector3.one;
-                            nodeM = Matrix4x4.TRS(T, R, S);
+                            nodeM = Matrix4x4.TRS(T, R, S); nodeR = R; nodeS = S;
                             break;
                         }
                 var verts = new List<Vector3>(); var norms = new List<Vector3>(); var uvs = new List<Vector2>(); var tris = new List<int>();
@@ -4428,7 +4472,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     {
                         var p = nodeM.MultiplyPoint3x4(new Vector3(P[i * 3], P[i * 3 + 1], P[i * 3 + 2]));
                         verts.Add(new Vector3(-p.x, p.y, p.z)); // glTF(오른손) -> Unity(왼손)
-                        if (N != null) { var q = nodeM.MultiplyVector(new Vector3(N[i * 3], N[i * 3 + 1], N[i * 3 + 2])).normalized; norms.Add(new Vector3(-q.x, q.y, q.z)); }
+                        if (N != null) { /* 2026-12-15: 법선은 회전 x 크기의 역수(16비트 모델은 노드 크기가 아주 작아 그대로 곱하면 0으로 정규화될 수 있었음) */ var nn = new Vector3(N[i * 3] / (nodeS.x != 0f ? nodeS.x : 1f), N[i * 3 + 1] / (nodeS.y != 0f ? nodeS.y : 1f), N[i * 3 + 2] / (nodeS.z != 0f ? nodeS.z : 1f)); var q = (nodeR * nn).normalized; norms.Add(new Vector3(-q.x, q.y, q.z)); }
                         uvs.Add(U != null ? new Vector2(U[i * 2], 1f - U[i * 2 + 1]) : Vector2.zero);
                     }
                     if (G(prim, "indices") != null)
@@ -6737,6 +6781,15 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             log.AppendLine(Main.CmdDump(a.Skip(1).ToArray()));
                             try { log.AppendLine(System.IO.File.ReadAllText(System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump", "dump.txt"))); } catch { }
                             break;
+                        case "modcycle":
+                            {
+                                // modcycle [초] : 저장하고 메인 메뉴로 나가서(월드 안에서는 모드 로더가 내리기를 막음) 이 모드를 내렸다가(남는 패치·물체 셈) 다시 올림. 개발 점검용(2026-12-15)
+                                var md = ModManagerPage.modList.FirstOrDefault(m => m != null && m.jsonmodinfo != null && m.jsonmodinfo.name == "Raft More Foods");
+                                if (md == null) { log.AppendLine("MODCYCLE 모드 목록에 없음"); break; }
+                                var cg = new GameObject("RMF_TestCycler"); Object.DontDestroyOnLoad(cg);
+                                cg.AddComponent<RmfCycler>().Begin(md, a.Length > 1 ? float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture) : 5f);
+                                log.AppendLine("MODCYCLE 시작(메뉴로 나감)"); ComponentManager<Raft_Network>.Value.LeaveGame(DisconnectReason.SelfDisconnected, SceneName.Lobby, true); break;
+                            }
                         case "savequit":
                             {
                                 // 0.7.35 개발용: 저장하고, 다음 실행 때 이 월드를 자동으로 불러오게 표시한 뒤 게임 끄기
@@ -9405,7 +9458,12 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         // 방장·손님 모두(갈매기 위치는 원래 동기화됨): 안에 들어간 갈매기가 있나 + 모양 맞춤
         // 2026-12-14 사용자 지적: 안에서 날갯짓이 벽 밖으로 보임 -> 발판에서 문까지 걸으며 몸을 줄이고, 문을 지나면 그리지 않음
         static readonly Dictionary<Seagull, RmfGullTrap> shaped = new Dictionary<Seagull, RmfGullTrap>();
-        public static void ClearStatic() { claims.Clear(); shaped.Clear(); } // 모드 내릴 때(2026-12-15)
+        public static void ClearStatic() // 모드 내릴 때(2026-12-15): 줄이거나 숨긴 갈매기를 원래대로 돌리고 비움
+        {
+            foreach (var kv in baseScale) try { if (kv.Key != null) kv.Key.transform.localScale = kv.Value; } catch { }
+            foreach (var kv in hidden) try { if (kv.Value != null) foreach (var r in kv.Value) if (r != null) r.enabled = true; } catch { }
+            claims.Clear(); shaped.Clear(); baseScale.Clear(); hidden.Clear(); NextAttract = -1f;
+        }
         bool GullInside()
         {
             if (Time.time - gullsAt > 1f) { gullsAt = Time.time; gulls = Object.FindObjectsOfType<Seagull>(); }
@@ -11693,9 +11751,9 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         {
             try { CoopGuard.Tick(); } catch (Exception e) { RmfSafe.Report("DexUI.CoopGuard", e); }
             try { Dex.Tick(); } catch (Exception e) { RmfSafe.Report("DexUI.Dex", e); }
+            try { Patch_CookingSlots.FixPending(); } catch (Exception e) { RmfSafe.Report("DexUI.Slots", e); } // 도감이 꺼져 있어도 돌게(2026-12-15)
             if (!Dex.On) { try { if (RmfCookbook.Active) RmfCookbook.Close(); } catch (Exception e) { RmfSafe.Report("DexUI.Close", e); } return; }
             try { RmfDexTab.Tick(); } catch (Exception e) { RmfSafe.Report("DexUI.TabTick", e); }
-            try { Patch_CookingSlots.FixPending(); } catch (Exception e) { RmfSafe.Report("DexUI.Slots", e); }
             try { RmfDexTab.Frame(); } catch (Exception e) { RmfSafe.Report("DexUI.TabFrame", e); }
             try { HiddenFx.Tick(); if (RAPI.GetLocalPlayer() == null && (HiddenFx.VarietyActive || HiddenFx.FeastOn)) HiddenFx.Reset(); } catch (Exception e) { RmfSafe.Report("DexUI.HiddenFx", e); }
             try { RmfCookbook.Tick(); } catch (Exception e) { RmfSafe.Report("DexUI.Book", e); }
@@ -11954,11 +12012,18 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 try
                 {
                     var cs = Traverse.Create(en).Field("itemConnections").GetValue<ItemModelConnection[]>(); var c = cs != null ? cs.FirstOrDefault(x => x != null && x.item != null && x.item.UniqueIndex == ing.UniqueIndex) : null;
-                    if (c != null && c.model != null) { var old = c.model; var nm = Object.Instantiate(held, old.transform.parent, false); StripToLook(nm); FitLike(nm, old); nm.name = old.name; nm.SetActive(old.activeSelf); c.model = nm; Object.Destroy(old); Borrowed.Add(ing.UniqueName + "(손,나중)"); }
+                    if (c != null && c.model != null) { var old = c.model; var nm = CloneOff(held, old.transform.parent); FitLike(nm, old); nm.name = old.name; nm.SetActive(old.activeSelf); c.model = nm; Object.Destroy(old); Borrowed.Add(ing.UniqueName + "(손,나중)"); }
                 }
                 catch (Exception e) { RmfSafe.Report("Patch_CookingSlots.FixPending", e); }
                 Pending.RemoveAt(i);
             }
+        }
+        // 2026-12-15 점검: 켜진 칸 아래에 바로 복제하면 지우기 전에 부품의 Awake/OnEnable이 돌았음 -> 꺼진 임시 부모 아래에서 복제·정리하고 꺼진 채로 옮김
+        static Transform stash;
+        static GameObject CloneOff(GameObject src, Transform parent)
+        {
+            if (stash == null) { var sg = new GameObject("RMF_CloneStash"); sg.SetActive(false); Object.DontDestroyOnLoad(sg); stash = sg.transform; }
+            var go = Object.Instantiate(src, stash, false); StripToLook(go); go.SetActive(false); go.transform.SetParent(parent, false); return go;
         }
         static GameObject HeldModel(Item_Base ing)
         {
@@ -12036,7 +12101,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                     {
                         // 조리대 어디에도 모양이 없는 게임 재료(꿀단지 등): 손에 드는 모양을 빌려 감자 자리 크기·바닥에 맞춤
                         var held = HeldModel(ing);
-                        if (held != null) { Object.Destroy(model); model = Object.Instantiate(held, src.model.transform.parent, false); StripToLook(model); FitLike(model, src.model); Borrowed.Add(ing.UniqueName + "(손)"); }
+                        if (held != null) { Object.Destroy(model); model = CloneOff(held, src.model.transform.parent); FitLike(model, src.model); Borrowed.Add(ing.UniqueName + "(손)"); }
                         else Pending.Add(new KeyValuePair<ItemObjectEnabler, Item_Base>(enabler, ing)); // 플레이어가 아직 없음(불러오기 중·손님 접속) -> FixPending이 나중에 바꿈
                     }
                     model.name = "RMF_" + ing.UniqueName;
@@ -12784,6 +12849,34 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     // 자동 업데이트: 게임을 켤 때 GitHub에 올린 최신 버전을 확인하고, 새 버전이면 mods 폴더의 모드 파일을 바꿔 둠
     // (모드 로더는 모드 파일을 메모리로 읽어 두므로 켜진 상태에서도 파일을 바꿀 수 있고, 다음 실행 때 적용됨)
     // 오류는 경고(LogWarning)로만 남김: 오류(LogError)로 남기면 모드 로더가 오른쪽 아래에 오류 알림을 띄움
+    // 개발 점검: 모드 내리기 -> 남은 것 세기 -> 다시 올리기 (modcycle 명령)
+    public class RmfCycler : MonoBehaviour
+    {
+        ModData md; float wait;
+        public void Begin(ModData m, float w) { md = m; wait = w; StartCoroutine(Run()); }
+        static string Count()
+        {
+            int patches = 0; try { foreach (var m in Harmony.GetAllPatchedMethods()) { var pi = Harmony.GetPatchInfo(m); if (pi != null && pi.Owners.Contains("com.geonu.raftmorefoods")) patches++; } } catch { }
+            var objs = Resources.FindObjectsOfTypeAll<GameObject>().Where(g => g != null && g.scene.IsValid() && g.name.StartsWith("RMF") && g.name != "RMF_TestCycler").Select(g => g.name).ToList();
+            var comps = Resources.FindObjectsOfTypeAll<MonoBehaviour>().Where(c => c != null && c.GetType().Assembly == typeof(RmfCycler).Assembly && !(c is RmfCycler) && c.gameObject.scene.IsValid()).Select(c => c.GetType().Name).ToList();
+            return "패치 " + patches + " / RMF 물체 " + objs.Count + (objs.Count > 0 ? " (" + string.Join(",", objs.GroupBy(x => x).Select(gp => gp.Key + "x" + gp.Count()).Take(8)) + ")" : "") + " / 우리 컴포넌트 " + comps.Count + (comps.Count > 0 ? " (" + string.Join(",", comps.GroupBy(x => x).Select(gp => gp.Key + "x" + gp.Count()).Take(8)) + ")" : "");
+        }
+        System.Collections.IEnumerator Run()
+        {
+            float w0 = 0f; while (w0 < 60f && RAPI.GetLocalPlayer() != null) { w0 += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
+            yield return new WaitForSecondsRealtime(5f);
+            Debug.Log("[RMF] MODCYCLE 메뉴에서 내리기 전: " + Count());
+            md.modinfo.modHandler.UnloadMod(md);
+            yield return new WaitForSecondsRealtime(wait);
+            Debug.Log("[RMF] MODCYCLE 내린 뒤: " + Count() + " / 상태 " + md.modinfo.modState);
+            md.modinfo.modHandler.LoadMod(md);
+            float t = 0f; while (t < 60f && md.modinfo.modState != ModInfo.ModStateEnum.running) { t += 0.5f; yield return new WaitForSecondsRealtime(0.5f); }
+            yield return new WaitForSecondsRealtime(3f);
+            Debug.Log("[RMF] MODCYCLE 다시 올린 뒤: " + Count() + " / 상태 " + md.modinfo.modState);
+            Destroy(gameObject);
+        }
+    }
+
     public static class AutoUpdate
     {
         public const string VersionUrl = "https://raw.githubusercontent.com/ge-onu/raft-more-foods/main/version.txt";
@@ -12792,6 +12885,11 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         public const string HashUrl = "https://raw.githubusercontent.com/ge-onu/raft-more-foods/main/version.sha256";
         public static string FileUrlFor(string version) { return "https://github.com/ge-onu/raft-more-foods/releases/download/v" + version + "/RaftMoreFoods.rmod"; }
         public static string Status = "";
+        // 개발 PC 전용 시험: RMF_dev/update_base.txt 에 주소(예: http://127.0.0.1:8765)가 있으면 그곳의 version.txt·version.sha256·RaftMoreFoods.rmod 를 씀
+        static string DevBase() { try { if (!Main.DevMode) return null; var f = System.IO.Path.Combine(Main.DevDir, "update_base.txt"); return System.IO.File.Exists(f) ? System.IO.File.ReadAllText(f).Trim().TrimEnd('/') : null; } catch { return null; } }
+        static string VUrl() { var b = DevBase(); return b != null ? b + "/version.txt" : VersionUrl; }
+        static string HUrl() { var b = DevBase(); return b != null ? b + "/version.sha256" : HashUrl; }
+        static string FUrl(string v) { var b = DevBase(); return b != null ? b + "/RaftMoreFoods.rmod" : FileUrlFor(v); }
 
         static bool Newer(string local, string remote)
         {
@@ -12813,7 +12911,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         {
             yield return new WaitForSecondsRealtime(4f);
             string remote = null;
-            using (var req = UnityEngine.Networking.UnityWebRequest.Get(VersionUrl + "?t=" + DateTime.UtcNow.Ticks))
+            using (var req = UnityEngine.Networking.UnityWebRequest.Get(VUrl() + "?t=" + DateTime.UtcNow.Ticks))
             {
                 req.timeout = 15;
                 yield return req.SendWebRequest();
@@ -12826,7 +12924,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             // 모드를 내려놓거나 다시 불러올 때도 닫음(OnModUnload -> AutoUpdate.CloseBusy)
             // 해시 먼저 받기("0.12.4 abcd..." 한 줄). 버전이 다르면(아직 올리는 중) 이번엔 바꾸지 않음
             string wantHash = null;
-            using (var reqH = UnityEngine.Networking.UnityWebRequest.Get(HashUrl + "?t=" + DateTime.UtcNow.Ticks))
+            using (var reqH = UnityEngine.Networking.UnityWebRequest.Get(HUrl() + "?t=" + DateTime.UtcNow.Ticks))
             {
                 reqH.timeout = 15;
                 yield return reqH.SendWebRequest();
@@ -12837,11 +12935,14 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 }
             }
             if (wantHash == null) { Status = "새 버전 " + remote + " 있음(확인용 해시가 아직 없어 기다림)"; Debug.LogWarning("[RaftMoreFoods] 업데이트: " + remote + " 해시 없음, 이번엔 받지 않음"); yield break; }
+            // 2026-12-15: 한 번 해시가 틀렸던 같은 버전·같은 해시는 다시 받지 않음(켤 때마다 89MB를 받던 것). 서버 해시가 바뀌면 다시 시도
+            string badKey = remote + " " + wantHash;
+            if (PlayerPrefs.GetString("RMF_UpdateBadHash", "") == badKey) { Status = "새 버전 " + remote + " 있음(받은 파일 확인 실패로 건너뜀)"; Debug.LogWarning("[RaftMoreFoods] 업데이트: " + remote + " 는 앞서 해시가 달라 다시 받지 않음"); yield break; }
             string busyText = Main.Lang("Raft More Foods 새 버전 " + remote + " 받는 중", "Raft More Foods: downloading " + remote);
             Busy = Notify(busyText + "...", true, 900);
             var mods = HLib.path_modsFolder;
             var tmp = System.IO.Path.Combine(mods, "RaftMoreFoods.rmod.download");
-            using (var req = new UnityEngine.Networking.UnityWebRequest(FileUrlFor(remote), "GET"))
+            using (var req = new UnityEngine.Networking.UnityWebRequest(FUrl(remote), "GET"))
             {
                 req.downloadHandler = new UnityEngine.Networking.DownloadHandlerFile(tmp) { removeFileOnAbort = true };
                 req.timeout = 600;
@@ -12862,7 +12963,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                 if (!ok) { System.IO.File.Delete(tmp); throw new Exception("받은 파일이 올바르지 않아요"); }
                 if (string.IsNullOrEmpty(wantHash)) { System.IO.File.Delete(tmp); throw new Exception("확인용 해시가 없어 바꾸지 않았어요"); }
                 string gotHash; using (var fsh = System.IO.File.OpenRead(tmp)) using (var sha = System.Security.Cryptography.SHA256.Create()) gotHash = BitConverter.ToString(sha.ComputeHash(fsh)).Replace("-", "").ToLowerInvariant();
-                if (gotHash != wantHash) { System.IO.File.Delete(tmp); Debug.LogWarning("[RaftMoreFoods] 업데이트 해시 다름: 받음 " + gotHash + " / 기대 " + wantHash); throw new Exception("받은 파일의 해시가 달라 바꾸지 않았어요"); }
+                if (gotHash != wantHash) { System.IO.File.Delete(tmp); try { PlayerPrefs.SetString("RMF_UpdateBadHash", wantHash != null ? remote + " " + wantHash : ""); PlayerPrefs.Save(); } catch { } Debug.LogWarning("[RaftMoreFoods] 업데이트 해시 다름: 받음 " + gotHash + " / 기대 " + wantHash); throw new Exception("받은 파일의 해시가 달라 바꾸지 않았어요"); }
                 var target = System.IO.Directory.GetFiles(mods, "*.rmod").FirstOrDefault(p => System.IO.Path.GetFileName(p).ToLowerInvariant().Contains("raftmorefoods")) ?? System.IO.Path.Combine(mods, "RaftMoreFoods.rmod");
                 System.IO.File.Copy(tmp, target, true);
                 System.IO.File.Delete(tmp);
