@@ -6781,6 +6781,26 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                             log.AppendLine(Main.CmdDump(a.Skip(1).ToArray()));
                             try { log.AppendLine(System.IO.File.ReadAllText(System.IO.Path.Combine(Application.persistentDataPath, "RMF_dump", "dump.txt"))); } catch { }
                             break;
+                        case "rec":
+                            {
+                                // rec 이름 아이템이름 x y z 보는x 보는y 보는z 초 [fps=15] [fov=40] [폭=960] : 그 블록 기준 카메라로 연속 촬영 -> RMF_shots/rec/이름/f0001.png (소개 GIF용, 2026-12-15)
+                                var ci9 = System.Globalization.CultureInfo.InvariantCulture;
+                                var bk9 = Object.FindObjectsOfType<Block>().Where(b => b.hasBeenPlaced && b.buildableItem != null && b.buildableItem.UniqueName == a[2]).OrderBy(b => (b.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault();
+                                if (bk9 == null) { log.AppendLine("REC 없음 " + a[2]); break; }
+                                var g9 = new GameObject("RMF_RecCam"); g9.transform.SetParent(bk9.transform, false);
+                                g9.transform.localPosition = new Vector3(float.Parse(a[3], ci9), float.Parse(a[4], ci9), float.Parse(a[5], ci9));
+                                var rc9 = g9.AddComponent<RmfRecorder>();
+                                rc9.Begin(bk9.transform, new Vector3(float.Parse(a[6], ci9), float.Parse(a[7], ci9), float.Parse(a[8], ci9)), a[1], float.Parse(a[9], ci9),
+                                    a.Length > 10 ? int.Parse(a[10]) : 15, a.Length > 11 ? float.Parse(a[11], ci9) : 40f, a.Length > 12 ? int.Parse(a[12]) : 960);
+                                log.AppendLine("REC 시작 " + a[1]); break;
+                            }
+                        case "settime":
+                            {
+                                // settime <0~24> : 하늘 시간 바꾸기(소개 사진 촬영용, 2026-12-15)
+                                var sky = Object.FindObjectOfType<UnityEngine.AzureSky.AzureSkyController>();
+                                if (sky != null) { sky.timeOfDay.GotoTime(float.Parse(a[1], System.Globalization.CultureInfo.InvariantCulture)); log.AppendLine("SETTIME " + a[1]); } else log.AppendLine("SETTIME 하늘 없음");
+                                wait = 2f; break;
+                            }
                         case "modcycle":
                             {
                                 // modcycle [초] : 저장하고 메인 메뉴로 나가서(월드 안에서는 모드 로더가 내리기를 막음) 이 모드를 내렸다가(남는 패치·물체 셈) 다시 올림. 개발 점검용(2026-12-15)
@@ -7132,7 +7152,10 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                 var ps = player.Stats;
                                 log.AppendLine("STATS 허기 " + ps.stat_hunger.Normal.Value.ToString("0.0") + "/" + ps.stat_hunger.Normal.Max + " 보너스허기 " + ps.stat_hunger.Bonus.Value.ToString("0.0") + "/" + ps.stat_hunger.Bonus.Max
                                     + " | 갈증 " + ps.stat_thirst.Normal.Value.ToString("0.0") + "/" + ps.stat_thirst.Normal.Max + " 보너스갈증 " + ps.stat_thirst.Bonus.Value.ToString("0.0") + "/" + ps.stat_thirst.Bonus.Max);
-                                if (a.Length > 1 && a[1] == "set") { float hv = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 20f; ps.stat_hunger.Normal.Value = hv; ps.stat_hunger.Bonus.Value = 0; log.AppendLine("STATS 허기를 " + hv + "로 맞춤"); }
+                                try { var hn = ps.stat_hunger; log.AppendLine("STATS2 허기목표 " + hn.Normal.statTarget.Value.ToString("0.0") + " 추가목표 " + hn.Bonus.statTarget.Value.ToString("0.0") + " 먹는중 " + (hn.normalConsumable != null && hn.normalConsumable.Consuming) + "/" + (hn.bonusConsumable != null && hn.bonusConsumable.Consuming) + " 무적 " + GameModeValueManager.IsPlayerInvurnerable + " 모드 " + GameModeValueManager.GetCurrentGameModeValue().name + " 줄어듦 " + (hn.normalConsumable != null ? hn.normalConsumable.LostPerSecond.ToString("0.000") : "-") + "/" + (hn.bonusConsumable != null ? hn.bonusConsumable.LostPerSecond.ToString("0.000") : "-") + " 자동 " + (hn.normalConsumable != null && hn.normalConsumable.autoHandle) + "/" + (hn.bonusConsumable != null && hn.bonusConsumable.autoHandle) + " 축제 " + HiddenFx.FeastOn); } catch (Exception e) { log.AppendLine("STATS2 실패 " + e.Message); }
+                            try { var pp = player.transform.position; var mc3 = Camera.main; RaycastHit rh3; bool hit3 = Physics.Raycast(pp + Vector3.up * 0.5f, Vector3.down, out rh3, 6f); var bl3 = hit3 ? rh3.collider.GetComponentInParent<Block>() : null; var pv3 = SingletonGeneric<GameManager>.Singleton.lockedPivot;
+                                log.AppendLine("STATS3 캐릭터 월드y " + pp.y.ToString("0.00") + " 뗏목기준 " + pv3.InverseTransformPoint(pp).ToString("F2") + " 카메라y " + (mc3 != null ? mc3.transform.position.y.ToString("0.00") : "-") + " 발밑 " + (hit3 ? (bl3 != null && bl3.buildableItem != null ? bl3.buildableItem.UniqueName : rh3.collider.name) + " " + rh3.distance.ToString("0.00") + "m" : "없음")); } catch (Exception e) { log.AppendLine("STATS3 실패 " + e.Message); }
+                            if (a.Length > 1 && a[1] == "set") { float hv = a.Length > 2 ? float.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture) : 20f; ps.stat_hunger.Normal.Value = hv; ps.stat_hunger.Normal.statTarget.Value = hv; ps.stat_hunger.Bonus.Value = 0; ps.stat_hunger.Bonus.statTarget.Value = 0; log.AppendLine("STATS 허기를 " + hv + "로 맞춤"); }
                                 break;
                             }
                         case "give":
@@ -11755,6 +11778,7 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
             if (!Dex.On) { try { if (RmfCookbook.Active) RmfCookbook.Close(); } catch (Exception e) { RmfSafe.Report("DexUI.Close", e); } return; }
             try { RmfDexTab.Tick(); } catch (Exception e) { RmfSafe.Report("DexUI.TabTick", e); }
             try { RmfDexTab.Frame(); } catch (Exception e) { RmfSafe.Report("DexUI.TabFrame", e); }
+            try { CreativeStatSync.Tick(); } catch (Exception e) { RmfSafe.Report("DexUI.CreativeStat", e); }
             try { HiddenFx.Tick(); if (RAPI.GetLocalPlayer() == null && (HiddenFx.VarietyActive || HiddenFx.FeastOn)) HiddenFx.Reset(); } catch (Exception e) { RmfSafe.Report("DexUI.HiddenFx", e); }
             try { RmfCookbook.Tick(); } catch (Exception e) { RmfSafe.Report("DexUI.Book", e); }
             try { if (Input.GetKeyDown(Hotkey) && (RmfCookbook.Active || CanvasHelper.ActiveMenu == MenuType.None || CanvasHelper.ActiveMenu == MenuType.Journal)) Toggle(); } catch (Exception e) { RmfSafe.Report("DexUI.Toggle", e); }
@@ -12849,6 +12873,66 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     // 자동 업데이트: 게임을 켤 때 GitHub에 올린 최신 버전을 확인하고, 새 버전이면 mods 폴더의 모드 파일을 바꿔 둠
     // (모드 로더는 모드 파일을 메모리로 읽어 두므로 켜진 상태에서도 파일을 바꿀 수 있고, 다음 실행 때 적용됨)
     // 오류는 경고(LogWarning)로만 남김: 오류(LogError)로 남기면 모드 로더가 오른쪽 아래에 오류 알림을 띄움
+    // 2026-12-15 사용자 지적(시험 월드 허기 게이지): 원래 게임은 저장 때 추가 허기·갈증을 '실제 값과 목표값 중 큰 쪽'으로 저장하고, 불러올 때 실제 값에만 넣음.
+    // 보통 모드는 매 프레임 목표값을 실제 값에 맞추지만 크리에이티브(무적) 모드는 그 처리를 아예 하지 않아, 노란 추가 막대만 틀 없이 계속 남았음 -> 크리에이티브일 때만 1초마다 둘을 큰 쪽으로 맞춤
+    public static class CreativeStatSync
+    {
+        static float next;
+        public static void Tick()
+        {
+            if (Time.unscaledTime < next) return; next = Time.unscaledTime + 1f;
+            if (!GameModeValueManager.IsPlayerInvurnerable) return;
+            var p = RAPI.GetLocalPlayer(); if (p == null || p.Stats == null) return;
+            Fix(p.Stats.stat_hunger); Fix(p.Stats.stat_thirst);
+        }
+        static void Fix(Stat_Bonus s)
+        {
+            if (s == null) return;
+            foreach (var t in new[] { s.Normal, s.Bonus })
+            {
+                if (t == null || t.statTarget == null) continue;
+                var c = t as Stat_Consumable; if (c != null && c.Consuming) continue;
+                if (Mathf.Abs(t.statTarget.Value - t.Value) < 0.01f) continue;
+                float v = Mathf.Max(t.Value, t.statTarget.Value); t.Value = v; t.statTarget.Value = v;
+            }
+        }
+    }
+
+    // 개발 촬영: 블록에 붙인 카메라로 일정 간격 연속 촬영(rec 명령). 뗏목이 움직여도 카메라가 블록을 따라감
+    public class RmfRecorder : MonoBehaviour
+    {
+        Transform target; Vector3 look; string name0; float secs; int fps; float fov; int w;
+        Vector3 localPos; public void Begin(Transform t, Vector3 lookLocal, string n, float s, int f, float fv, int width) { localPos = transform.localPosition; target = t; look = lookLocal; name0 = n; secs = s; fps = Mathf.Clamp(f, 1, 30); fov = fv; w = width; StartCoroutine(Run()); }
+        // 물(UWS)·색감 효과가 본 카메라에 붙어 있어서, 본 카메라를 촬영 자리로 잠깐 옮겨 한 장 찍고 바로 되돌림(같은 프레임 안이라 화면엔 안 보임)
+        System.Collections.IEnumerator Run()
+        {
+            int h = w * 9 / 16;
+            var rt = new RenderTexture(w, h, 24) { antiAliasing = 4 }; var tx = new Texture2D(w, h, TextureFormat.RGB24, false);
+            var dir = System.IO.Path.Combine(RmfDevCmd.ShotDir, "rec", name0); try { if (System.IO.Directory.Exists(dir)) System.IO.Directory.Delete(dir, true); } catch { } System.IO.Directory.CreateDirectory(dir);
+            int n = Mathf.RoundToInt(secs * fps); float step = 1f / fps, next = Time.realtimeSinceStartup;
+            for (int i = 0; i < n && target != null; i++)
+            {
+                while (Time.realtimeSinceStartup < next) yield return null;
+                next += step;
+                yield return new WaitForEndOfFrame();
+                var mc = Camera.main; if (mc == null) continue;
+                var ct = mc.transform; var p0 = ct.position; var r0 = ct.rotation; float f0 = mc.fieldOfView; var tt0 = mc.targetTexture; int m0 = mc.cullingMask;
+                try
+                {
+                    ct.position = target.TransformPoint(localPos); ct.LookAt(target.TransformPoint(look), Vector3.up);
+                    mc.fieldOfView = fov; mc.cullingMask = m0 & ~(1 << 5); mc.targetTexture = rt; mc.Render();
+                    var pv = RenderTexture.active; RenderTexture.active = rt;
+                    tx.ReadPixels(new Rect(0, 0, w, h), 0, 0); tx.Apply(); RenderTexture.active = pv;
+                }
+                catch (Exception e) { Debug.LogWarning("[RMF] REC 실패: " + e.Message); n = i; }
+                finally { mc.targetTexture = tt0; mc.fieldOfView = f0; mc.cullingMask = m0; ct.position = p0; ct.rotation = r0; }
+                if (i < n) System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "f" + (i + 1).ToString("0000") + ".png"), tx.EncodeToPNG());
+            }
+            Debug.Log("[RMF] REC 끝 " + name0 + " " + n + "장");
+            Destroy(tx); Destroy(rt); Destroy(gameObject);
+        }
+    }
+
     // 개발 점검: 모드 내리기 -> 남은 것 세기 -> 다시 올리기 (modcycle 명령)
     public class RmfCycler : MonoBehaviour
     {
