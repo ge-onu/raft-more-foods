@@ -416,7 +416,7 @@ namespace RaftMoreFoods
         static readonly Dictionary<string, bool> featureCache = new Dictionary<string, bool>();
         // 배포된 기능(0.8 농사, 0.9 도감, 0.10 통발·설탕, 0.11 요리 17종)은 기본으로 켜짐. 점검용으로 끄려면 RMF_dev/feature_<이름>_off 파일.
         // 그 밖의 이름(mastery_off, farm08_force 등)은 RMF_dev/feature_<이름> 파일이 있을 때만 켜짐. 시작 때 한 번 확인(reload 명령으로 다시 확인)
-        public static readonly string[] Released = { "v09", "v010", "v011", "v012", "farm08" };
+        public static readonly string[] Released = { "v09", "v010", "v011", "v012", "v013", "farm08" }; // 2026-12-15 0.13.0: 전기 냄비 공개(사용자 결정)
         public static bool Feature(string name)
         {
             bool b; if (featureCache.TryGetValue(name, out b)) return b;
@@ -1311,7 +1311,7 @@ namespace RaftMoreFoods
             RAPI.RegisterItem(item);
         }
 
-        // ---------------- 0.13 전기 냄비 (개발 중: RMF_dev/feature_v013) ----------------
+        // ---------------- 0.13 전기 냄비 (0.13.0 공개, 끄기: RMF_dev/feature_v013_off) ----------------
         // 2026-12-14 사용자 요청·결정: 원래 냄비와 부피·재료 4칸·냄비(재료가 들어가고 음식이 완성되는 자리)가 똑같고 배터리 넣는 곳만 다른 전기 냄비.
         // 시안 B(냄비 아래 남색 받침, 열판, 손잡이 3개, 앞쪽 배터리), 겉은 전부 금속(물만 그대로). 배터리 분당 5, 재료 원래 냄비 + 회로판1·금속 주괴2, 연구대.
         // 원래 냄비 블록을 통째로 복제해 모양·칸·냄비는 원본 부품을 그대로 쓰고, 요리 동작만 게임의 배터리 조리대(CookingTable_Juicer, 냄비 레시피)로 바꿈

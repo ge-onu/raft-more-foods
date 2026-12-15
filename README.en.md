@@ -17,6 +17,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 - **More farming**: plant 7 island ingredients such as chili, turmeric and juniper, and crops sometimes finish as a good harvest (+1) or bumper crop (+2).
 - **Cookbook and mastery**: see collected dishes, ingredients and cook counts in the notebook (T). Fill the cookbook for rewards, and earn mastery stamps by cooking a dish again and again.
 - **Fish trap**: place it on a foundation next to the sea, add raw meat as bait, and it catches fish every 3 minutes.
+- **Electric cooking pot**: a cooking pot that runs on a battery instead of firewood. Same size and ingredient slots as the normal pot.
 - **Seagull trap**: built from a bird nest. Put rice or rice seeds in and a seagull walks inside, leaving raw drumsticks and feathers.
 - **4 grilled foods**: Grilled Squid, Grilled Shrimp, Grilled Octopus, Grilled Tuna. Put raw seafood on a grill.
 - **57 recipe papers**: one per dish. Place one on a recipe board or a wall to learn that dish.
@@ -194,6 +195,12 @@ Put the ingredients in a cooking pot or juicer. "A or B" means you can use eithe
 - **Mastery stamps:** cook the same dish 1, 3 and 10 times for Novice (cooking time -50%), Skilled (10% chance of 1 more portion) and Master (dish effects +50%). The player who starts cooking gets the count.
 - **Hidden effects:** some dishes give a hidden effect when eaten together. They are revealed in the cookbook the first time they trigger, so try to find them.
 - Cookbook and mastery progress is saved per world **on each player's PC** in `RMF_dex\<world id>.txt`, not in the world save. It is saved right away when a dish is finished, when the game saves, and when you return to the main menu. If you move a world to another PC, copy this file too to keep your progress.
+
+## Electric cooking pot
+
+- **Learn:** not known from the start. Research Plank, Plastic, Metal Ingot, Bolt, Vine Goo and Circuit Board at the research table.
+- **Craft:** Food & Water tab, right after the juicer. Plank ×6, Plastic ×6, Metal Ingot ×4, Bolt ×1, Vine Goo ×4, Circuit Board ×1
+- **Use:** works like the normal cooking pot with 4 ingredient slots. Put a battery in the front instead of firewood; it uses 5 battery charge per minute while cooking. Cooks both base game and mod dishes.
 
 ## Where to find recipe papers
 
