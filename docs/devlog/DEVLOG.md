@@ -1180,3 +1180,6 @@ RMF 개발 중 개발자가 따로 요청한 배터리 모드(Raft More Batterie
 | `img/22_goldenmilk_cup_steps.jpg` | 26 | 17 |
 | `img/27_goldenmilk_body_grip_zoom.jpg` | 27 | 17 |
 | `img/28_goldenmilk_smoothie_handle_trial.jpg` | 28 | 17 |
+| `img/29_goldenmilk_handle_position.jpg` | 29 | 17 |
+| `img/30_goldenmilk_tp_tilt.jpg` | 30 | 17 |
+| `img/31_goldenmilk_final.jpg` | 31 | 17 |
