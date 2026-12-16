@@ -1,5 +1,5 @@
 # RaftMoreFoods.rmod 만들기 (Windows PowerShell)
-# 사용: pwsh tools/build.ps1  -> dist/RaftMoreFoods.rmod
+# 사용: pwsh -ExecutionPolicy Bypass -File tools/build.ps1  -> dist/RaftMoreFoods.rmod
 $root = Split-Path $PSScriptRoot -Parent
 $b = Join-Path $root 'dist/build'; Remove-Item $b -Recurse -Force -ErrorAction SilentlyContinue; New-Item -ItemType Directory $b | Out-Null
 Copy-Item (Join-Path $root 'src/*') $b
@@ -9,6 +9,8 @@ Get-ChildItem (Join-Path $root 'assets/models/*.glb') | ForEach-Object { Copy-It
 # 0.8~0.11에 더한 요리·재료·통발·보상의 아이콘과 3D 모델
 Get-ChildItem (Join-Path $root 'assets/planned/icons/*.png') | Copy-Item -Destination $b
 Get-ChildItem (Join-Path $root 'assets/planned/models/*.glb') | ForEach-Object { Copy-Item $_.FullName (Join-Path $b ('model_' + $_.Name)) }
+# 요리 도감 화면 그림(종이 배경, 탭, 숙련도 도장, 별·칸, 글자판 cb_font.png와 글자 위치표 cb_font.txt)
+Get-ChildItem (Join-Path $root 'assets/ui/*') -Include *.png, *.txt | Copy-Item -Destination $b
 # 안 쓰는 그림은 빼기 (food_*: 모든 접시 요리가 3D 조각 배치를 씀 / tex_*: 김밥 도형에 쓰는 2장만 사용)
 Get-ChildItem (Join-Path $root 'assets/plates/*.png') | Where-Object { $_.Name -notlike 'food_*' -and ($_.Name -notlike 'tex_*' -or $_.Name -in @('tex_kimbap_top.png','tex_seaweed.png')) } | Copy-Item -Destination $b
 # 모드 안 파일 목록 (모드가 이 목록으로 파일이 있는지 확인함)

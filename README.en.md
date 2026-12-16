@@ -296,7 +296,7 @@ Item-giving test commands are developer-only and do not work in the release vers
 - **Icons:** drawn with Aside's AI image generation.
 - **3D models:** made with [Meshy](https://www.meshy.ai) (AI 3D generation). The first 8 ingredients (0.4) were tried with Stable Fast 3D on Hugging Face, but all of them were replaced by Meshy models in 0.7.1 and none remain in the mod.
 - **Pamphlet and slide viewer:** laid out by OpenAI Codex (the coding agent that comes with a ChatGPT subscription); Aside filled in the text and images.
-- **Non-AI tools:** Raft Mod Loader, Harmony (patching game functions), ffmpeg (making GIFs). Fonts: Black Han Sans (English stamps), Jua, Gaegu and Patrick Hand (pamphlet), all under the SIL Open Font License.
+- **Non-AI tools:** Raft Mod Loader, Harmony (patching game functions), ffmpeg (making GIFs). Fonts: Black Han Sans (English stamps), Jua (cookbook text, pamphlet), Caveat (the "or" in the cookbook), Gaegu and Patrick Hand (pamphlet), all under the SIL Open Font License.
 - **No game files included:** This repository does not include the game's code, the game's art, or other people's mods.
 
 Raft is a game by Redbeet Interactive. This is an unofficial fan mod. License: MIT.
