@@ -297,6 +297,7 @@
 - **3D 모델:** [Meshy](https://www.meshy.ai)(AI 3D 생성)로 만들었습니다. 초기 재료 8종(0.4)은 Hugging Face의 Stable Fast 3D로 시험했지만 0.7.1에서 모두 Meshy 모델로 바꿔, 지금 모드에는 남아 있지 않습니다.
 - **팜플렛과 슬라이드 보기 화면:** OpenAI Codex(ChatGPT 구독으로 쓰는 코딩 에이전트)가 화면을 만들고 Aside가 내용과 사진을 넣었습니다.
 - **AI가 아닌 도구:** Raft Mod Loader(모드 실행), Harmony(게임 함수 고치기), ffmpeg(GIF 만들기). 글꼴은 Black Han Sans(영어 도장), Jua·Gaegu·Patrick Hand(팜플렛)이고 모두 SIL Open Font License입니다.
+- **개발기록지:** 모드를 만들기로 한 이유부터 모든 주요 선택의 근거, 판단한 사람, 인과를 사진과 함께 [docs/devlog/DEVLOG.md](docs/devlog/DEVLOG.md)에 정리했습니다.
 - **원본 자료를 넣지 않음:** 게임 원본 코드, 원본 이미지, 다른 사람이 만든 모드는 이 레포에 넣지 않습니다.
 
 Raft는 Redbeet Interactive의 게임입니다. 이 모드는 공식 모드가 아닙니다. 라이선스: MIT.
