@@ -43,9 +43,11 @@
 
 ## 설치
 
-1. [RaftModding](https://www.raftmodding.com/loader)에서 RML 런처를 받아 한 번 실행합니다.
-2. [Releases](https://github.com/ge-onu/raft-more-foods/releases/latest)에서 `RaftMoreFoods.rmod`를 받아 Raft 설치 폴더의 `mods` 폴더에 넣습니다.
-3. 런처의 Play로 게임을 켭니다.
+1. [RaftModding](https://www.raftmodding.com/loader)에서 RML 런처(`RMLLauncher.exe`)를 받아 실행합니다. 약관에 동의하면 필요한 파일을 알아서 받으니 끝날 때까지 기다립니다.
+2. [`RaftMoreFoods.rmod` 바로 받기](https://github.com/ge-onu/raft-more-foods/releases/latest/download/RaftMoreFoods.rmod)를 눌러 모드 파일을 받습니다.
+3. 받은 파일을 Raft 설치 폴더의 `mods` 폴더에 넣습니다. 런처나 게임 안 모드 메뉴의 폴더 아이콘을 누르면 이 폴더가 열립니다. (Steam에서 Raft 오른쪽 클릭 > 관리 > 로컬 파일 보기로도 찾을 수 있습니다.)
+4. **Steam이 아니라 런처의 Play**로 게임을 켭니다. Steam에서 켜면 모드가 불러와지지 않습니다.
+5. 메인 메뉴에 뜬 모드 메뉴(안 보이면 F9)에서 **Mod Manager**를 열고, Raft More Foods 줄의 플러그 버튼을 눌러 상태를 **RUNNING**으로 바꿉니다. (i) 버튼에서 **Load this mod at startup**에 체크해 두면 다음부터는 켤 때마다 자동으로 켜집니다. 월드를 열기 전에 켜 주세요.
 
 함께 플레이할 때는 **모든 플레이어가 같은 버전을 설치**해야 합니다.
 

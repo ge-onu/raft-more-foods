@@ -43,9 +43,11 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 
 ## Install
 
-1. Install the [Raft Mod Loader](https://www.raftmodding.com/loader) and launch it once.
-2. Download `RaftMoreFoods.rmod` from [Releases](https://github.com/ge-onu/raft-more-foods/releases/latest) and put it in the `mods` folder inside your Raft install folder.
-3. Start the game with **Play** in the launcher.
+1. Download the RML launcher (`RMLLauncher.exe`) from [RaftModding](https://www.raftmodding.com/loader) and run it. Accept the terms and wait while it downloads what it needs.
+2. [Download `RaftMoreFoods.rmod`](https://github.com/ge-onu/raft-more-foods/releases/latest/download/RaftMoreFoods.rmod).
+3. Put the file in the `mods` folder inside your Raft install folder. The folder icon in the launcher or in the in-game mod menu opens it for you. (You can also find it in Steam: right-click Raft > Manage > Browse local files.)
+4. Start the game with **Play in the launcher, not from Steam**. Starting from Steam doesn't load mods.
+5. On the main menu, open **Mod Manager** in the mod menu (press F9 if you don't see it) and click the plug button on the Raft More Foods row so it says **RUNNING**. Click the (i) button and tick **Load this mod at startup** so it turns on by itself next time. Do this before you open a world.
 
 When playing together, **every player needs the same version** of the mod.
 
