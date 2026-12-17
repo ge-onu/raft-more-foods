@@ -24,7 +24,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 
 </details>
 
-> **Status: 1.0.2.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap, the electric cooking pot and held-item looks (3D models) all work in game, and you can play together. Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
+> **Status: 1.0.2.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap, the electric cooking pot and held-item looks (3D models) all work in game, and you can play together (a few features haven't been tested on two PCs yet, see [Known issues](#known-issues)). Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
 
 ## What it adds
 
@@ -51,6 +51,16 @@ When playing together, **every player needs the same version** of the mod.
 
 > **Playing with other mods:** Raft More Foods works on its own, and farming the 7 island ingredients is built in. If a mod such as [Advanced Basic Cultivation](https://www.raftmodding.com/mods/abc) already lets you plant the same crop, that mod's crop is used and this mod does not register its own. If the host runs a mod marked "required by all players", guests must install that mod too, in the same version. Before removing such a mod, harvest the crops planted with it (they disappear from the plots once it is removed).
 
+
+## Known issues
+
+As of 1.0.2. This list gets shorter as things are fixed. If you find a problem, please report it in [Issues](https://github.com/ge-onu/raft-more-foods/issues).
+
+- **Playing together:** features added after 0.12 haven't been tested on two PCs yet: the seagull trap on a guest's screen, blocking others from picking up a trap while it's open, and the electric cooking pot battery. Features from before 0.12 were tested on two PCs.
+- **Other mods:** it hasn't been tested much alongside other mods. If something breaks, please say which mods you were using.
+- **Held dishes:** a few dishes may still look a little unnatural in your hands. I'm still polishing them.
+- **Looks and colors:** fried shrimp, braised catfish, rib bones, salmon steak skin, curry rice and dumplings look slightly off in shape or color.
+- **Small UI issues:** the small "or" text in the cookbook ingredient slots, the icons of 4 seeds, and the sprout color on the onion icon.
 
 ## Companion mod: Raft More Batteries
 
