@@ -483,7 +483,6 @@ namespace RaftMoreFoods
         void StartNow()
         {
             instance = this;
-            try { StartCoroutine(AutoUpdate.Run(version)); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 업데이트 확인 시작 실패: " + e.Message); }
             prefabHolder = new GameObject("RaftMoreFoods_Prefabs").transform;
             prefabHolder.gameObject.SetActive(false);
             DontDestroyOnLoad(prefabHolder.gameObject);
@@ -565,7 +564,6 @@ namespace RaftMoreFoods
 
         public void OnModUnload()
         {
-            AutoUpdate.CloseBusy();
             try { Dex.SaveNow(); RmfCookbook.Unhook(); RmfGullTrap.ClearStatic(); } catch (Exception e) { Debug.LogWarning("[RaftMoreFoods] 내려놓기 정리 실패: " + e.Message); }
             harmony?.UnpatchAll(harmony.Id);
             Patch_CookingRecipes.Remove();
@@ -7354,14 +7352,6 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
                                 log.AppendLine("FOOD " + nm0 + " h=" + c0.HungerYield + " bh=" + c0.BonusHungerYield + " t=" + c0.ThirstYield + " ox=" + c0.OxygenYield + " desc=" + it0.settings_Inventory.Description);
                             }
                             break;
-                        case "selfupdate":
-                            // 자동 업데이트 시험: 내 버전을 a[1](기본 0.0.1)로 보고 최신 버전을 받아 봄
-                            Main.instance.StartCoroutine(AutoUpdate.Run(a.Length > 1 ? a[1] : "0.0.1"));
-                            log.AppendLine("SELFUPDATE 시작");
-                            break;
-                        case "updatestatus":
-                            log.AppendLine("UPDATE " + AutoUpdate.Status);
-                            break;
                         case "revive":
                             log.AppendLine("REVIVE " + Main.Revive());
                             break;
@@ -13005,9 +12995,6 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
     }
 
 
-    // 자동 업데이트: 게임을 켤 때 GitHub에 올린 최신 버전을 확인하고, 새 버전이면 mods 폴더의 모드 파일을 바꿔 둠
-    // (모드 로더는 모드 파일을 메모리로 읽어 두므로 켜진 상태에서도 파일을 바꿀 수 있고, 다음 실행 때 적용됨)
-    // 오류는 경고(LogWarning)로만 남김: 오류(LogError)로 남기면 모드 로더가 오른쪽 아래에 오류 알림을 띄움
     // 2026-12-15 사용자 지적(시험 월드 허기 게이지): 원래 게임은 저장 때 추가 허기·갈증을 '실제 값과 목표값 중 큰 쪽'으로 저장하고, 불러올 때 실제 값에만 넣음.
     // 보통 모드는 매 프레임 목표값을 실제 값에 맞추지만 크리에이티브(무적) 모드는 그 처리를 아예 하지 않아, 노란 추가 막대만 틀 없이 계속 남았음 -> 크리에이티브일 때만 1초마다 둘을 큰 쪽으로 맞춤
     public static class RmfShotObj { public static List<GameObject> All = new List<GameObject>(); public static Transform Last; }
@@ -13140,102 +13127,4 @@ crystalMesh = new Mesh { name = "RMF_CrystalMesh" }; crystalMesh.SetVertices(vv)
         }
     }
 
-    public static class AutoUpdate
-    {
-        public const string VersionUrl = "https://raw.githubusercontent.com/ge-onu/raft-more-foods/main/version.txt";
-        // 0.7.34: "latest"가 아니라 version.txt 에 적힌 버전의 릴리스 파일을 받음 (version.txt 와 릴리스가 어긋나도 옛 파일을 새 버전으로 착각하지 않음)
-        // 2026-12-15 점검: 받은 파일을 검사 없이 덮어쓰던 것 -> 레포의 version.sha256("버전 해시")과 맞을 때만 바꿈. 없거나 다르면 바꾸지 않고 알림
-        public const string HashUrl = "https://raw.githubusercontent.com/ge-onu/raft-more-foods/main/version.sha256";
-        public static string FileUrlFor(string version) { return "https://github.com/ge-onu/raft-more-foods/releases/download/v" + version + "/RaftMoreFoods.rmod"; }
-        public static string Status = "";
-        // 개발 PC 전용 시험: RMF_dev/update_base.txt 에 주소(예: http://127.0.0.1:8765)가 있으면 그곳의 version.txt·version.sha256·RaftMoreFoods.rmod 를 씀
-        static string DevBase() { try { if (!Main.DevMode) return null; var f = System.IO.Path.Combine(Main.DevDir, "update_base.txt"); return System.IO.File.Exists(f) ? System.IO.File.ReadAllText(f).Trim().TrimEnd('/') : null; } catch { return null; } }
-        static string VUrl() { var b = DevBase(); return b != null ? b + "/version.txt" : VersionUrl; }
-        static string HUrl() { var b = DevBase(); return b != null ? b + "/version.sha256" : HashUrl; }
-        static string FUrl(string v) { var b = DevBase(); return b != null ? b + "/RaftMoreFoods.rmod" : FileUrlFor(v); }
-
-        static bool Newer(string local, string remote)
-        {
-            try { return new Version(remote.Trim()) > new Version(local.Trim()); } catch { return false; }
-        }
-
-        static HNotification Notify(string text, bool spinning = false, int close = 12)
-        {
-            HNotification n = null;
-            try { if (HNotify.instance != null) n = HNotify.instance.AddNotification(spinning ? HNotify.NotificationType.spinning : HNotify.NotificationType.normal, text, close); } catch { }
-            Debug.Log("[RaftMoreFoods] " + text);
-            return n;
-        }
-        static void CloseNote(HNotification n) { try { if (n != null) n.Close(); } catch { } }
-        static HNotification Busy;
-        public static void CloseBusy() { CloseNote(Busy); Busy = null; }
-
-        public static System.Collections.IEnumerator Run(string localVersion)
-        {
-            yield return new WaitForSecondsRealtime(4f);
-            string remote = null;
-            using (var req = UnityEngine.Networking.UnityWebRequest.Get(VUrl() + "?t=" + DateTime.UtcNow.Ticks))
-            {
-                req.timeout = 15;
-                yield return req.SendWebRequest();
-                if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { Status = "확인 실패: " + req.error; Debug.LogWarning("[RaftMoreFoods] 업데이트 확인 실패: " + req.error); yield break; }
-                remote = req.downloadHandler.text.Trim();
-            }
-            if (!Newer(localVersion, remote)) { Status = "최신 버전 (" + localVersion + ")"; Debug.Log("[RaftMoreFoods] 업데이트 확인: 최신 버전 " + localVersion + " (서버 " + remote + ")"); yield break; }
-
-            // 0.7.33: 받는 중 알림에 진행률(%)을 보여 주고, 무슨 일이 있어도 15분 뒤에는 스스로 닫힘(0으로 두면 코루틴이 멈췄을 때 영원히 돎).
-            // 모드를 내려놓거나 다시 불러올 때도 닫음(OnModUnload -> AutoUpdate.CloseBusy)
-            // 해시 먼저 받기("0.12.4 abcd..." 한 줄). 버전이 다르면(아직 올리는 중) 이번엔 바꾸지 않음
-            string wantHash = null;
-            using (var reqH = UnityEngine.Networking.UnityWebRequest.Get(HUrl() + "?t=" + DateTime.UtcNow.Ticks))
-            {
-                reqH.timeout = 15;
-                yield return reqH.SendWebRequest();
-                if (reqH.result == UnityEngine.Networking.UnityWebRequest.Result.Success)
-                {
-                    var hp = reqH.downloadHandler.text.Trim().Split(new[] { ' ', '\t', '\n', '\r' }, StringSplitOptions.RemoveEmptyEntries);
-                    if (hp.Length >= 2 && hp[0] == remote && hp[1].Length == 64) wantHash = hp[1].ToLowerInvariant();
-                }
-            }
-            if (wantHash == null) { Status = "새 버전 " + remote + " 있음(확인용 해시가 아직 없어 기다림)"; Debug.LogWarning("[RaftMoreFoods] 업데이트: " + remote + " 해시 없음, 이번엔 받지 않음"); yield break; }
-            // 2026-12-15: 한 번 해시가 틀렸던 같은 버전·같은 해시는 다시 받지 않음(켤 때마다 89MB를 받던 것). 서버 해시가 바뀌면 다시 시도
-            string badKey = remote + " " + wantHash;
-            if (PlayerPrefs.GetString("RMF_UpdateBadHash", "") == badKey) { Status = "새 버전 " + remote + " 있음(받은 파일 확인 실패로 건너뜀)"; Debug.LogWarning("[RaftMoreFoods] 업데이트: " + remote + " 는 앞서 해시가 달라 다시 받지 않음"); yield break; }
-            string busyText = Main.Lang("Raft More Foods 새 버전 " + remote + " 받는 중", "Raft More Foods: downloading " + remote);
-            Busy = Notify(busyText + "...", true, 900);
-            var mods = HLib.path_modsFolder;
-            var tmp = System.IO.Path.Combine(mods, "RaftMoreFoods.rmod.download");
-            using (var req = new UnityEngine.Networking.UnityWebRequest(FUrl(remote), "GET"))
-            {
-                req.downloadHandler = new UnityEngine.Networking.DownloadHandlerFile(tmp) { removeFileOnAbort = true };
-                req.timeout = 600;
-                var op = req.SendWebRequest();
-                while (!op.isDone)
-                {
-                    try { if (Busy != null) Busy.SetText(busyText + " " + (int)(req.downloadProgress * 100f) + "%"); } catch { }
-                    yield return new WaitForSecondsRealtime(0.5f);
-                }
-                if (req.result != UnityEngine.Networking.UnityWebRequest.Result.Success) { CloseBusy(); Status = "받기 실패: " + req.error; Debug.LogWarning("[RaftMoreFoods] 새 버전 받기 실패: " + req.error); Notify(Main.Lang("RMF 업데이트 받기 실패", "RMF update download failed")); Notify(Main.Lang("다음에 켤 때 다시 시도해요", "Will retry next launch")); yield break; }
-            }
-            CloseBusy();
-            try
-            {
-                var info = new System.IO.FileInfo(tmp);
-                bool ok = info.Exists && info.Length > 1000000;
-                if (ok) using (var fsr = System.IO.File.OpenRead(tmp)) { ok = fsr.ReadByte() == 'P' && fsr.ReadByte() == 'K'; }
-                if (!ok) { System.IO.File.Delete(tmp); throw new Exception("받은 파일이 올바르지 않아요"); }
-                if (string.IsNullOrEmpty(wantHash)) { System.IO.File.Delete(tmp); throw new Exception("확인용 해시가 없어 바꾸지 않았어요"); }
-                string gotHash; using (var fsh = System.IO.File.OpenRead(tmp)) using (var sha = System.Security.Cryptography.SHA256.Create()) gotHash = BitConverter.ToString(sha.ComputeHash(fsh)).Replace("-", "").ToLowerInvariant();
-                if (gotHash != wantHash) { System.IO.File.Delete(tmp); try { PlayerPrefs.SetString("RMF_UpdateBadHash", wantHash != null ? remote + " " + wantHash : ""); PlayerPrefs.Save(); } catch { } Debug.LogWarning("[RaftMoreFoods] 업데이트 해시 다름: 받음 " + gotHash + " / 기대 " + wantHash); throw new Exception("받은 파일의 해시가 달라 바꾸지 않았어요"); }
-                var target = System.IO.Directory.GetFiles(mods, "*.rmod").FirstOrDefault(p => System.IO.Path.GetFileName(p).ToLowerInvariant().Contains("raftmorefoods")) ?? System.IO.Path.Combine(mods, "RaftMoreFoods.rmod");
-                System.IO.File.Copy(tmp, target, true);
-                System.IO.File.Delete(tmp);
-                Status = "새 버전 " + remote + " 받음";
-                Notify(Main.Lang("RMF " + remote + " 받음", "RMF " + remote + " downloaded"), false, 30);
-                Notify(Main.Lang("게임을 다시 켜면 적용돼요", "Restart the game to apply"), false, 30);
-                Notify(Main.Lang("같이 하는 사람도 다시 켜야 해요", "Co-op partners must restart too"), false, 30);
-            }
-            catch (Exception e) { Status = "바꾸기 실패: " + e.Message; Debug.LogWarning("[RaftMoreFoods] 새 버전으로 바꾸지 못함: " + e.Message); Notify(Main.Lang("RMF 업데이트 설치 실패", "RMF update install failed"), false, 15); Notify(Main.Lang("다음에 켤 때 다시 시도해요", "Will retry next launch"), false, 15); }
-        }
-    }
 }
