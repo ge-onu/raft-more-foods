@@ -24,7 +24,7 @@ A cooking mod for **Raft** (Steam) that makes the table on your raft a lot bigge
 
 </details>
 
-> **Status: 1.0.3.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap, the electric cooking pot and held-item looks (3D models) all work in game, and you can play together (a few features haven't been tested on two PCs yet, see [Known issues](#known-issues)). Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
+> **Status: 1.0.4.** Dishes, ingredients, crops, farming, the cookbook, the fish trap, the seagull trap, the electric cooking pot and held-item looks (3D models) all work in game, and you can play together (a few features haven't been tested on two PCs yet, see [Known issues](#known-issues)). Item names and descriptions are in Korean when the game language is Korean, and in English for every other language.
 
 ## What it adds
 
@@ -56,7 +56,7 @@ When playing together, **every player needs the same version** of the mod.
 
 ## Known issues
 
-As of 1.0.3. This list gets shorter as things are fixed. If you find a problem, please report it in [Issues](https://github.com/ge-onu/raft-more-foods/issues).
+As of 1.0.4. This list gets shorter as things are fixed. If you find a problem, please report it in [Issues](https://github.com/ge-onu/raft-more-foods/issues).
 
 - **Playing together:** features added after 0.12 haven't been tested on two PCs yet: the seagull trap on a guest's screen, blocking others from picking up a trap while it's open, and the electric cooking pot battery. Features from before 0.12 were tested on two PCs.
 - **Other mods:** it hasn't been tested much alongside other mods. If something breaks, please say which mods you were using.

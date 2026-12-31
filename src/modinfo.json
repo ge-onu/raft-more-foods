@@ -3,7 +3,7 @@
   "slug": "raft-more-foods",
   "author": "ge-onu",
   "description": "57 new dishes, mostly Korean home cooking, plus farming, a fish trap, a seagull trap, an electric cooking pot and a cookbook.",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "license": "MIT",
   "icon": "icon.png",
   "banner": "banner.jpg",
@@ -11,5 +11,5 @@
   "requiredByAllPlayers": true,
   "isModPermanent": false,
   "excludedFiles": [],
-  "updateUrl": "https://raw.githubusercontent.com/ge-onu/raft-more-foods/main/version.txt"
+  "updateUrl": "https://raftmodding.com/api/v1/mods/raft-more-foods/version.txt"
 }
